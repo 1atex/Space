@@ -1,0 +1,16 @@
+**
+!LICENSE
+!portal/
+!portal/*.go
+!portal/go.mod
+!portal/go.sum
+!portal/static/
+!portal/static/*.html
+!portal/static/*.css
+!portal/static/*.js
+!portal/static/*.svg
+!portal/static/*.woff2
+!portal/static/*-license.txt
+!transfer/
+!transfer/*.go
+!transfer/go.mod

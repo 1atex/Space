@@ -1,0 +1,62 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: portal/go.mod
+          cache-dependency-path: portal/go.sum
+      - name: Portal and transfers
+        run: |
+          for module in portal transfer; do
+            go -C "$module" vet -mod=readonly ./...
+            go -C "$module" test -mod=readonly -count=1 ./...
+          done
+      - name: Browser scripts
+        run: |
+          for script in portal/static/*.js; do node --check "$script"; done
+      - name: Deployment and access policy
+        run: |
+          python3 -m unittest discover -s selfhost
+          python3 -m unittest discover -s tools
+      - name: Build the portal image from the deployment context
+        env:
+          SPACE_DOMAIN: drive.example.org
+        run: docker compose -f selfhost/compose.yaml build portal
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install WinFsp 2.2
+        shell: powershell
+        run: |
+          $msi = Join-Path $env:RUNNER_TEMP 'winfsp.msi'
+          Invoke-WebRequest -UseBasicParsing -Uri https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi -OutFile $msi
+          if ((Get-FileHash $msi).Hash -ne '36ce01f9eedbbe6842b7fb4bedc79d7d4f71983e8aceb6877b46a07b331c7e19' -or
+              (Get-AuthenticodeSignature $msi).Status -ne 'Valid') { throw 'Invalid WinFsp installer.' }
+          $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" ADDLOCAL=ALL /qn /norestart" -WindowStyle Hidden -Wait -PassThru
+          if ($install.ExitCode -notin 0,3010) { throw "WinFsp installer returned $($install.ExitCode)" }
+      - name: Compile the Windows app and Explorer extension
+        shell: powershell
+        run: .\client\build.ps1 -Installer "$env:RUNNER_TEMP\winfsp.msi" -Output "$env:RUNNER_TEMP\Space.exe"
+      - name: Client and updater tests without mounting a drive
+        shell: powershell
+        run: |
+          .\client\tests\run.ps1
+          Get-ChildItem .\client\tests\*Tests.ps1 | ForEach-Object { & $_.FullName }
+          .\tests\UpdateTests.ps1

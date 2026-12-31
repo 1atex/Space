@@ -1,0 +1,128 @@
+name: space-drive
+
+services:
+  sftpgo:
+    image: drakkan/sftpgo:v2.8.0-alpine@sha256:56feb64d0d037a343668c340f8d3a6fb87e9f773ac98e103ecbcaa06635365bd
+    user: "1000:1000"
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      SFTPGO_DATA_PROVIDER__NAME: /var/lib/sftpgo/sftpgo.db
+      SFTPGO_SFTPD__BINDINGS__0__PORT: "0"
+      SFTPGO_COMMON__UPLOAD_MODE: "1"
+      SFTPGO_COMMON__DEFENDER__ENABLED: "true"
+      SFTPGO_WEBDAVD__BINDINGS__0__PORT: "10080"
+      SFTPGO_WEBDAVD__BINDINGS__0__PROXY_ALLOWED: "${SPACE_CADDY_IP:-172.30.247.2}/32,${SPACE_PORTAL_IP:-172.30.247.4}/32"
+      SFTPGO_WEBDAVD__BINDINGS__0__CLIENT_IP_PROXY_HEADER: X-Real-IP
+      SFTPGO_HTTPD__BINDINGS__0__PORT: "8080"
+      SFTPGO_HTTPD__BINDINGS__0__ENABLE_WEB_ADMIN: "true"
+      SFTPGO_HTTPD__BINDINGS__0__ENABLE_REST_API: "true"
+      SFTPGO_HTTPD__BINDINGS__0__ENABLE_WEB_CLIENT: "false"
+      SFTPGO_HTTPD__BINDINGS__0__HIDE_LOGIN_URL: "1"
+      SFTPGO_HTTPD__BINDINGS__0__RENDER_OPENAPI: "false"
+      SFTPGO_HTTPD__BINDINGS__1__PORT: "8081"
+      SFTPGO_HTTPD__BINDINGS__1__ENABLE_WEB_ADMIN: "false"
+      SFTPGO_HTTPD__BINDINGS__1__ENABLE_REST_API: "false"
+      SFTPGO_HTTPD__BINDINGS__1__ENABLE_WEB_CLIENT: "true"
+      SFTPGO_HTTPD__BINDINGS__1__HIDE_LOGIN_URL: "2"
+      SFTPGO_HTTPD__BINDINGS__1__RENDER_OPENAPI: "false"
+      SFTPGO_HTTPD__BINDINGS__1__BRANDING__WEB_CLIENT__NAME: Space
+      SFTPGO_HTTPD__BINDINGS__1__BRANDING__WEB_CLIENT__SHORT_NAME: Space
+      SFTPGO_HTTPD__BINDINGS__1__PROXY_ALLOWED: "${SPACE_CADDY_IP:-172.30.247.2}/32"
+      SFTPGO_HTTPD__BINDINGS__1__CLIENT_IP_PROXY_HEADER: X-Forwarded-For
+    ports:
+      - "127.0.0.1:19841:8080"
+      - "127.0.0.1:19842:10080"
+    volumes:
+      - state:/var/lib/sftpgo
+      - storage:/srv/sftpgo
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "3", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      drive:
+        ipv4_address: "${SPACE_SFTPGO_IP:-172.30.247.3}"
+    logging: &logs
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  portal:
+    build:
+      context: ..
+      dockerfile: portal/Dockerfile
+    user: "65532:65532"
+    working_dir: /policy
+    restart: unless-stopped
+    read_only: true
+    mem_limit: 512m
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      sftpgo:
+        condition: service_healthy
+    environment:
+      SPACE_DOMAIN: "${SPACE_DOMAIN:?Run bootstrap.py with your domain first}"
+      DAV_ORIGIN: http://sftpgo:10080
+      SPACE_API: http://sftpgo:8080/api/v2
+      SPACE_MFA_ENABLED: "1"
+      SPACE_HISTORY_DAYS: "${SPACE_HISTORY_DAYS:-30}"
+      SPACE_HISTORY_BYTES: "${SPACE_HISTORY_BYTES:-34359738368}"
+      SPACE_SEND_MAX_BYTES: "${SPACE_SEND_MAX_BYTES:-137438953472}"
+      SPACE_SEND_USER_BYTES: "${SPACE_SEND_USER_BYTES:-103079215104}"
+      SPACE_SPOOL_MAX_BYTES: "${SPACE_SPOOL_MAX_BYTES:-137438953472}"
+      SPACE_SPOOL_USER_BYTES: "${SPACE_SPOOL_USER_BYTES:-103079215104}"
+    volumes:
+      - ./spool:/spool
+      - ./downloads:/downloads:ro
+      - ./policy:/policy
+      - ./secrets/admin:/policy/secrets/admin:ro
+      - ./secrets/membership.lock:/policy/secrets/membership.lock
+    networks:
+      drive:
+        ipv4_address: "${SPACE_PORTAL_IP:-172.30.247.4}"
+    healthcheck:
+      test: ["CMD", "/space", "--health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging: *logs
+
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on:
+      sftpgo:
+        condition: service_healthy
+      portal:
+        condition: service_healthy
+    environment:
+      SPACE_DOMAIN: "${SPACE_DOMAIN:?Run bootstrap.py with your domain first}"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      drive:
+        ipv4_address: "${SPACE_CADDY_IP:-172.30.247.2}"
+    logging: *logs
+
+networks:
+  drive:
+    ipam:
+      config:
+        - subnet: "${SPACE_SUBNET:-172.30.247.0/28}"
+
+volumes:
+  state:
+  storage:
+  caddy_data:
+  caddy_config:

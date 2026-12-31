@@ -1,0 +1,115 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Text;
+using System.Drawing;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Windows.Forms;
+
+namespace SpaceDrive {
+    // All profile records and publisher resources are local fixtures.
+    // No installation, registry access, live profiles, API calls or mount.
+    static class ProfilesTests {
+        static void Check(bool ok,string what){if(!ok)throw new InvalidOperationException(what);}
+        static Profile Sample(string server,string login){
+            return new Profile{server=server,username=login,drive="D",capacityBytes=12345,
+                owner=true,secret=Program.Protect("test-"+login)};
+        }
+        static void Origin(){
+            Check(AccountApi.Address(" HTTPS://One.example.test:443/space/#join=test ")=="one.example.test","invite origin");
+            Check(AccountApi.Address("two.example.test:9443/")=="two.example.test:9443","port");
+            foreach(string bad in new[]{"","http://one.example.test","https://guest@one.example.test","https://one.example.test\\other",
+                "one.example.test?q=1","one.example.test:0","https://one.example.test/private","https://a.example.test#@b.example.test",
+                "https://one.example.test:65536","https://a.example.test:9443/user/password","file:///tmp/x"}){
+                try{AccountApi.Address(bad);throw new Exception("accepted "+bad);}catch(InvalidDataException){}
+            }
+            Check(Updater.ForServer("ONE.example.test")&&!Updater.ForServer("two.example.test")&&!Updater.ForServer("one.example.test:9443"),"publisher isolation");
+            Check(Updater.Check("two.example.test")==null,"off-publisher request");
+            var first=Installation.Device("demo","one.example.test","jo");
+            Check(first==Installation.Device("demo","ONE.example.test","jo")&&first!=Installation.Device("demo","one.example.test","li")&&
+                first!=Installation.Device("demo","two.example.test","jo")&&first==Installation.Device("demo","one.example.test","jo"),"origin-based identity");
+            Console.WriteLine("OK HTTPS origin, port, publisher and per-account installation identity");
+        }
+        static void Archive(string file,string images){
+            var a=Sample("one.example.test","mira");var b=Sample("two.example.test:9443","alex");
+            var c=Sample("one.example.test","ivan");var list=ProfileList.Read(file,a);
+            ProfileList.Save(file,list,b);
+            var saved=ProfileList.Read(file,b);
+            Check(saved.Count==2&&saved[0]==b&&ProfileList.Same(saved[1],a)&&!saved[1].owner,"restoring active and untrusted roles");
+            Check(Program.Reveal(saved[1].secret)=="test-mira"&&!Encoding.UTF8.GetString(File.ReadAllBytes(file)).Contains(a.server),"encrypted records");
+            ProfileList.Save(file,saved,c);
+            saved=ProfileList.Read(file,c);
+            Check(saved.Count==3&&saved[0]==c,"new login");
+            if(images!=null){
+                Capture(new ServerChooser(file,saved),images,"profiles");
+                Capture(new Welcome(new Profile{drive="D",server="two.example.test"},false,true),images,"connect");
+            }
+            ProfileList.Save(file,saved.Where(x=>!ProfileList.Same(x,a)).ToList(),c);
+            Check(ProfileList.Read(file,c).Count==2,"forget");
+            var data=File.ReadAllBytes(file);data[data.Length-1]^=1;File.WriteAllBytes(file,data);
+            try{ProfileList.Read(file,b);throw new Exception("corrupted archive accepted");}catch(CryptographicException){}
+            Console.WriteLine("OK encrypted account list, active profile, switch, forget and corrupted archive");
+        }
+        static void Capture(Form window,string dir,string name){
+            using(window){
+                window.Opacity=0;window.ShowInTaskbar=false;window.FormBorderStyle=FormBorderStyle.None;
+                window.Show();window.PerformLayout();
+                using(var bitmap=new Bitmap(window.Width,window.Height)){
+                    window.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));
+                    bitmap.Save(Path.Combine(dir,name+".png"));
+                }
+                window.Close();
+            }
+        }
+        static ActivitySnapshot Read(HttpStatusCode code,byte[] body,ActivitySnapshot latest){
+            string cursor;bool refresh=false;
+            using(var src=new MemoryStream(body)){
+                var result=ChangeFeed.ReadSnapshot(code,src,latest==null?"":latest.Cursor,latest,out cursor,ref refresh);
+                Check(!refresh&&cursor==result.Cursor,"snapshot");return result;
+            }
+        }
+        static void Feed(){
+            foreach(var bad in new[]{"/","/a/","/a/.","/a/..","/a/../x","/a/file:stream","/a/trailing ","//a","/a\\b","/file."})
+                Check(!ActivitySnapshot.Valid(bad),"invalid activity path");
+            Check(ActivitySnapshot.Valid("/Team/Photo 2/Изображение.png"),"valid path");
+            var notices=new NoticePage{items=Enumerable.Range(0,50).Select(x=>new Notice{id=50-x}).ToArray(),unread=38,muted=2};
+            var summary=notices.Summary();
+            Check(summary.items.Length==1&&summary.items[0].id==50&&summary.unread==38&&summary.muted==2&&summary.more&&notices.items.Length==50,"inbox retained");
+            Check(summary.Revision=="0","legacy notice summary");
+            summary.cursor=new string('x',64);
+            Check(summary.Revision=="0","invalid notice cursor");
+            summary.cursor=new string('b',64);
+            Check(summary.Summary()==summary&&summary.Revision==summary.cursor,"compact notice reuse");
+            var sample=new ActivitySnapshot{Cursor=new string('a',64),Policy=new string('b',64),Active=new ActivityEntry[0],Online=new[]{"mira"},
+                Items=Enumerable.Range(1,40).Select(i=>new ActivityEntry{Path="/Team/Photos/Frame "+i+".png",User="mira",Action="create",Seq=i}).ToArray()};
+            var body=Encoding.UTF8.GetBytes(Program.Json.Serialize(sample));
+            var empty=new byte[0];
+            var cached=Read(HttpStatusCode.OK,body,null);
+            Check(cached.Display.Length==40&&cached==Read(HttpStatusCode.NoContent,empty,cached),"204 reuse");
+            Check(cached.Display==cached.Items,"redundant idle display copy");
+            sample.Active=new[]{new ActivityEntry{Path="/Team/upload.bin",Action="upload",User="anna"}};
+            sample.Editing=new[]{null,new ActivityEntry{Path="/../bad",User="anna"},sample.Items[0]};
+            var full=Read(HttpStatusCode.OK,Encoding.UTF8.GetBytes(Program.Json.Serialize(sample)),cached);
+            Check(full.Editing.Length==1&&full.Display.Length==42&&full.Display[1].Sending,"full response from legacy server");
+            Check(Read(HttpStatusCode.OK,body,full).Display.Length==40,"eco snapshot after full response");
+            try{Read(HttpStatusCode.NoContent,empty,null);throw new Exception("204 initial state accepted");}catch(InvalidDataException){}
+            AppDomain.MonitoringIsEnabled=true;
+            var domain=AppDomain.CurrentDomain;
+            long start=domain.MonitoringTotalAllocatedMemorySize;
+            for(int i=0;i<30;i++)Read(HttpStatusCode.OK,body,cached);
+            long normal=domain.MonitoringTotalAllocatedMemorySize-start;
+            start=domain.MonitoringTotalAllocatedMemorySize;
+            for(int i=0;i<30;i++)Read(HttpStatusCode.NoContent,empty,cached);
+            long quiet=domain.MonitoringTotalAllocatedMemorySize-start;
+            Check(quiet<normal,"idle parsing");
+            Console.WriteLine("OK 30 identical replies of 40 events each, cumulative managed allocations in decoder only: "+normal+" bytes with 200, "+quiet+" with 204");
+        }
+        [STAThread] static void Main(string[] args){
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Origin();Archive(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profiles.bin"),args.Length==0?null:args[0]);Feed();
+        }
+    }
+}

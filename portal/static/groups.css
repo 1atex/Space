@@ -1,0 +1,16 @@
+.grp-line{display:flex;width:100%;text-align:left;gap:12px;align-items:center;padding:14px 5px;border-bottom:1px solid var(--line);font-size:14px;font-weight:700}
+.grp-line>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.grp-line>.icon{color:var(--accent)}
+.grp-line small{display:block;font-size:12px;font-weight:500;line-height:1.55}
+button.grp-line:hover,.grp-member:hover{background:var(--hover)}
+.grp-create{width:100%;margin-top:20px}
+.grp-checks,.grp-machines{max-height:min(37vh,320px);overflow:auto;overscroll-behavior:contain}
+.grp-checks{border:1px solid var(--line);border-radius:11px;padding:5px}
+.grp-member{display:flex;align-items:center;gap:10px;padding:9px;overflow-wrap:anywhere;cursor:pointer;border-radius:8px}
+.grp-member+.grp-member{margin-top:0}
+.grp-member input{width:18px;height:18px;margin:0;accent-color:var(--blue);flex:none}
+.grp-actions{display:flex;flex-wrap:wrap;justify-content:space-between;font-weight:650;font-size:13px;color:var(--accent);margin:7px 0}
+.grp-actions button{padding:5px 0}
+.grp-inherited{display:grid;gap:6px;border-radius:11px;font-size:14px;padding:12px;background:var(--panel);overflow-wrap:anywhere}
+#grp-count{color:var(--secondary)}
+.grp-line[hidden],.grp-member[hidden]{display:none}

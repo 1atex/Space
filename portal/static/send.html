@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>Получить файл · Space Drop</title>
+<link rel="icon" href="/space/orbit.svg">
+<link rel="stylesheet" href="/space/send.css">
+<script defer src="/space/send.js"></script>
+</head>
+<body>
+<header><img alt="" src="/space/orbit.svg" width="36" height="36">Space <span>Drop</span></header>
+<main>
+<section>
+<div class="file"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 5h17l10 10v27H11zM28 5v10h10M18 29h13M18 35h9"/></svg></div>
+<p class="label" id="label">Загрузка данных</p>
+<h1 id="file">Проверяем ссылку…</h1>
+<p id="description" aria-live="polite"></p>
+<form id="unlock" hidden>
+<label for="password">Пароль для скачивания</label>
+<input id="password" maxlength="128" type="password" required autocomplete="off">
+<button>Открыть файл</button>
+</form>
+<div id="progress" hidden>
+<progress id="bar" max="1" value="0" aria-label="Прогресс отправки"></progress>
+<div class="line"><span id="bytes"></span><strong id="percent"></strong></div>
+</div>
+<button id="notify" hidden>Уведомить о готовности</button>
+<form id="download" action="/_space/api/send/download" method="post" hidden>
+<input type="hidden" name="id">
+<input type="hidden" name="grant">
+<button>Скачать файл ↓</button>
+</form>
+<p id="hint"></p>
+<p id="message" role="status"></p>
+</section>
+</main>
+<footer>Space Drop · Получение файлов без регистрации</footer>
+</body></html>

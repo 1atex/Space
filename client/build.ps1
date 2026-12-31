@@ -1,0 +1,47 @@
+param([string]$DefaultServer,[string]$Output='Space.exe',[string]$Installer,[string]$UpdatePublicKey)
+$ErrorActionPreference='Stop'
+$Output=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
+$ref=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'WinFsp\bin\winfsp-msil.dll'
+$compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+if (!(Test-Path -LiteralPath $ref)) {throw 'Install WinFsp 2.2 before compiling.'}
+if(!$Installer){
+    $Installer=Join-Path $PSScriptRoot 'winfsp-2.2.26323.msi'
+    if(!(Test-Path -LiteralPath $Installer)){
+        Invoke-WebRequest -UseBasicParsing -Uri https://github.com/winfsp/winfsp/releases/download/v2.2/winfsp-2.2.26323.msi -OutFile $Installer
+    }
+}
+$Installer=(Resolve-Path -LiteralPath $Installer).Path
+if((Get-FileHash $Installer).Hash -ne '36ce01f9eedbbe6842b7fb4bedc79d7d4f71983e8aceb6877b46a07b331c7e19' -or
+   (Get-AuthenticodeSignature $Installer).Status -ne 'Valid'){throw 'Invalid WinFsp installer.'}
+$build=@('/nologo','/target:winexe','/optimize+','/platform:x86','/codepage:65001',"/out:$Output","/r:$ref",'/r:System.Web.Extensions.dll','/r:System.Security.dll','/r:System.Xml.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:Microsoft.CSharp.dll',"/win32manifest:$PSScriptRoot\app.manifest","/win32icon:$PSScriptRoot\space.ico","/resource:$Installer,winfsp.msi")
+$file=$null
+$native=Join-Path (Split-Path -Parent $Output) ([IO.Path]::GetRandomFileName()+'.dll')
+try {
+    & (Join-Path $PSScriptRoot 'explorer.ps1') -Destination $native
+    $build+="/resource:$native,explorer-x64.dll"
+    if($DefaultServer){
+        $name=$DefaultServer.Trim().ToLowerInvariant() -replace ':443$',''
+        $origin=$null
+        if($name.Length -gt 259 -or $name -cnotmatch '\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{1,63}(?::[0-9]{1,5})?\z' -or
+            ![Uri]::TryCreate("https://$name/",[UriKind]::Absolute,[ref]$origin) -or
+            $origin.HostNameType -ne [UriHostNameType]::Dns -or $origin.Authority -ne $name -or $origin.Port -lt 1){
+            throw 'DefaultServer must be a DNS name, optionally followed by a port.'
+        }
+        $file=Join-Path (Split-Path -Parent $Output) ([IO.Path]::GetRandomFileName())
+        [IO.File]::WriteAllText($file,$name,[Text.UTF8Encoding]::new($false))
+        $build+="/resource:$file,default-server.txt"
+    }
+    if ($UpdatePublicKey) {
+        $pub=(Resolve-Path -LiteralPath $UpdatePublicKey).Path
+        $public=[IO.File]::ReadAllText($pub).Trim()
+        if ($public -cnotmatch '^<RSAKeyValue><Modulus>[a-zA-Z0-9+/=]+</Modulus><Exponent>[a-zA-Z0-9+/=]+</Exponent></RSAKeyValue>$') {throw 'Expected only a public RSA key.'}
+        $build+="/resource:$pub,update-key.xml"
+    }
+    $build+=(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs').FullName
+    & $compiler @build
+    if($LASTEXITCODE){throw 'Build failed.'}
+} finally {
+    if(Test-Path -LiteralPath $native){Remove-Item -LiteralPath $native}
+    if($file -and (Test-Path -LiteralPath $file)){Remove-Item -LiteralPath $file}
+}
+Get-FileHash -LiteralPath $Output

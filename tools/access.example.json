@@ -1,0 +1,8 @@
+{
+  "owner": "owner",
+  "spaces": [
+    {"id": "common", "name": "Общая", "gib": 80, "members": ["user1", "user2"]},
+    {"id": "first", "name": "Участник 1", "gib": 30, "members": ["user1"]},
+    {"id": "second", "name": "Участник 2", "gib": 30, "members": ["user2"]}
+  ]
+}

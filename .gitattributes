@@ -1,0 +1,13 @@
+* text=auto eol=lf
+*.cs text eol=crlf
+*.ps1 text eol=crlf
+*.go text eol=lf
+*.py text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.sh text eol=lf
+*.ico binary
+*.png binary
+*.woff2 binary
+Caddyfile text eol=lf
+Dockerfile text eol=lf

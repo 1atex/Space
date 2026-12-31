@@ -1,0 +1,191 @@
+package main
+
+import (
+	"crypto/rand"
+	"fmt"
+	"math/big"
+	"net/http"
+	"net/netip"
+	"path"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+)
+
+// LAN rendezvous is intentionally ephemeral. The portal neither connects to
+// private addresses nor stores passwords. Losing this state falls back to DAV.
+type lanPair struct {
+	host, guest, addr, fingerprint string
+	until                          time.Time
+}
+type lanGrant struct {
+	pair      lanPair
+	path, tag string
+	size      int64
+	until     time.Time
+}
+type lanRegistry struct {
+	mu           sync.Mutex
+	codes, pairs map[string]lanPair
+	grants       map[string]lanGrant
+}
+
+func newLAN() *lanRegistry {
+	return &lanRegistry{codes: make(map[string]lanPair), pairs: make(map[string]lanPair), grants: make(map[string]lanGrant)}
+}
+
+var lan = newLAN()
+var lanHex = regexp.MustCompile("^[a-f0-9]{64}$")
+var lanCode = regexp.MustCompile("^[0-9]{10}$")
+
+func (l *lanRegistry) expire(now time.Time) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for k, v := range l.codes {
+		if !now.Before(v.until) {
+			delete(l.codes, k)
+		}
+	}
+	for k, v := range l.pairs {
+		if !now.Before(v.until) {
+			delete(l.pairs, k)
+		}
+	}
+	for k, v := range l.grants {
+		if !now.Before(v.until) {
+			delete(l.grants, k)
+		}
+	}
+}
+
+func (l *lanRegistry) open(c credentials, addr, fp string) (any, error) {
+	ap, err := netip.ParseAddrPort(addr)
+	if err != nil || !ap.Addr().Is4() || !ap.Addr().IsPrivate() || ap.Port() < 1024 || !lanHex.MatchString(fp) {
+		return nil, bad
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.codes) >= 1024 {
+		return nil, slow
+	}
+	for {
+		n, e := rand.Int(rand.Reader, big.NewInt(10000000000))
+		if e != nil {
+			return nil, e
+		}
+		code := fmt.Sprintf("%010d", n)
+		if _, used := l.codes[code]; used {
+			continue
+		}
+		l.codes[code] = lanPair{host: c.u, addr: ap.String(), fingerprint: fp, until: time.Now().Add(10 * time.Minute)}
+		return map[string]string{"code": code}, nil
+	}
+}
+func (l *lanRegistry) join(c credentials, code string) (any, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	v, ok := l.codes[code]
+	if !lanCode.MatchString(code) || !ok || !time.Now().Before(v.until) {
+		return nil, denied
+	}
+	if len(l.pairs) >= 4096 {
+		return nil, slow
+	}
+	delete(l.codes, code)
+	id := token()
+	v.guest = c.u
+	v.until = time.Now().Add(8 * time.Hour)
+	l.pairs[id] = v
+	return map[string]string{"address": v.addr, "fingerprint": v.fingerprint, "pair": id}, nil
+}
+
+// A pair is never an access grant. Check the same path under both policies
+// and check DAV under the calling user's credentials on each side.
+func lanVersion(r *http.Request, c credentials, v lanPair, p string) (string, int64, error) {
+	if !validPath(p, true) || strings.HasPrefix(path.Base(p), ".space-") || checkPolicy(v.guest, p, 0, false) != 200 || checkPolicy(v.host, p, 0, false) != 200 {
+		return "", 0, denied
+	}
+	tag, n, err := quickHead(r, c, p)
+	if err != nil || !strongTag(tag) || n < 0 {
+		return "", 0, denied
+	}
+	return tag, n, nil
+}
+func (l *lanRegistry) issue(r *http.Request, c credentials, id, p string) (any, error) {
+	l.mu.Lock()
+	v, ok := l.pairs[id]
+	l.mu.Unlock()
+	if !ok || v.guest != c.u || !time.Now().Before(v.until) {
+		return nil, denied
+	}
+	tag, n, e := lanVersion(r, c, v, p)
+	if e != nil {
+		return nil, e
+	}
+	ticket := token()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.grants) >= 4096 {
+		return nil, slow
+	}
+	if !time.Now().Before(v.until) {
+		return nil, denied
+	}
+	l.grants[ticket] = lanGrant{pair: v, path: p, tag: tag, size: n, until: time.Now().Add(45 * time.Second)}
+	return map[string]any{"ticket": ticket, "size": n, "etag": tag}, nil
+}
+func (l *lanRegistry) redeem(r *http.Request, c credentials, ticket, fp string) (any, error) {
+	l.mu.Lock()
+	g, ok := l.grants[ticket]
+	allowed := ok && g.pair.host == c.u && g.pair.fingerprint == fp
+	if allowed {
+		delete(l.grants, ticket)
+	}
+	l.mu.Unlock()
+	if !allowed || !time.Now().Before(g.until) || !time.Now().Before(g.pair.until) {
+		return nil, denied
+	}
+	tag, n, e := lanVersion(r, c, g.pair, g.path)
+	if e != nil || tag != g.tag || n != g.size || !time.Now().Before(g.until) || !time.Now().Before(g.pair.until) {
+		return nil, denied
+	}
+	return map[string]any{"path": g.path, "size": n, "etag": tag}, nil
+}
+func (l *lanRegistry) api(w http.ResponseWriter, r *http.Request, op string, d map[string]any) error {
+	if r.Method != "POST" || (op != "lan-open" && op != "lan-join" && op != "lan-ticket" && op != "lan-redeem") {
+		return bad
+	}
+	user, pw, ok := r.BasicAuth()
+	if !ok || len(r.Header.Values("Authorization")) != 1 {
+		return unauth
+	}
+	if limited("lan:"+clientIP(r), 2400) {
+		return slow
+	}
+	c := credentials{u: user, p: pw}
+	if err := authenticate(r, c); err != nil {
+		return err
+	}
+	if (op == "lan-open" || op == "lan-join") && (limited(op+":"+user, 12) || limited(op+":ip:"+clientIP(r), 150)) {
+		return slow
+	}
+	var out any
+	var e error
+	switch op {
+	case "lan-open":
+		out, e = l.open(c, field(d, "address"), field(d, "fingerprint"))
+	case "lan-join":
+		out, e = l.join(c, field(d, "code"))
+	case "lan-ticket":
+		out, e = l.issue(r, c, field(d, "pair"), field(d, "path"))
+	case "lan-redeem":
+		out, e = l.redeem(r, c, field(d, "ticket"), field(d, "fingerprint"))
+	}
+	if e != nil {
+		return e
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	respond(w, 200, out)
+	return nil
+}

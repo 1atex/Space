@@ -1,0 +1,296 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"log"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Per-mount events are shared. Each grant starts at a high-water mark,
+// so a new or re-added member cannot replay earlier notices.
+var noticeDB *sql.DB
+var grantSync sync.Mutex
+
+type noticeGrant struct{ user, space string }
+type noticeRow struct {
+	ID     int64  `json:"id"`
+	At     int64  `json:"at"`
+	Kind   int    `json:"kind"`
+	Title  string `json:"title"`
+	Detail string `json:"detail"`
+	Path   string `json:"path"`
+}
+type noticePage struct {
+	Items  []noticeRow `json:"items"`
+	Seen   int64       `json:"seen"`
+	Muted  int         `json:"muted"`
+	Unread int         `json:"unread"`
+	More   bool        `json:"more"`
+	Cursor string      `json:"cursor,omitempty"`
+}
+
+func initNotices(db *sql.DB) error {
+	_, e := db.Exec(`
+CREATE TABLE IF NOT EXISTS notices(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, kind INTEGER NOT NULL,
+ recipient TEXT NOT NULL, space TEXT NOT NULL, actor TEXT NOT NULL,
+ title TEXT NOT NULL, detail TEXT NOT NULL, path TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS notices_person ON notices(recipient,id);
+CREATE INDEX IF NOT EXISTS notices_scope ON notices(space,id);
+CREATE INDEX IF NOT EXISTS notices_time ON notices(at);
+CREATE TABLE IF NOT EXISTS notice_grants(login TEXT,space TEXT,since INTEGER NOT NULL,role TEXT NOT NULL,PRIMARY KEY(login,space));
+CREATE TABLE IF NOT EXISTS notice_prefs(login TEXT PRIMARY KEY,seen INTEGER DEFAULT 0,muted INTEGER DEFAULT 0);
+CREATE TRIGGER IF NOT EXISTS notice_files AFTER UPDATE OF pending ON events
+ WHEN OLD.pending=1 AND NEW.pending=0 AND NEW.action IN ('create','replace','mkdir','move','copy','delete','restore')
+ BEGIN
+ INSERT INTO notices(at,kind,recipient,space,actor,title,detail,path)
+ VALUES(NEW.at,1,'',NEW.space,NEW.username,
+ NEW.username||' '||CASE NEW.action WHEN 'create' THEN 'добавил файл' WHEN 'mkdir' THEN 'создал папку'
+ WHEN 'replace' THEN 'обновил файл' WHEN 'delete' THEN 'удалил' WHEN 'move' THEN 'переместил'
+ WHEN 'copy' THEN 'скопировал' ELSE 'восстановил' END,'',
+ CASE WHEN NEW.dest='' THEN NEW.path ELSE NEW.dest END);
+ END;`)
+	if e == nil {
+		noticeDB = db
+	}
+	return e
+}
+func syncNoticeGrants() {
+	if noticeDB == nil {
+		return
+	}
+	grantSync.Lock()
+	defer grantSync.Unlock()
+	cfg, e := memberReadConfig()
+	if e != nil {
+		return
+	}
+	if e = refreshNoticeGrants(noticeDB, cfg); e != nil {
+		log.Print("Space: notifications grant sync unavailable")
+	}
+}
+func refreshNoticeGrants(db *sql.DB, cfg *memberConfig) error {
+	tx, e := db.Begin()
+	if e != nil {
+		return e
+	}
+	defer tx.Rollback()
+	old := map[noticeGrant]string{}
+	rows, e := tx.Query("SELECT login,space,role FROM notice_grants")
+	if e != nil {
+		return e
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key noticeGrant
+		var role string
+		if e = rows.Scan(&key.user, &key.space, &role); e != nil {
+			return e
+		}
+		old[key] = role
+	}
+	if e = rows.Err(); e != nil {
+		return e
+	}
+	first := len(old) == 0
+	var since int64
+	if e = tx.QueryRow("SELECT COALESCE(MAX(id),0) FROM notices").Scan(&since); e != nil {
+		return e
+	}
+	names := map[string]string{}
+	for _, f := range cfg.Spaces {
+		names[f.ID] = f.Name
+	}
+	for u, spaces := range cfg.users {
+		for id, role := range spaces {
+			k := noticeGrant{u, id}
+			was := old[k]
+			delete(old, k)
+			if was == role {
+				continue
+			}
+			if _, e = tx.Exec("INSERT INTO notice_grants VALUES(?,?,?,?) ON CONFLICT(login,space) DO UPDATE SET role=excluded.role", u, id, since, role); e != nil {
+				return e
+			}
+			if first || u == cfg.Owner {
+				continue
+			}
+			desc := "Чтение"
+			if role == "write" {
+				desc = "Редактирование"
+			}
+			for _, who := range []string{u, cfg.Owner} {
+				title := "Вам открыт доступ"
+				if who == cfg.Owner {
+					title = "Доступ получил " + u
+				}
+				if was != "" {
+					title = "Изменены права · " + u
+				}
+				if _, e = tx.Exec("INSERT INTO notices(at,kind,recipient,space,actor,title,detail,path) VALUES(?,2,?,?,'',?,?, '')", time.Now().UnixMilli(), who, id, title, names[id]+" · "+desc); e != nil {
+					return e
+				}
+			}
+		}
+	}
+	for k := range old {
+		if _, e = tx.Exec("DELETE FROM notice_grants WHERE login=? AND space=?", k.user, k.space); e != nil {
+			return e
+		}
+		if name, ok := names[k.space]; ok && k.user != cfg.Owner && cfg.users[cfg.Owner][k.space] != "" {
+			if _, e = tx.Exec("INSERT INTO notices(at,kind,recipient,space,actor,title,detail,path) VALUES(?,2,?,?,'',?,?, '')", time.Now().UnixMilli(), cfg.Owner, k.space, "Доступ закрыт · "+k.user, name); e != nil {
+				return e
+			}
+		}
+	}
+	return tx.Commit()
+}
+func noticeCleanup(now time.Time) {
+	if noticeDB == nil {
+		return
+	}
+	_, _ = noticeDB.Exec("DELETE FROM notices WHERE at<? OR id<=(SELECT COALESCE(MAX(id),0)-100000 FROM notices)", now.Add(-30*24*time.Hour).UnixMilli())
+}
+func inboxNote(user, title, body string) { personalNotice(user, 8, title, body, "", 0) }
+func personalNotice(user string, kind int, title, body, space string, quiet time.Duration) {
+	if noticeDB == nil || !loginRE.MatchString(user) || len(body) > 8192 || len(title) > 1024 {
+		return
+	}
+	now := time.Now()
+	_, e := noticeDB.Exec(`INSERT INTO notices(at,kind,recipient,space,actor,title,detail,path)
+ SELECT ?,?,?,?,'',?,?,''
+ WHERE NOT EXISTS(SELECT 1 FROM notices WHERE recipient=? AND kind=? AND space=? AND title=? AND detail=? AND at>?)`,
+		now.UnixMilli(), kind, user, space, title, body, user, kind, space, title, body, now.Add(-quiet).UnixMilli())
+	if e != nil {
+		log.Print("Space: could not save notification")
+	}
+}
+func loadNotices(db *sql.DB, cfg *memberConfig, user string, before int64) (noticePage, error) {
+	return readNoticePage(db, cfg, user, before, false)
+}
+
+func readNoticePage(db *sql.DB, cfg *memberConfig, user string, before int64, compact bool) (noticePage, error) {
+	page := noticePage{Items: []noticeRow{}}
+	grants := cfg.users[user]
+	if len(grants) == 0 {
+		return page, denied
+	}
+	e := db.QueryRow("SELECT seen,muted FROM notice_prefs WHERE login=?", user).Scan(&page.Seen, &page.Muted)
+	if e != nil && e != sql.ErrNoRows {
+		return page, e
+	}
+	// Match current and durable grants. Only return the destination of cross-root moves.
+	filter := ` FROM notices n LEFT JOIN notice_grants g ON g.login=? AND g.space=n.space
+ WHERE (n.recipient=? OR (n.recipient='' AND n.actor<>?)) AND (n.kind & ?)=0 AND n.at>=?
+ AND (n.space='' OR (n.id>g.since AND n.space IN (?` + strings.Repeat(",?", len(grants)-1) + `)))`
+	args := []any{user, user, user, page.Muted, time.Now().Add(-30 * 24 * time.Hour).UnixMilli()}
+	for id := range grants {
+		args = append(args, id)
+	}
+	e = db.QueryRow("SELECT count(*) FROM (SELECT n.id"+filter+" AND n.id>? LIMIT 100)", append(args, page.Seen)...).Scan(&page.Unread)
+	if e != nil {
+		return page, e
+	}
+	limit := 50
+	if compact {
+		limit = 1
+	}
+	rows, e := db.Query("SELECT n.id,n.at,n.kind,n.title,n.detail,n.path"+filter+" AND n.id<? ORDER BY n.id DESC LIMIT ?", append(args, before, limit+1)...)
+	if e != nil {
+		return page, e
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var x noticeRow
+		if e = rows.Scan(&x.ID, &x.At, &x.Kind, &x.Title, &x.Detail, &x.Path); e != nil {
+			return page, e
+		}
+		if len(page.Items) == limit {
+			page.More = true
+			break
+		}
+		page.Items = append(page.Items, x)
+	}
+	return page, rows.Err()
+}
+func noticeAPI(w http.ResponseWriter, r *http.Request, c credentials, d map[string]any) error {
+	if noticeDB == nil {
+		return problem{503, "Центр уведомлений недоступен."}
+	}
+	if limited("notices:"+c.u, 120) {
+		return slow
+	}
+	cfg, e := memberReadConfig()
+	if e != nil {
+		return e
+	}
+	if len(cfg.users[c.u]) == 0 {
+		return denied
+	}
+	before := int64(1<<63 - 1)
+	if r.Method == "POST" {
+		switch field(d, "action") {
+		case "read":
+			v, e := strconv.ParseInt(field(d, "through"), 10, 64)
+			if e != nil || v < 0 {
+				return bad
+			}
+			if _, e = noticeDB.Exec("INSERT INTO notice_prefs(login,seen) SELECT ?,MIN(?,COALESCE(MAX(id),0)) FROM notices WHERE true ON CONFLICT(login) DO UPDATE SET seen=MAX(seen,excluded.seen)", c.u, v); e != nil {
+				return e
+			}
+		case "mute":
+			mask, e := strconv.Atoi(field(d, "mask"))
+			if e != nil || mask < 0 || mask > 31 {
+				return bad
+			}
+			if _, e = noticeDB.Exec("INSERT INTO notice_prefs(login,muted) VALUES(?,?) ON CONFLICT(login) DO UPDATE SET muted=excluded.muted", c.u, mask); e != nil {
+				return e
+			}
+		case "failed":
+			personalNotice(c.u, 4, "Не удалось передать файл", "Откройте «Передачи» на этом ПК.", "", 5*time.Minute)
+		default:
+			return bad
+		}
+	} else if x := r.URL.Query().Get("before"); x != "" {
+		before, e = strconv.ParseInt(x, 10, 64)
+		if e != nil || before <= 0 {
+			return bad
+		}
+	} else if a, e := rights(c.u); e == nil {
+		for _, f := range a.Folders {
+			if f.QuotaBytes <= 0 || f.UsedBytes < f.QuotaBytes-f.QuotaBytes/10 {
+				continue
+			}
+			for _, s := range cfg.Spaces {
+				if s.Name == f.Name && cfg.users[c.u][s.ID] == "write" {
+					personalNotice(c.u, 16, "Заканчивается место", f.Name+" · занято 90% или больше", s.ID, 24*time.Hour)
+				}
+			}
+		}
+	}
+	compact := r.Method == "GET" && r.Header.Get("X-Space-Compact") == "1" && r.URL.Query().Get("before") == ""
+	out, e := readNoticePage(noticeDB, cfg, c.u, before, compact)
+	if e != nil {
+		return e
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	if since := r.Header.Get("X-Space-Notice-Cursor"); compact && since != "" {
+		// Compare the authorized summary, including mute/read changes on other devices.
+		body, err := json.Marshal(out)
+		if err != nil {
+			return err
+		}
+		out.Cursor = liveDigest(body)
+		if since == out.Cursor {
+			w.WriteHeader(http.StatusNoContent)
+			return nil
+		}
+	}
+	respond(w, 200, out)
+	return nil
+}

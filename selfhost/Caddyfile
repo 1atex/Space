@@ -1,0 +1,37 @@
+{
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$SPACE_DOMAIN} {
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
+
+	@browser {
+		method GET HEAD
+		path /
+		header Accept *text/html*
+	}
+	@portal path /space /space/* /_space/api/* /_space/upload/* /web/client /web/client/ /web/client/login
+	@private path /web /web/* /api /api/* /openapi /openapi/* /_space /_space/*
+	@publicShare path /web/client/pubshares/* /static/*
+
+	route {
+		redir @browser /space/ 302
+		reverse_proxy @portal portal:8090 {
+			header_up Host {http.request.hostport}
+			header_up X-Real-IP {remote_host}
+		}
+		reverse_proxy @publicShare sftpgo:8081
+		respond @private 404
+
+		# Apply the portal's account and device policy to DAV reads and writes.
+		reverse_proxy portal:8090 {
+			header_up Host {http.request.hostport}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}

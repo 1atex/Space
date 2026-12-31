@@ -1,0 +1,8 @@
+.env
+secrets/
+policy/
+spool/
+downloads/
+invites/
+access.json
+__pycache__/

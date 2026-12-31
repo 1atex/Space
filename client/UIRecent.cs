@@ -1,0 +1,153 @@
+using System;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace SpaceDrive {
+    internal sealed partial class DrivePanel {
+        internal event Action<ActivityEntry> Locate;
+        static readonly ActivityEntry[] Empty=new ActivityEntry[0];
+        ActivityEntry[] source=Empty,filtered=Empty;
+        WorkspaceView projection;
+        Panel recent;
+        TextBox find;
+        Label range,noMatch;
+        OrbitButton prev,next,others;
+        ActivityRow[] results;
+        bool skipSelf;
+        bool mounted,readonlyMode,hasProgress;
+        int offset;
+        const int Page=7;
+
+        void Wire(ActivityRow row){
+            row.Click+=delegate{
+                var select=Locate;
+                if(select!=null&&row.Entry!=null)select(row.Entry);
+            };
+        }
+        void UpdateRecent(ActivityEntry[] events,WorkspaceView view){
+            var input=events??Empty;
+            bool changed=input!=source||view!=projection;
+            source=input;projection=view;
+            if(recent==null||!recent.Visible)return;
+            if(changed)Filter(false);else PaintResults();
+        }
+        void Filter(bool reset){
+            if(reset)offset=0;
+            string q=find.Text.Trim();
+            filtered=source.Where(x=>(!skipSelf||!String.Equals(x.User,profile.username,StringComparison.OrdinalIgnoreCase))
+                && x.Matches(q,projection)).ToArray();
+            if(offset>=filtered.Length)offset=Math.Max(0,filtered.Length-1)/Page*Page;
+            PaintResults();
+        }
+        void PaintResults(){
+            int end=Math.Min(offset+Page,filtered.Length);
+            for(int i=0;i<results.Length;i++){
+                var row=results[i];
+                if(offset+i<end)row.Bind(filtered[offset+i],projection,hints);
+                row.Visible=offset+i<end;
+            }
+            noMatch.Visible=end==0;
+            noMatch.Text=source.Length==0?"Пока нет событий":"Ничего не найдено";
+            range.Text=end==0?"":(offset+1)+"–"+end+" из "+filtered.Length;
+            prev.Enabled=offset>0;next.Enabled=end<filtered.Length;
+        }
+        void HideRecent(){
+            if(recent==null||!recent.Visible)return;
+            recent.Hide();
+            foreach(Control c in Controls)if(c!=recent&&c!=blank&&c!=progress&&c!=online&&!(c is ActivityRow))c.Show();
+            ShowOverview();
+            SetActions();
+            Explorer.Focus();
+        }
+        void ShowOverview(){
+            bool overview=recent==null||!recent.Visible;
+            online.Visible=overview&&mounted&&!readonlyMode;
+            progress.Visible=overview&&hasProgress;
+            blank.Visible=overview&&source.Length==0;
+            for(int i=0;i<rows.Length;i++)rows[i].Visible=overview&&i<source.Length;
+        }
+        void SetActions(){
+            bool usable=mounted&&(recent==null||!recent.Visible);
+            Explorer.Enabled=Transfers.Enabled=OfflineButton.Enabled=usable;
+            Alerts.Enabled=usable;
+            Search.Enabled=Invite.Enabled=CreateFolder.Enabled=usable&&!readonlyMode;
+        }
+        internal void ShowRecent(){
+            if(recent==null)BuildRecent();
+            foreach(Control c in Controls)if(c!=recent)c.Hide();
+            recent.Show();recent.BringToFront();
+            Filter(true);find.Focus();find.SelectAll();
+        }
+        void BuildRecent(){
+            recent=new Panel{BackColor=bg,Size=new Size(W-2,H-2),Visible=false};
+            recent.SuspendLayout();
+            var text=Face(9.5f,true);
+            var fine=Face(9);
+            Func<string,int,int,int,OrbitButton> btn=(label,x,y,w)=>{
+                var b=new OrbitButton{Bounds=new Rectangle(x,y,w,32),BackColor=Surface.secondary,ForeColor=ink,
+                    Font=text,Text=label,AccessibleName=label};
+                recent.Controls.Add(b);return b;
+            };
+            var back=btn("‹  Назад",12,12,83);
+            back.Subtle=true;back.ForeColor=Surface.accent;
+            back.Click+=delegate{HideRecent();};
+            recent.Controls.Add(new Label{Text="Активность",ForeColor=ink,Font=Face(13,true),
+                TextAlign=ContentAlignment.MiddleCenter,Bounds=new Rectangle(110,9,175,38)});
+            var close=btn("",346,12,34);close.Subtle=true;close.Glyph="close";close.AccessibleName="Закрыть";
+            close.Click+=delegate{Close();};
+            recent.Controls.Add(new Label{Text="Файл, папка или участник",ForeColor=muted,Font=fine,
+                Bounds=new Rectangle(17,54,300,19)});
+            var box=new Panel{BackColor=bg,Bounds=new Rectangle(19,77,221,33)};
+            box.Paint+=delegate(object sender,PaintEventArgs e){
+                var g=e.Graphics;var s=box.Width/221f;
+                g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                Artwork.Fill(g,Surface.secondary,0,0,box.Width-1,box.Height-1,7*s);
+                using(var pen=new Pen(find.Focused?Surface.accent:muted,1.5f*s)){
+                    g.DrawEllipse(pen,10*s,9*s,11*s,11*s);
+                    g.DrawLine(pen,19.5f*s,18.5f*s,24*s,23*s);
+                }
+            };
+            find=new TextBox{AccessibleName="Поиск по активности",MaxLength=255,Font=Face(10),BackColor=Surface.secondary,
+                ForeColor=ink,BorderStyle=BorderStyle.None,Bounds=new Rectangle(33,7,180,20)};
+            box.Click+=delegate{find.Focus();};
+            find.Enter+=delegate{box.Invalidate();};
+            find.Leave+=delegate{box.Invalidate();};
+            find.KeyDown+=delegate(object sender,KeyEventArgs e){
+                if(e.KeyCode==Keys.Enter&&filtered.Length>offset){
+                    e.SuppressKeyPress=true;
+                    if(Locate!=null)Locate(filtered[offset]);
+                }
+            };
+            find.TextChanged+=delegate{Filter(true);};
+            box.Controls.Add(find);recent.Controls.Add(box);
+            others=btn("Только другие",248,77,129);
+            others.Click+=delegate{
+                skipSelf=!skipSelf;
+                others.Text=skipSelf?"✓  Без меня":"Только другие";
+                others.BackColor=skipSelf?Surface.blue:Surface.secondary;
+                Filter(true);
+            };
+            results=new ActivityRow[Page];
+            for(int i=0;i<Page;i++){
+                var row=results[i]=new ActivityRow(text,fine){Bounds=new Rectangle(19,125+i*52,358,49)};
+                Wire(row);recent.Controls.Add(row);
+            }
+            noMatch=new Label{Bounds=new Rectangle(20,245,355,56),Font=text,TextAlign=ContentAlignment.MiddleCenter,
+                ForeColor=muted,Visible=false};
+            recent.Controls.Add(noMatch);
+            range=new Label{Bounds=new Rectangle(17,498,159,32),ForeColor=muted,Font=fine,TextAlign=ContentAlignment.MiddleLeft};
+            recent.Controls.Add(range);
+            prev=btn("‹  Новее",188,498,91);
+            next=btn("Старее  ›",286,498,91);
+            prev.Click+=delegate{offset=Math.Max(0,offset-Page);PaintResults();};
+            next.Click+=delegate{if(offset+Page<filtered.Length)offset+=Page;PaintResults();};
+            recent.ResumeLayout();
+            float scale=(heading.Left-AutoScrollPosition.X)/67f;
+            if(scale!=1f)recent.Scale(new SizeF(scale,scale));
+            AutoScrollPosition=Point.Empty;
+            recent.Location=new Point(1,1);
+            Controls.Add(recent);
+        }
+    }
+}

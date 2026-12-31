@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" font-family="Segoe UI,Arial,sans-serif">
+<title>Space — A shared drive on your own server</title>
+<defs>
+ <linearGradient id="night" x2="1" y2=".6"><stop stop-color="#101829"/><stop offset="1" stop-color="#101e43"/></linearGradient>
+ <radialGradient id="sky"><stop stop-color="#336fff" stop-opacity=".68"/><stop offset="1" stop-color="#3c65ff" stop-opacity="0"/></radialGradient>
+ <linearGradient id="ice" x1="0" x2=".7" y2="1"><stop stop-color="#a1eeff"/><stop offset=".46" stop-color="#528eff"/><stop offset="1" stop-color="#4141e9"/></linearGradient>
+ <clipPath id="frame"><rect width="1200" height="380" rx="28"/></clipPath>
+ <pattern id="stars" width="211" height="117" patternUnits="userSpaceOnUse"><circle cx="23" cy="51" r="1.2" fill="#8fb9ff"/><circle cx="132" cy="14" r=".7" fill="#fff"/><circle cx="177" cy="93" r="1.1" fill="#7fa7ec"/></pattern>
+ <style>@media(prefers-reduced-motion:no-preference){.spark{animation:light 3.6s ease infinite alternate}@keyframes light{from{opacity:.42}to{opacity:1}}}</style>
+</defs>
+<g clip-path="url(#frame)">
+<rect width="100%" height="100%" fill="url(#night)"/>
+<ellipse cx="990" cy="180" rx="480" ry="400" fill="url(#sky)"/>
+<rect width="100%" height="100%" fill="url(#stars)" opacity=".42"/>
+<g transform="translate(862 212) rotate(-23)" stroke="#82aeff" fill="none">
+<ellipse rx="437" ry="159" opacity=".27"/><ellipse rx="530" ry="213" opacity=".22"/><ellipse rx="631" ry="274" opacity=".16"/>
+<circle cx="0" cy="-159" r="6" fill="#b9eaff" class="spark"/><circle cx="378" cy="80" r="4" fill="white"/>
+</g>
+<g transform="translate(76 99)">
+<g transform="translate(61 66) rotate(-27)">
+ <ellipse rx="84" ry="20" fill="none" stroke="#bcddff" stroke-width="4"/>
+ <circle r="57" fill="url(#ice)"/>
+ <path d="M-84 0a84 20 0 0 0 168 0" fill="none" stroke="#e6f4ff" stroke-width="4"/>
+</g>
+<text x="169" y="98" font-weight="700" font-size="108" letter-spacing="-6" fill="#fff">Space</text>
+<text x="3" y="182" font-size="32" fill="#d6e4ff" letter-spacing="-.7">A shared drive on your own server</text>
+</g>
+<g transform="translate(673 118)">
+<rect x="0" y="7" width="473" height="150" rx="21" fill="#071127" opacity=".45"/>
+<rect width="473" height="150" rx="21" fill="#151f34" stroke="#658ddd" stroke-width="1.5"/>
+<path d="M29 81L42 46Q44 40 51 40H93Q100 40 102 46L115 81Z" fill="#9eb7ed"/>
+<rect x="28" y="74" width="88" height="32" rx="8" fill="#edf5ff"/>
+<rect x="40" y="86" width="37" height="7" rx="3.5" fill="#364991"/>
+<circle cx="100" cy="89" r="5" fill="#00b887"/>
+<text x="141" y="51" font-weight="600" font-size="26" fill="#f3f8ff">Space (D:)</text>
+<rect x="142" y="68" width="298" height="10" rx="5" fill="#354566"/>
+<rect x="142" y="68" width="92" height="10" rx="5" fill="#78a8ff"/>
+<text x="141" y="114" font-size="21" fill="#bbcbec">97 GB free of 140 GB</text>
+</g></g></svg>
