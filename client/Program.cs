@@ -16,7 +16,7 @@ using Microsoft.Win32;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("Space")]
 [assembly: AssemblyProduct("Space Drive")]
-[assembly: AssemblyVersion("0.14.1.0")]
+[assembly: AssemblyVersion("0.14.2.0")]
 
 namespace SpaceDrive {
     internal class Profile {

@@ -38,7 +38,13 @@ namespace SpaceDrive {
             Check(!held.Contains(pool.Rent(1))&&!held.Contains(pool.Rent(131072)),"pool not released");
             Console.WriteLine("OK 2000 concurrent rentals, burst retains 544 KiB, idle trim");
         }
+        static void CheckCenter(Rectangle area,Rectangle panel){
+            Check(area.Contains(panel),"panel outside work area");
+            Check(Math.Abs((panel.Left-area.Left)-(area.Right-panel.Right))<=1 &&
+                Math.Abs((panel.Top-area.Top)-(area.Bottom-panel.Bottom))<=1,"panel not centered");
+        }
         void Snapshot(string directory,string name){
+            CheckCenter(work,Bounds);
             if(String.IsNullOrEmpty(directory))return;
             using(var bmp=new Bitmap(Width,Height)){
                 DrawToBitmap(bmp,new Rectangle(Point.Empty,bmp.Size));
@@ -46,6 +52,13 @@ namespace SpaceDrive {
             }
         }
         private void RunTests(string output){
+            CheckCenter(work,Bounds);
+            var leftScreen=new Rectangle(-1920,-137,1871,1041);
+            CheckCenter(leftScreen,CenteredBounds(leftScreen,W,Body));
+            var small=new Rectangle(1440,48,360,400);
+            var clipped=CenteredBounds(small,W,H);
+            CheckCenter(small,clipped);
+            Check(clipped.Size==new Size(340,380),"panel must fit above taskbar");
             var view=new WorkspaceView(profile.folders,false);
             var now=DateTimeOffset.UtcNow;
             using(var disk=new DiskSearch(profile,view,delegate{})){
@@ -117,6 +130,8 @@ namespace SpaceDrive {
             Render(true,false,false,0,"",-1,false,"",items,users,view,"");
             ShowRecent();Check(filtered.Length==2&&results[0].Visible,"return to search");
             HideRecent();Check(rows[0].Visible&&CreateFolder.Enabled,"return to home");
+            CheckCenter(work,Bounds);
+            Console.WriteLine("OK centered tray panel on open, transfer, idle, error, activity and return");
             Console.WriteLine("OK live activity, search, pagination, membership and offline state");
         }
         [STAThread] public static void Main(string[] args){

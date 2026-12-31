@@ -115,17 +115,20 @@ namespace SpaceDrive {
             desiredHeight=height;
             if(loaded)FitPanel();
         }
+        static Rectangle CenteredBounds(Rectangle area,int width,int height){
+            width=Math.Min(width,area.Width-20);
+            height=Math.Min(height,area.Height-20);
+            return new Rectangle(area.Left+(area.Width-width)/2,area.Top+(area.Height-height)/2,width,height);
+        }
         void FitPanel(){
             float scale=PanelScale;
             int width=(int)Math.Round(W*scale),height=(int)Math.Round(desiredHeight*scale);
             bool scroll=height>work.Height-20||width>work.Width-20;
             if(scroll)width+=SystemInformation.VerticalScrollBarWidth;
-            width=Math.Min(width,work.Width-20);
-            height=Math.Min(height,work.Height-20);
             SuspendLayout();
             AutoScrollPosition=Point.Empty;
             AutoScroll=scroll;
-            Bounds=new Rectangle(work.Right-width-10,work.Bottom-height-10,width,height);
+            Bounds=CenteredBounds(work,width,height);
             ResumeLayout();
             Invalidate();
         }

@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.14.1 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
+  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.14.2 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
@@ -53,7 +53,7 @@ Resumable uploads from the 0.14 client include a SHA-256 checksum per chunk. A 0
 
 ## Appearance and language
 
-In 0.14.1, the Windows tray panel grows to fit recent activity and transfers. Click **Open drive** for File Explorer. The drive card shows the percentage used and the free space remaining. To check for updates, right-click the Space tray icon or open the settings menu. This client works with Space server 0.14.0.
+In 0.14.2, the Windows tray panel opens in the center of the work area on the monitor under the pointer. It stays centered as transfers and recent activity change its height. Click **Open drive** for File Explorer. The drive card shows the percentage used and the free space remaining. To check for updates, right-click the Space tray icon or open the settings menu. This client works with Space server 0.14.0.
 
 The Windows app and web portal use a dark Fluent 2 theme. On Windows 11 22H2 or later, Space requests Mica for the native window frame. The tray panel stays opaque. The blue button highlights the primary action. After copying files, open **Transfers** in the tray panel to check what has reached the server.
 
@@ -103,7 +103,7 @@ For the standard Linux Docker Compose installation, run `sudo python3 backup.py 
 ## Connect a Windows PC
 
 1. Open the invitation from your host. Sign up or choose **I already have an account** to add the folder to an existing account.
-2. Download **Space.exe** from that host's `/space/` page for signed automatic updates. Everyone on the same server uses the same build. The [generic GitHub build](https://github.com/1atex/Space/releases/tag/v0.14.1) lets you enter a server address and requires manual updates. Windows may ask to install the bundled WinFsp driver on first use.
+2. Download **Space.exe** from that host's `/space/` page for signed automatic updates. Everyone on the same server uses the same build. The [generic GitHub build](https://github.com/1atex/Space/releases/tag/v0.14.2) lets you enter a server address and requires manual updates. Windows may ask to install the bundled WinFsp driver on first use.
 3. Enter the six digits shown by Space on **your own PC** in the browser. Confirm the account name and server. You can revoke a browser-paired device at `/space/connect.html`.
 4. Open **This PC → Space**. Windows assigns the first available letter starting at D. Copy a file into a shared folder. Other members see it after the server finishes publishing it.
 
@@ -218,7 +218,7 @@ In a private terminal, read the initial owner's entry in `selfhost/secrets/users
 Use Windows x64, .NET Framework 4.8, [WinFsp 2.2](https://winfsp.dev/rel/) and Visual Studio Build Tools with MSVC x64 and the Windows SDK. The first release creates the publisher key on the build PC.
 
 ~~~powershell
-.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.14.1 -InitializeKey
+.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.14.2 -InitializeKey
 ~~~
 
 For future releases, omit `-InitializeKey`, keep the same publisher profile and choose a fresh output directory. Copy **Space.exe** and **update.json** from one build into `selfhost/downloads/` on the server. Publish the executable first and the manifest last. Never upload the signing key. The update signature verifies the release for installed clients. Windows Authenticode signing is separate.
