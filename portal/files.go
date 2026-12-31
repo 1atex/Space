@@ -225,7 +225,7 @@ func files(w http.ResponseWriter, r *http.Request, op string, c credentials, d m
 type changeWriter func(*http.Request, credentials, string, string, string, int64, func() error) error
 
 func fileOperations(w http.ResponseWriter, r *http.Request, op string, c credentials, d map[string]any, write changeWriter) error {
-	methods := map[string]string{"files": "GET", "download": "GET", "preview": "GET", "shares": "GET", "mkdir": "POST", "move": "POST", "delete": "POST", "upload": "PUT", "share": "POST", "unshare": "POST"}
+	methods := map[string]string{"files": "GET", "zip": "GET", "download": "GET", "preview": "GET", "shares": "GET", "mkdir": "POST", "copy": "POST", "move": "POST", "delete": "POST", "upload": "PUT", "share": "POST", "unshare": "POST"}
 	if methods[op] != r.Method {
 		return problem{404, "Не найдено."}
 	}
@@ -259,6 +259,8 @@ func fileOperations(w http.ResponseWriter, r *http.Request, op string, c credent
 		}
 		respond(w, 200, map[string]any{"items": items})
 		return nil
+	case "zip":
+		return downloadZip(w, r, c, p)
 	case "download", "preview":
 		if p == "/" {
 			return bad
@@ -319,13 +321,13 @@ func fileOperations(w http.ResponseWriter, r *http.Request, op string, c credent
 		}
 	default:
 		to := ""
-		if op == "move" {
+		if op == "move" || op == "copy" {
 			to = field(d, "to")
 			if !validPath(to, true) || p == to || strings.HasPrefix(to, p+"/") {
 				return bad
 			}
 		}
-		method := map[string]string{"mkdir": "MKCOL", "move": "MOVE", "delete": "DELETE"}[op]
+		method := map[string]string{"mkdir": "MKCOL", "copy": "COPY", "move": "MOVE", "delete": "DELETE"}[op]
 		if e := write(r, c, method, p, to, 0, func() error { return mutate(r, c, method, p, to) }); e != nil {
 			return e
 		}

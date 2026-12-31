@@ -44,7 +44,7 @@ func (s *memberStore) groups() (groupList, error) {
 		if e = rows.Scan(&g.ID, &g.Rev, &g.Name, &grants, &members); e != nil {
 			return nil, e
 		}
-		if json.Unmarshal([]byte(grants), &g.Grants) != nil || json.Unmarshal([]byte(members), &g.Members) != nil || s.config.validate(g.Grants, false) != nil {
+		if json.Unmarshal([]byte(grants), &g.Grants) != nil || json.Unmarshal([]byte(members), &g.Members) != nil || s.config.validate(g.Grants, true) != nil {
 			return nil, groupMismatch
 		}
 		gs = append(gs, g)

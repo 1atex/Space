@@ -39,7 +39,7 @@ func sharedAPI(w http.ResponseWriter, r *http.Request, c credentials, op string,
 	if e := authenticate(r, c); e != nil {
 		return e
 	}
-	out, e := sharedAction(c.u, op, d)
+	out, e := sharedRequest(r, c, op, d)
 	if e != nil {
 		if errors.Is(e, sharedDenied) || errors.Is(e, memberDenied) {
 			return problem{403, e.Error()}
@@ -47,7 +47,7 @@ func sharedAPI(w http.ResponseWriter, r *http.Request, c credentials, op string,
 		return problem{400, e.Error()}
 	}
 	switch op {
-	case "shared-member", "shared-create", "shared-accept", "shared-permit":
+	case "shared-member", "shared-create", "shared-accept", "shared-permit", "shared-leave":
 		notifyChange()
 	}
 	respond(w, 200, out)
@@ -57,6 +57,11 @@ func sharedAPI(w http.ResponseWriter, r *http.Request, c credentials, op string,
 // Always take the actor from the authenticated session. A supplied username
 // denotes the target, never the identity that grants or accepts access.
 func sharedAction(actor, op string, d map[string]any) (map[string]any, error) {
+	return sharedRequest(nil, credentials{u: actor}, op, d)
+}
+
+func sharedRequest(r *http.Request, c credentials, op string, d map[string]any) (map[string]any, error) {
+	actor := c.u
 	return memberSafe(memberWithStore(func(s *memberStore) (map[string]any, error) {
 		if !memberName.MatchString(actor) || s.config.users[actor] == nil {
 			return nil, memberDenied
@@ -77,7 +82,7 @@ func sharedAction(actor, op string, d map[string]any) (map[string]any, error) {
 			}
 			return map[string]any{"ok": true}, s.permitShared(d)
 		case "shared-create":
-			return s.createShared(user, d)
+			return s.createWithTemplate(r, c, user, d)
 		case "shared-accept":
 			return s.acceptShared(user, field(d, "token"))
 		case "shared-member", "shared-invite", "shared-revoke":
@@ -109,7 +114,7 @@ func sharedAction(actor, op string, d map[string]any) (map[string]any, error) {
 				}
 			}
 		}
-		return nil, sharedDenied
+		return s.rootAction(r, c, op, d)
 	}))
 }
 func (s *memberStore) activeUser(login string) (*memberUser, error) {
@@ -183,12 +188,13 @@ func (s *memberStore) sharedBudget(u *memberUser) (int64, int64, error) {
 }
 
 type sharedRoot struct {
-	ID       string              `json:"id"`
-	Name     string              `json:"name"`
-	Manager  string              `json:"manager"`
-	QuotaGiB int64               `json:"quotaGiB"`
-	Members  []map[string]string `json:"members"`
-	Invites  []map[string]any    `json:"invites"`
+	ID        string              `json:"id"`
+	Name      string              `json:"name"`
+	Manager   string              `json:"manager"`
+	QuotaGiB  int64               `json:"quotaGiB"`
+	UsedBytes int64               `json:"usedBytes"`
+	Members   []map[string]string `json:"members"`
+	Invites   []map[string]any    `json:"invites"`
 }
 
 func (s *memberStore) sharedList(u *memberUser) (map[string]any, error) {
@@ -248,7 +254,8 @@ func (s *memberStore) sharedList(u *memberUser) (map[string]any, error) {
 		}
 		list = append(list, item)
 	}
-	return map[string]any{"canCreate": remaining > 0, "budgetGiB": budget, "remainingGiB": remaining, "items": list}, nil
+	result := map[string]any{"canCreate": remaining > 0, "budgetGiB": budget, "remainingGiB": remaining, "items": list}
+	return result, s.rootDetails(u.Name, list, result)
 }
 
 func (s *memberStore) createShared(u *memberUser, d map[string]any) (map[string]any, error) {
@@ -265,6 +272,9 @@ func (s *memberStore) createShared(u *memberUser, d map[string]any) (map[string]
 	}
 	if !workspaceLabelValid(f.Name) {
 		return nil, sharedName
+	}
+	if e = s.freshName(f.Name); e != nil {
+		return nil, e
 	}
 	candidate := memberConfig{Owner: s.config.Owner, Spaces: append(slices.Clone(s.config.Spaces), f)}
 	if candidate.plan() != nil {
@@ -335,7 +345,7 @@ func (s *memberStore) sharedMember(actor string, f memberSpace, d map[string]any
 	if name == s.config.Owner {
 		return memberOwnerProtected
 	}
-	if name == actor || s.config.users[name][f.ID] == "" {
+	if name == actor || (s.config.users[name][f.ID] == "" && actor != s.config.Owner) {
 		return sharedDenied
 	}
 	role, ok := d["role"].(string)

@@ -61,8 +61,9 @@ namespace SpaceDrive
         }
         private sealed partial class Pending
         {
-            public string Path, Id, Problem;
+            public string Path, Id, RootId, Problem;
             public string Session, TransferError, BaseTag, Conflict;
+            public volatile string AccessError;
             public long Released, Confirmed, Submitted, Covered;
             public bool Sparse, Legacy, NonLinear, Cancelling, Rebuilding;
             public bool Backpressure, Linked, Finalizing;
@@ -85,7 +86,8 @@ namespace SpaceDrive
         internal volatile bool Offline;
         internal Action<FolderQuota[]> OnDisconnected = null;
         internal Action<string> OnConflict = null;
-        public Storage(Dav dav, string cacheDir, OfflineStore local = null, bool disconnected = false)
+        public Storage(Dav dav, string cacheDir, OfflineStore local = null, bool disconnected = false,
+                       FolderQuota[] roots = null)
         {
             this.dav = dav;
             Local = local;
@@ -98,8 +100,8 @@ namespace SpaceDrive
                 paused = File.Exists(Path.Combine(cache, ".paused"));
                 Restore("*.queue", true);
                 Restore("*.editing", false);
-                Offline = disconnected;
-                UpdateStatus();
+                // Apply the current grants before a restored job can reach the wire.
+                ChangedFolders(roots, disconnected);
                 worker = new Thread(Pump) { IsBackground = true, Name = "Space uploads" };
                 LoadRecords();
                 worker.Start();
@@ -131,6 +133,7 @@ namespace SpaceDrive
             foreach (Pending p in pending.Values)
             {
                 if (!String.IsNullOrEmpty(p.TransferError)) message = p.TransferError;
+                if (p.AccessError != null && !p.Cancelling) message = p.AccessError;
                 if (!String.IsNullOrEmpty(p.Problem)) message = p.Problem;
                 if (!p.Loading) total += p.Size - p.Original;
             }
@@ -181,6 +184,7 @@ namespace SpaceDrive
                     if (pending.ContainsKey(path)) throw new InvalidDataException();
                     Pending p = new Pending { Path = path, Id = Path.ChangeExtension(marker, null),
                                               Fresh = value[0] == '+', Ready = ready };
+                    p.RootId = state.RootId;
                     p.Session = state.Session;
                     p.BaseTag = state.BaseTag;
                     p.Released = state.Released;
@@ -260,7 +264,7 @@ namespace SpaceDrive
         {
             if (path == "/") return new Entry { Path = "/", Modified = mounted, IsDir = true };
             Pending p;
-            if (pending.TryGetValue(path, out p) && !p.Loading) return p.Info();
+            if (pending.TryGetValue(path, out p) && !p.Loading && p.AccessError==null) return p.Info();
             string parent = Parent(path);
             Listing list;
             if (!directories.TryGetValue(parent, out list) || list.Until <= DateTime.UtcNow)
@@ -309,10 +313,15 @@ namespace SpaceDrive
                 string dir = Folder(path);
                 var all = Children(dir).Children;
                 if (pending.Count == 0) return new List<Entry>(all.Values);
-                all = new Dictionary<string, Entry>(all, Names);
+                var result = new List<Entry>(all.Count + Math.Min(pending.Count,128));
+                foreach (Entry entry in all.Values)
+                {
+                    Pending job;
+                    if (!pending.TryGetValue(entry.Path,out job) || job.Loading || job.AccessError!=null) result.Add(entry);
+                }
                 foreach (Pending p in pending.Values)
-                    if (!p.Loading && Names.Equals(Parent(p.Path), dir)) all[p.Path] = p.Info();
-                return new List<Entry>(all.Values);
+                    if (!p.Loading && p.AccessError==null && Names.Equals(Parent(p.Path), dir)) result.Add(p.Info());
+                return result;
             }
         }
 
@@ -436,7 +445,7 @@ namespace SpaceDrive
                 Check();
                 Pending queued;
                 pending.TryGetValue(path, out queued);
-                if (queued != null && (!queued.Ready || queued.Uploading || queued.Rebuilding || queued.Cancelling))
+                if (queued != null && (queued.AccessError!=null || !queued.Ready || queued.Uploading || queued.Rebuilding || queued.Cancelling))
                     throw new IOException(Lang.T("Файл используется: ", "File in use: ") + path);
                 Unoccupied(path, queued);
                 Unoccupied(newPath, queued);
@@ -467,9 +476,11 @@ namespace SpaceDrive
                 if (queued != null)
                 {
                     string before=queued.BaseTag;
+                    string origin=queued.RootId;
+                    queued.RootId=RootId(target);
                     if(localOnly)queued.BaseTag=tag;
                     try{Mark(queued,target,localOnly&&tag==null);}
-                    catch{queued.BaseTag=before;throw;}
+                    catch{queued.BaseTag=before;queued.RootId=origin;throw;}
                     pending.Remove(path);
                     pending.Add(target, queued);
                     queued.Next = DateTime.UtcNow.AddSeconds(2);
@@ -493,9 +504,11 @@ namespace SpaceDrive
         private Pending Edit(string path, bool create, bool discard, string openedTag=null)
         {
             Check();
+            if (!CanWrite(path)) throw new UnauthorizedAccessException(path);
             Pending p;
             if (pending.TryGetValue(path, out p))
             {
+                if (p.AccessError!=null) throw new UnauthorizedAccessException(p.AccessError);
                 if (create || p.Loading || p.Rebuilding || p.Cancelling || (p.Uploading && p.Stream == null))
                     throw new IOException(Lang.T("Файл используется: ", "File in use: ") + path);
                 if (p.Stream != null) return p;
@@ -514,7 +527,7 @@ namespace SpaceDrive
                 if (!create && e == null && !(discard&&openedTag!=null)) throw new FileNotFoundException(path);
                 if (e != null && e.IsDir) throw new UnauthorizedAccessException(path);
                 string target = e == null ? Child(Folder(Parent(path)), Leaf(path)) : e.Path;
-                p = new Pending { Path = target, Id = Path.Combine(cache, Guid.NewGuid().ToString("N")),
+                p = new Pending { Path = target, Id = Path.Combine(cache, Guid.NewGuid().ToString("N")), RootId=RootId(target),
                                   BaseTag = create ? null : ObservedTag(target,e,openedTag) ?? "",
                                   Fresh = create, Original = e == null ? 0 : e.Size, Loading = true };
                 pending.Add(target, p);
@@ -991,7 +1004,7 @@ namespace SpaceDrive
                 if (!Offline)
                 {
                     Pending p;
-                    if (pending.TryGetValue(path, out p) && !p.Loading)
+                    if (pending.TryGetValue(path, out p) && !p.Loading && p.AccessError==null)
                     {
                         if (offset < p.Released) return ReadReleased(p, offset, buffer, count);
                         if (p.Stream != null) return ReadLocal(p.Stream, offset, buffer, count);

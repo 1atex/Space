@@ -76,6 +76,11 @@ namespace SpaceDrive {
                !OfflineStore.SameMount(original,current))
                 throw new UnauthorizedAccessException(path);
         }
+        private string RootId(string path)
+        {
+            FolderQuota grant=ReadGrant(path);
+            return grant==null ? null : grant.id;
+        }
         internal void RefreshPaths(string[] paths) {
             lock(gate){
                 if(stopping||Offline)return;
@@ -110,6 +115,17 @@ namespace SpaceDrive {
                 version++;
                 grants.Clear();
                 if(folders!=null)foreach(var folder in folders)grants[folder.name]=folder;
+                if(!disconnected)foreach(var job in pending.Values){
+                    FolderQuota grant;
+                    string root = job.Path.Substring(1,job.Path.IndexOf('/',1)-1);
+                    bool writable = grants.TryGetValue(root,out grant) && grant.role=="write";
+                    // Pre-0.15 markers only stored the path. Bind a matching grant
+                    // in memory now and persist it at the next journal checkpoint.
+                    if(writable && job.RootId==null)job.RootId=grant.id;
+                    job.AccessError = folders==null || (writable && grant.id==job.RootId)
+                        ? null : Lang.T("Нет доступа на запись. Передача сохранена на ПК: ",
+                                        "Write access lost. Transfer kept on this PC: ")+job.Path;
+                }
                 directories.Clear();ClearReads();totals.Clear();
                 UpdateStatus();
                 return dirs.ToArray();

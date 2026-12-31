@@ -2,6 +2,7 @@
 from contextlib import redirect_stdout
 from copy import deepcopy
 from io import StringIO
+import sqlite3
 import unittest
 from unittest.mock import patch
 
@@ -17,6 +18,20 @@ class AccessTests(unittest.TestCase):
         self.users = {}
         self.updates = []
         self.passwords = {}
+
+    def test_archive_and_reserved_names_block_cli_reuse(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        access.check_root_state(db, self.config)
+        for table, field, value in (("reserved_paths", "name", "общая"),
+                                    ("root_archive", "id", "private"),
+                                    ("root_pending", "plan", "{}")):
+            db.execute(f"CREATE TABLE {table} ({field} TEXT)")
+            db.execute(f"INSERT INTO {table} VALUES (?)", (value,))
+            with self.assertRaises(ValueError):
+                access.check_root_state(db, self.config)
+            db.execute(f"DELETE FROM {table}")
+            access.check_root_state(db, self.config)
 
     def service(self, auth, path, method="GET", body=None, optional=False):
         if path == "/token":

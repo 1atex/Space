@@ -115,7 +115,7 @@ function storagePanel(){
 }
 function driveHome(ok,q){
  const collator=new Intl.Collator(SpaceLang.locale,{numeric:true,sensitivity:'base'})
- const folders=me.folders.filter(f=>!f.workspaceId&&ok(f.name))
+ const folders=me.folders.filter(f=>!f.workspaceId&&!RootUI.hidden(f)&&ok(f.name))
  folders.sort((a,b)=>(order==='size'&&b.usedBytes-a.usedBytes)||collator.compare(a.name,b.name))
  const selected=folders.find(f=>f.id===focusFolder)||folders[0]
  const projects=SpaceUI.rootCards(ok,q)
@@ -137,17 +137,19 @@ function driveHome(ok,q){
 function disk(){
  let place=''
  const trail=SpaceUI.trail()||'<a href="#files">'+tr('Мой диск')+'</a>'+path.split('/').slice(1).map(s=>{place+='/'+s;return icon('chevron-right')+'<a href="'+folderLink(place)+'">'+esc(s)+'</a>'}).join('')
- const create=act('sh-create','folder-plus',tr('Новая папка'),'primary',tr('Создать общую папку'))
- const tools=writable?act('mkdir','folder-plus',tr('Новая папка'),'outline')+act('upload','upload',tr('Загрузить'),'primary'):'<small>'+tr('Только чтение')+'</small>'
+ const create=act('sh-create','folder-plus',tr('Создать общую папку'),'primary')
+ const tools=writable?act('mkdir','folder-plus',tr('Новая папка'),'outline')+act('fm-folder','folder-up',tr('Загрузить папку'),'outline')+act('upload','upload',tr('Загрузить'),'primary'):'<small>'+tr('Только чтение')+'</small>'
  const actions=path?tools:me.owner?act('invite','user-plus',tr('Пригласить'),'outline')+create:''
- $('#view').innerHTML=title(trail,actions)+'<input type="file" id="pick" multiple hidden><div id="rows"></div>'
+ $('#view').innerHTML=title(trail,actions)+(!path?RootUI.tools():Explorer.toolbar())+'<input type="file" id="pickTree" webkitdirectory multiple hidden><input type="file" id="pick" multiple hidden><div id="rows"></div>'
+ Explorer.bind()
  $('#pick').onchange=e=>upload([...e.target.files])
  if(!path&&!me.owner){
   const host=$('#view .pagehead .actions')
   const user=me.username
   if(sharedBudget?.user===user&&sharedBudget.until>Date.now()){
    if(sharedBudget.canCreate)host.innerHTML=create
-  }else api('shared').then(({canCreate})=>{
+  }else api('shared').then(({canCreate,budgetGiB})=>{
+   canCreate=canCreate||budgetGiB>0
    if(!host.isConnected||me?.username!==user)return
    sharedBudget={user,canCreate,until:Date.now()+60000}
    if(canCreate)host.innerHTML=create
@@ -296,10 +298,7 @@ function rows(opened=openDevices()){
  }else if(mode==='spaces'){
   html=SpaceUI.rows(ok,q)
  }else if(mode==='files'){
-  for(const [i,f] of items.entries())if(ok(f.name)){
-   const p=path+'/'+f.name
-   html+='<div class="row"><a class="entry" '+(f.dir?'href="'+folderLink(p)+'"':pic(f.name)?'href="'+url('download',p)+'" data-do="preview:'+i+'"':'href="'+url('download',p)+'"')+'>'+fileicon(f)+'<span>'+esc(f.name)+'</span></a><small class="date">'+date(f.modified)+'</small><small>'+(f.dir?'':size(f.size))+'</small>'+SpaceUI.publishButton(f,i)+act((f.dir?'sh-linkitem:':'share:')+i,'link-2',tr('Поделиться'))+(writable||!f.dir?act('more:'+i,'ellipsis',tr('Действия')):'')+'</div>'
-  }
+  html=Explorer.rows(ok)
   if(!items.length&&!q)html=empty(writable?'cloud-upload':'folder-open',tr('В папке пока пусто'),writable?tr('Перетащите файлы сюда или нажмите «Загрузить».'):tr('Здесь появятся файлы от участников.'))
  }else if(mode==='people'){
   const invites=info.invites.map((v,i)=>v.workspaceId||!ok(v.label)?'':'<div class="row"><b>'+icon('link-2')+'</b><div class="grow"><strong>'+esc(v.label)+'</strong><small>'+(v.expiresAt<=Date.now()?tr('Истекло'):v.used===v.limit?tr('Мест нет'):tr('До')+' '+date(v.expiresAt))+' · '+v.used+' '+tr('из')+' '+v.limit+'</small></div><div class="tags">'+memberPills(me.folders.filter(f=>v.grants?.[f.id]).map(f=>({...f,role:v.grants[f.id]})))+'</div>'+act('revoke:'+i,'link-2-off',tr('Закрыть приглашение'))+'</div>').join('')
@@ -309,6 +308,7 @@ function rows(opened=openDevices()){
   if(users.length)html+='<h3>'+tr('На диске ·')+' '+users.length+(users.length<info.members.length?' '+tr('из')+' '+info.members.length:'')+'</h3>'+users.join('')
  }else html=inLog()?logRows(ok,q):linkRows(ok,q)
  $('#rows').innerHTML=html||empty('search',tr('Ничего не найдено'),tr('Попробуйте другое название.'))
+ if(mode==='files'&&path)Explorer.sync()
  if(opened.size)document.querySelectorAll('details.devices').forEach(el=>{el.open=opened.has(el.closest('.member').dataset.member)})
 }
 async function render(){
@@ -420,6 +420,7 @@ function nameModal(f){
 }
 async function action(command){
  const [op,n]=command.split(':'),f=items[n],p=path+'/'+f?.name
+ if(op.startsWith('fm-'))return Explorer.action(op,n)
  if(op.startsWith('ws-'))return SpaceUI.action(op,n)
  if(op.startsWith('grp-'))return GroupsUI.action(op,n)
  if(op==='sh-create')sharedBudget=null
@@ -476,7 +477,7 @@ async function action(command){
  case 'revoke':confirmAct(tr('Закрыть приглашение?'),info.invites[n].label+' '+tr('· Уже подключённые участники сохранят доступ.'),tr('Закрыть приглашение'),'revoke',{id:info.invites[n].id});break
  case 'upload':$('#pick').click();break
  case 'mkdir':nameModal();break
- case 'more':modal(f.name,(!f.dir?'<a class="flat" href="'+url('download',p)+'">'+icon('download')+tr('Скачать')+'</a>':'')+SpaceUI.publishButton(f,n,true)+(me.owner&&f.dir?act('sh-dropitem:'+n,'inbox',tr('Запросить файлы'),'flat'):'')+(writable?act('rename:'+n,'pencil',tr('Переименовать'),'flat')+act('delete:'+n,'trash-2',tr('Удалить'),'flat red'):''));break
+ case 'more':modal(f.name,Explorer.options(f,n)+(!f.dir?'<a class="flat" href="'+url('download',p)+'">'+icon('download')+tr('Скачать')+'</a>':'')+SpaceUI.publishButton(f,n,true)+(me.owner&&f.dir?act('sh-dropitem:'+n,'inbox',tr('Запросить файлы'),'flat'):'')+(writable?act('rename:'+n,'pencil',tr('Переименовать'),'flat')+act('delete:'+n,'trash-2',tr('Удалить'),'flat red'):''));break
  case 'preview':modal(f.name,'<img class="preview" alt="" src="'+url('preview',p)+'"><a class="flat" href="'+url('download',p)+'">'+icon('download')+tr('Скачать')+'</a>');break
  case 'rename':nameModal(f);break
  case 'delete':confirmAct(tr('Переместить в корзину?'),f.name+(f.dir?' '+tr('и всё содержимое папки'):'')+' '+tr('исчезнет у всех участников. Владелец диска сможет восстановить удалённое.'),tr('В корзину'),'delete',{path:p});break
@@ -515,19 +516,26 @@ async function action(command){
  case 'unshare':confirmAct(tr('Закрыть ссылку?'),links[n].name+' '+tr('· По этой ссылке больше нельзя будет скачать файлы.'),tr('Закрыть ссылку'),links[n].quick?'quick-revoke':'unshare',{id:links[n].id});break
  }
 }
-async function upload(batch){
- if(!batch.length)return
+async function upload(batch,folders=[],dest=path){
+ if(!batch.length&&!folders.length)return
  if(uploading)return toast(tr('Дождитесь завершения загрузки.'))
  if(!writable||mode!=='files'||!path)return toast(tr('Сначала откройте папку с правом записи.'))
  uploading=true
- const dest=path,box=$('#transfer')
+ const box=$('#transfer'),user=me.username
  box.hidden=false
  try{
-  for(const [i,f] of batch.entries()){
+  for(const dir of folders){
+   if(me?.username!==user)throw Error(tr('Операция прервана.'))
+   box.innerHTML='<strong>'+esc(dir)+'</strong><progress></progress>'
+   await api('mkdir',{path:dest+'/'+dir})
+  }
+  for(const [i,entry] of batch.entries()){
+   if(me?.username!==user)throw Error(tr('Операция прервана.'))
+   const f=entry.file||entry,relative=entry.relative||f.name
    box.innerHTML='<strong>'+(i+1)+' / '+batch.length+' · '+esc(f.name)+'</strong><progress value="0" max="100"></progress>'
    await new Promise((ok,fail)=>{
     const x=new XMLHttpRequest()
-    x.open('PUT',url('upload',dest+'/'+f.name));x.setRequestHeader('X-Space','1');x.setRequestHeader('X-Space-Language',SpaceLang.locale)
+    x.open('PUT',url('upload',dest+'/'+relative));x.setRequestHeader('X-Space','1');x.setRequestHeader('X-Space-Language',SpaceLang.locale)
     x.upload.onprogress=e=>{if(e.total)box.lastElementChild.value=e.loaded*100/e.total}
     x.onload=()=>{if(x.status>=200&&x.status<300)return ok();let msg;try{msg=JSON.parse(x.responseText).error}catch{}fail(Error(msg||tr('Ошибка загрузки')))}
     x.onerror=()=>fail(Error(tr('Соединение прервано')));x.send(f)
@@ -542,7 +550,7 @@ document.addEventListener('click',e=>{
 })
 document.ondragover=e=>{e.preventDefault();$('.drop')?.classList.add('over')}
 document.ondragleave=e=>{if(!e.relatedTarget)$('.drop')?.classList.remove('over')}
-document.ondrop=e=>{e.preventDefault();$('.drop')?.classList.remove('over');if(me&&!dlg.open&&!DiskSearch.active())upload([...e.dataTransfer.files])}
+document.ondrop=e=>{e.preventDefault();$('.drop')?.classList.remove('over');if(me&&!dlg.open&&!DiskSearch.active())Explorer.drop(e.dataTransfer).catch(showError)}
 window.onhashchange=()=>{dlg.close();render()}
 window.onbeforeunload=e=>{if(uploading||restoring){e.preventDefault();e.returnValue=''}}
 window.addEventListener('space-language-change',e=>{
@@ -562,14 +570,15 @@ async function changes(){
   if(!me||document.hidden||!$('#rows')){await delay(2000);continue}
   try{
    if(dirty){
-    if(dlg.open||uploading||restoring||$('.find input')?.value){await delay(1200);continue}
+    if(dlg.open||uploading||restoring||Explorer.selecting()||$('.find input')?.value){await delay(1200);continue}
     const version=seq, next=await api('profile')
-    if(version!==seq||dlg.open||uploading||!me||$('.find input')?.value)continue
+    if(version!==seq||dlg.open||uploading||Explorer.selecting()||!me||$('.find input')?.value)continue
     me=next
     const scroll=window.scrollY
     if(mode==='files'&&path&&me.folders.some(f=>f.name===path.split('/')[1]&&writable===(f.role==='write'))){
      const result=await api('files?path='+encodeURIComponent(path))
      if(version!==seq||dlg.open||uploading||!me||$('.find input')?.value)continue
+     if(Explorer.selecting())continue
      items=result.items;rows()
      const meterBox=$('.rail-foot')
      if(meterBox)meterBox.outerHTML=storagePanel()

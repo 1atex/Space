@@ -11,6 +11,7 @@ namespace SpaceDrive
 {
     internal sealed class FolderQuota
     {
+        public string id { get; set; }
         public string name { get; set; }
         public string workspaceId { get; set; }
         public string workspaceName { get; set; }
@@ -144,6 +145,7 @@ namespace SpaceDrive
             if (info == null || !String.Equals(info.username, expected, StringComparison.Ordinal) ||
                 info.capacityBytes <= 0 || info.folders == null ||
                 info.folders.Any(f => f == null || String.IsNullOrWhiteSpace(f.name) ||
+                    (f.id != null && !Regex.IsMatch(f.id, @"\A[a-z0-9][a-z0-9_-]{0,62}\z")) ||
                     (f.role != "write" && f.role != "read") || f.usedBytes < 0 || f.quotaBytes < 0))
                 throw new InvalidDataException(Lang.T("Проверьте логин и доступные папки на сервере.", "Check your username and folder access on the server."));
             return info;

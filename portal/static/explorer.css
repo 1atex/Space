@@ -1,0 +1,38 @@
+#fm-bar,#fm-view,#fm-batch,.fm-shortcut{display:flex;align-items:center;gap:6px;min-width:0}
+#fm-bar{gap:12px;padding:4px 13px 10px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-top:-6px}
+#fm-view{margin-left:auto}
+#fm-batch{flex-wrap:wrap}
+#fm-count{font-size:13px;color:var(--secondary)}
+#fm-bar select{background:var(--card);border-radius:4px;box-shadow:none;padding:6px 9px;width:auto}
+#fm-bar .flat{padding:7px;gap:7px}
+#fm-all,.fm-check{flex:0 0 17px;width:17px;height:17px;min-height:17px;margin:0;padding:0;accent-color:var(--blue);cursor:pointer;box-shadow:none}
+.fm-check:not(:checked){opacity:.6}
+.fm-item:hover,.fm-item:focus-within{background:var(--hover)}
+.fm-item.fm-on{background:var(--tint)}
+.fm-item{border-radius:5px;user-select:none;gap:12px;cursor:default}
+.fm-item .entry>.icon{width:24px;height:24px}
+.fm-item .entry:has(use[href$="#folder"]) .icon{color:#ffd671}
+.fm-picker{max-height:42vh;overflow:auto}
+#fm-destination header{justify-content:flex-start;overflow-wrap:anywhere;gap:10px}
+.fm-warn{background:#ffcf551a;padding:12px;border-radius:6px;color:#ffe4a3}
+.fm-shortcut .flat{flex:1;min-width:0}
+.fm-shortcut .square{flex-shrink:0}
+.global-search #fm-bar,.global-search .root-tools{display:none}
+#rows.fm-grid:not(.global-search #rows){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(185px,100%),1fr));gap:10px;margin-top:12px}
+#rows.fm-grid .fm-item{flex-wrap:wrap;gap:6px;padding:10px;border:1px solid var(--line);align-content:flex-start}
+.fm-grid .fm-item .entry{order:-1;flex:0 0 100%;flex-direction:column;align-items:center;padding:12px 0 4px;gap:14px}
+.fm-grid .fm-item .entry .icon{width:48px;height:48px}
+.fm-grid .fm-item .entry span{max-width:100%}
+.fm-grid .fm-item small{display:none}
+.fm-grid .fm-item input{margin-right:auto}
+.fm-grid .fm-item button{padding:5px}
+@media(max-width:850px){
+ #fm-bar{padding:4px 0 9px;gap:6px;margin-top:0}
+ #fm-batch:not(:empty){order:3;flex:0 0 100%;gap:2px}
+ #fm-batch .flat{font-size:12px}
+ .fm-item{gap:6px}
+ .fm-item>small{display:none}
+ #fm-view{gap:1px}
+ #fm-bar select{max-width:112px}
+ #rows.fm-grid:not(.global-search #rows){grid-template-columns:repeat(auto-fill,minmax(min(157px,100%),1fr))}
+}

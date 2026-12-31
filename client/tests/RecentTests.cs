@@ -126,10 +126,10 @@ namespace SpaceDrive {
             Check(filtered.Length==2,"user filter");
             Render(true,false,true,0,"",-1,false,"",items,users,view,"");
             Check(noMatch.Visible&&results.All(r=>!r.Visible),"offline clear");
-            HideRecent();Check(!CreateFolder.Enabled&&OfflineButton.Enabled,"offline buttons");
+            HideRecent();Check(!CreateFolder.Enabled&&!ManageFolders.Enabled&&OfflineButton.Enabled,"offline buttons");
             Render(true,false,false,0,"",-1,false,"",items,users,view,"");
             ShowRecent();Check(filtered.Length==2&&results[0].Visible,"return to search");
-            HideRecent();Check(rows[0].Visible&&CreateFolder.Enabled,"return to home");
+            HideRecent();Check(rows[0].Visible&&CreateFolder.Enabled&&ManageFolders.Enabled,"return to home");
             CheckCenter(work,Bounds);
             Console.WriteLine("OK centered tray panel on open, transfer, idle, error, activity and return");
             Console.WriteLine("OK live activity, search, pagination, membership and offline state");

@@ -57,13 +57,13 @@ namespace SpaceDrive
 
         public void CancelUpload(string path)
         {
-            Writable(path);
             if (!Monitor.TryEnter(gate, 150)) throw new IOException(Lang.T("Повторите отмену через несколько секунд.", "Try canceling again in a few seconds."));
             try
             {
                 Check();
                 Pending p;
                 if (!pending.TryGetValue(path, out p)) throw new FileNotFoundException(Lang.T("Передача уже завершена.", "Transfer already complete."));
+                if (p.AccessError == null) Writable(path);
                 if (p.Cancelling) { p.Next = DateTime.MinValue; wake.Set(); return; }
                 if (p.Stream != null || p.Loading || p.Rebuilding)
                     throw new IOException(Lang.T("Сначала закройте записываемый файл.", "Close the file being written first."));
@@ -111,7 +111,7 @@ namespace SpaceDrive
                 foreach (Pending p in pending.Values)
                 {
                     if (p.Uploading || p.Rebuilding || p.Loading) continue;
-                    if (!p.Cancelling && (paused || p.Held || (!p.Ready && !Streamable(p)))) continue;
+                    if (!p.Cancelling && (p.AccessError != null || paused || p.Held || (!p.Ready && !Streamable(p)))) continue;
                     if (p.Next > now)
                     {
                         int wait = (int)Math.Min(Int32.MaxValue, Math.Ceiling((p.Next - now).TotalMilliseconds));
@@ -167,7 +167,7 @@ namespace SpaceDrive
 
         private bool Interrupted(Pending p)
         {
-            return stopping || Offline || paused || p.Held || p.Cancelling || p.Rebuilding || p.Problem != null;
+            return stopping || Offline || paused || p.Held || p.Cancelling || p.Rebuilding || p.Problem != null || p.AccessError != null;
         }
 
         // Repeating start is idempotent and also recovers an ACK lost with the connection.
@@ -279,9 +279,12 @@ namespace SpaceDrive
             Interlocked.Increment(ref completed);
             observed.Remove(p.Path);
             string parent = Parent(p.Path);
-            long previous;
-            totals.TryGetValue(parent, out previous);
-            totals[parent] = previous + p.Size - (p.Conflict==null?p.Original:0);
+            if (policy == null)
+            {
+                long previous;
+                totals.TryGetValue(parent, out previous);
+                totals[parent] = previous + p.Size - (p.Conflict==null?p.Original:0);
+            }
             Invalidate(p.Path);
             if(p.Conflict!=null)Invalidate(p.Conflict);
             try { File.Delete(p.Data); }
@@ -319,7 +322,7 @@ namespace SpaceDrive
                 p.Conflict=null;
                 dav.Upload(p.Path, p.Data, delegate(long n, long total)
                 {
-                    if (n < total && (paused || p.Held || stopping || p.Cancelling)) throw new OperationCanceledException();
+                    if (n < total && (paused || p.Held || stopping || p.Cancelling || p.AccessError != null)) throw new OperationCanceledException();
                     Report(p, meter, n, total);
                 }, !p.Fresh,delegate{return p.Conflict=ConflictName(p.Path);});
                 lock (gate) Completed(p);

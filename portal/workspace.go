@@ -247,6 +247,9 @@ func (s *memberStore) createWorkspace(d map[string]any) (map[string]any, error) 
 		return nil, workspaceQuotaError
 	}
 	w.init()
+	if err := s.checkReserved(name, true); err != nil {
+		return nil, err
+	}
 	for _, f := range s.config.Spaces {
 		if strings.EqualFold(name, f.Name) || strings.HasPrefix(strings.ToLower(f.Name), strings.ToLower(name)+workspaceSep) {
 			return nil, workspaceNameError
@@ -306,6 +309,9 @@ func (s *memberStore) mountForOwner(w workspace, add []memberSpace) error {
 	cfg := &memberConfig{Owner: original.Owner, Spaces: slices.Clone(original.Spaces)}
 	for _, f := range add {
 		if !original.folders[f.ID] {
+			if err := s.checkReserved(f.Name, false); err != nil {
+				return err
+			}
 			cfg.Spaces = append(cfg.Spaces, f)
 		}
 	}
@@ -453,6 +459,9 @@ func (s *memberStore) workspaceMember(d map[string]any) error {
 		return memberMismatch
 	}
 	if active && !s.config.folders[f.ID] {
+		if err = s.checkReserved(f.Name, false); err != nil {
+			return err
+		}
 		candidate := &memberConfig{Owner: s.config.Owner, Spaces: append(slices.Clone(s.config.Spaces), f)}
 		if candidate.plan() != nil {
 			return workspaceNameError
@@ -518,6 +527,9 @@ func (s *memberStore) acceptWorkspace(token, name string) (map[string]any, error
 		return nil, memberBadInvite
 	}
 	f := w.personal(name)
+	if err = s.checkReserved(f.Name, false); err != nil {
+		return nil, err
+	}
 	if s.config.folders[f.ID] {
 		return nil, memberError("Доступ к пространству закрыт. Попросите владельца подключить вас снова.")
 	}

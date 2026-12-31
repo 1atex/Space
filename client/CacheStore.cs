@@ -20,16 +20,36 @@ namespace SpaceDrive
         private bool dirty;
         private DateTime nextSave = DateTime.UtcNow.AddMinutes(1);
         private readonly LinkedList<Block> lru = new LinkedList<Block>();
-        private readonly Dictionary<string,LinkedListNode<Block>> pages =
-            new Dictionary<string,LinkedListNode<Block>>(Names);
+        private readonly Dictionary<PageKey,LinkedListNode<Block>> pages =
+            new Dictionary<PageKey,LinkedListNode<Block>>();
         private readonly Dictionary<string,Interest> heat = new Dictionary<string,Interest>(Names);
-        private readonly Dictionary<string,int> pageCounts = new Dictionary<string,int>(Names);
+        private readonly Dictionary<string,PageSeries> pageCounts = new Dictionary<string,PageSeries>(Names);
+        private readonly Dictionary<string,string> mountKeys = new Dictionary<string,string>(Names);
 
-        private void CountPage(string path)
+        private sealed class PageSeries
         {
-            int count;
-            pageCounts.TryGetValue(path,out count);
-            pageCounts[path] = count + 1;
+            public string Path, Tag, Mount;
+            public int Count;
+        }
+
+        private void IndexPage(Block b, bool restored)
+        {
+            PageSeries series;
+            if (!pageCounts.TryGetValue(b.Path,out series))
+            {
+                series = new PageSeries { Path=b.Path, Tag=b.Tag, Mount=b.Mount };
+                pageCounts.Add(b.Path,series);
+            }
+            // Catalog v2 repeats these strings for every 512 KiB. Share only exact
+            // matches so validation still sees case changes and older versions.
+            if (series.Path == b.Path) b.Path = series.Path;
+            if (series.Tag == b.Tag) b.Tag = series.Tag;
+            else series.Tag = b.Tag;
+            if (series.Mount == b.Mount) b.Mount = series.Mount;
+            else series.Mount = b.Mount;
+            series.Count++;
+            pages.Add(new PageKey(b.Path,b.Offset),restored ? lru.AddLast(b) : lru.AddFirst(b));
+            pageBytes += b.Length;
         }
 
         // Explorer asks once per visible entry. Never touch the disk or
@@ -83,9 +103,14 @@ namespace SpaceDrive
         internal long AutoBytes { get { lock (gate) return pageBytes; } }
         internal bool Unavailable { get { lock (gate) return unavailable; } }
 
-        private static string PageKey(string path, long offset)
+        private struct PageKey : IEquatable<PageKey>
         {
-            return path + "|" + offset.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            private readonly string path;
+            private readonly long offset;
+            internal PageKey(string path, long offset) { this.path=path; this.offset=offset; }
+            public bool Equals(PageKey other) { return offset==other.offset && Names.Equals(path,other.path); }
+            public override bool Equals(object obj) { return obj is PageKey && Equals((PageKey)obj); }
+            public override int GetHashCode() { return Names.GetHashCode(path) ^ offset.GetHashCode(); }
         }
 
         private static string PageName(string id)
@@ -125,12 +150,9 @@ namespace SpaceDrive
                             b.Length <= 0 || b.Length > PageSize || b.Offset < 0 ||
                             b.Size < b.Length || b.Offset > b.Size - b.Length ||
                             !IsId(b.Id) || !Strong(b.Tag) || !live.Add(b.Id)) throw new InvalidDataException();
-                        string key = PageKey(b.Path, b.Offset);
-                        if (pages.ContainsKey(key)) throw new InvalidDataException();
+                        if (pages.ContainsKey(new PageKey(b.Path,b.Offset))) throw new InvalidDataException();
                         if (!File.Exists(PageFile(b))) continue;
-                        pages.Add(key, lru.AddLast(b));
-                        CountPage(b.Path);
-                        pageBytes += b.Length;
+                        IndexPage(b,true);
                     }
                 }
             }
@@ -191,8 +213,8 @@ namespace SpaceDrive
         {
             if (moving) epoch++;
             Block b = node.Value;
-            pages.Remove(PageKey(b.Path,b.Offset));
-            if (--pageCounts[b.Path]==0) pageCounts.Remove(b.Path);
+            pages.Remove(new PageKey(b.Path,b.Offset));
+            if (--pageCounts[b.Path].Count==0) pageCounts.Remove(b.Path);
             lru.Remove(node);
             pageBytes -= b.Length;
             dirty = true;
@@ -259,7 +281,7 @@ namespace SpaceDrive
             for (var n = lru.First; n != null;)
             {
                 var next = n.Next;
-                if (!HasGrant(n.Value.Path) || n.Value.Mount!=MountKey(n.Value.Path) || !Automatic(Parent(n.Value.Path))) Evict(n);
+                if (!HasGrant(n.Value.Path) || !MatchesMount(n.Value) || !Automatic(Parent(n.Value.Path))) Evict(n);
                 n = next;
             }
             TrimPages(state.Limit * GiB - used - staging - inFlight);
@@ -274,8 +296,26 @@ namespace SpaceDrive
 
         private string MountKey(string path)
         {
-            var f = allowed[Top(path)];
-            return f.workspaceId + "\n" + f.kind + "\n" + f.personalUser;
+            string top=Top(path), key;
+            if (mountKeys.TryGetValue(top,out key)) return key;
+            var f=allowed[top];
+            key=f.workspaceId + "\n" + f.kind + "\n" + f.personalUser;
+            if (f.id!=null) key+="\n"+f.id;
+            mountKeys.Add(top,key);
+            return key;
+        }
+
+        private bool MatchesMount(Block b)
+        {
+            string key=MountKey(b.Path);
+            if (b.Mount==key) return true;
+            // Older catalogs have only the three workspace fields. Upgrade
+            // those keys once, never rebind an already identified root.
+            if (allowed[Top(b.Path)].id==null || key.LastIndexOf('\n')!=b.Mount.Length ||
+                !key.StartsWith(b.Mount,StringComparison.Ordinal)) return false;
+            b.Mount=key;
+            dirty=true;
+            return true;
         }
 
         internal bool Automatic(string path)
@@ -355,14 +395,14 @@ namespace SpaceDrive
             if (DataSaver || (starting && Volatile.Read(ref interactive)!=0) || !Monitor.TryEnter(gate)) return false;
             try
             {
-                return !state.Saver && Eligible(e) && !pages.ContainsKey(PageKey(e.Path,offset));
+                return !state.Saver && Eligible(e) && !pages.ContainsKey(new PageKey(e.Path,offset));
             }
             finally { Monitor.Exit(gate); }
         }
 
         internal bool HasPage(string path,long offset)
         {
-            lock (gate) return pages.ContainsKey(PageKey(path,offset));
+            lock (gate) return pages.ContainsKey(new PageKey(path,offset));
         }
 
         // Admit a file only after a re-read or backward seek. A first pass
@@ -373,7 +413,7 @@ namespace SpaceDrive
             lock (gate)
             {
                 if (!Eligible(e)) return false;
-                string key = PageKey(e.Path,offset);
+                var key = new PageKey(e.Path,offset);
                 LinkedListNode<Block> node;
                 if (pages.TryGetValue(key,out node))
                 {
@@ -435,8 +475,7 @@ namespace SpaceDrive
                     length <= 0 || length > PageSize || offset < 0 || offset > e.Size - length) return;
                 h.Warm |= reread;
                 if (!h.Warm) return;
-                string key = PageKey(e.Path,offset);
-                if (pages.ContainsKey(key)) return;
+                if (pages.ContainsKey(new PageKey(e.Path,offset))) return;
                 var b = new Block { Path=e.Path, Tag=e.ETag, Modified=e.Modified.Ticks, Offset=offset,
                     Size=e.Size, Length=length, Mount=MountKey(e.Path), Id=Guid.NewGuid().ToString("N") };
                 long room = state.Limit * GiB - used - staging - inFlight - length;
@@ -461,9 +500,7 @@ namespace SpaceDrive
                         created = true;
                         output.Write(bytes,0,length);
                     }
-                    pages.Add(key,lru.AddFirst(b));
-                    CountPage(b.Path);
-                    pageBytes += length;
+                    IndexPage(b,false);
                     dirty = true;
                     if (DateTime.UtcNow >= nextSave) SavePages();
                 }

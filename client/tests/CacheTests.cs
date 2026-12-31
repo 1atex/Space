@@ -10,6 +10,32 @@ namespace SpaceDrive
     {
         internal void ReduceForTest(long size) { lock(gate) TrimPages(size); }
         internal void PressureForTest(long size) { lock(gate) TrimForPressure(size); }
+        internal void CheckIndex()
+        {
+            long baseline=GC.GetTotalMemory(true);
+            for(int i=0;i<8192;i++)
+            {
+                var b=new Block {
+                    Id=i.ToString("x32"), Path="/Shared/Camera/Season_02/Source/Videos/Day_003/Take-"+(i%4)+".mp4",
+                    Tag="\""+(i%4).ToString("x24")+"\"", Mount=new string('\n',2), Hash=new byte[32],
+                    Size=1L<<30, Length=PageSize, Offset=(long)(i/4)*PageSize
+                };
+                IndexPage(b,true);
+            }
+            long retained=GC.GetTotalMemory(true)-baseline;
+            if(pages.Count!=8192 || pageCounts.Count!=4 || pageBytes!=4L<<30)
+                throw new Exception("incomplete page index");
+            var sample=lru.First.Value;
+            if (!HasPage(sample.Path.ToUpperInvariant(),sample.Offset) || HasPage(sample.Path,1L<<32))
+                throw new Exception("page key lost case folding or high offset bits");
+            foreach(var b in lru)
+            {
+                var series=pageCounts[b.Path];
+                if (!ReferenceEquals(series.Path,b.Path) || !ReferenceEquals(series.Tag,b.Tag) ||
+                    !ReferenceEquals(series.Mount,b.Mount)) throw new Exception("repeated page metadata retained");
+            }
+            Console.WriteLine("OK 8192 metadata entries, four files, managed heap delta {0:N1} KiB",retained/1024.0);
+        }
     }
 
     internal sealed partial class Storage
@@ -163,6 +189,7 @@ namespace SpaceDrive
         static void Main()
         {
             string root=AppDomain.CurrentDomain.BaseDirectory;
+            using (var index=new OfflineStore(Path.Combine(root,"page-index"),null)) index.CheckIndex();
             Playback(Path.Combine(root,"playback"));
             string spool = Directory.CreateDirectory(Path.Combine(root,"account")).FullName;
             string target = Directory.CreateDirectory(Path.Combine(root,"other-drive")).FullName;
@@ -171,6 +198,33 @@ namespace SpaceDrive
             using (var server = new Fixture())
             {
                 var dav = new Dav(server.Port);
+                string legacy = Path.Combine(root,"legacy");
+                using(var cache=new OfflineStore(legacy,dav))
+                {
+                    cache.Authorize(Grants);
+                    cache.Pin("/Shared/Album");
+                    Wait(cache);
+                    Warm(cache,"old");
+                }
+                var current=new[] {
+                    new FolderQuota { id="one", name="Shared", role="write" },
+                    new FolderQuota { id="two", name="Other", role="read" }
+                };
+                using(var cache=new OfflineStore(legacy,dav))
+                {
+                    cache.Authorize(current);
+                    Wait(cache);
+                    Check(cache.CacheState(Photo)==1 && Hit(cache,"old"),"old cache dropped during upgrade");
+                }
+                using(var cache=new OfflineStore(legacy,dav))
+                {
+                    current[0].id="three";
+                    current[1].id="four";
+                    cache.Authorize(current,false,false);
+                    Check(cache.Pins.Length==0 && !Hit(cache,"old"),"old cache of renamed roots reused");
+                }
+                Console.WriteLine("OK legacy cache migration, pin and page isolation by folder ID");
+                server.Gets=0;
                 using (var cache = new OfflineStore(spool,dav))
                 using (var storage = new Storage(dav,spool,cache))
                 {

@@ -60,6 +60,7 @@ namespace SpaceDrive
             // Older clients must not publish a guarded edit as an unconditional PUT.
             string guard=p.BaseTag==null?"":"@base,"+Convert.ToBase64String(Utf8.GetBytes(p.BaseTag))+"\n";
             if(p.Held || p.Priority!=0)guard="@plan,"+(p.Held?"1":"0")+","+(p.Priority+1).ToString(CultureInfo.InvariantCulture)+"\n"+guard;
+            if(p.RootId!=null)guard="@root,"+p.RootId+"\n"+guard;
             if (p.Session == null && !p.Cancelling) return guard;
             return guard+"@2," + (p.Session ?? "-") + "," + p.Released.ToString(CultureInfo.InvariantCulture)
                 + (p.Cancelling ? ",1\n" : ",0\n");
@@ -68,6 +69,13 @@ namespace SpaceDrive
         private static Pending RestoreStage(ref string marker)
         {
             var p = new Pending();
+            if(marker.StartsWith("@root,",StringComparison.Ordinal)){
+                int line=marker.IndexOf('\n');
+                if(line<7 || line>69)throw new InvalidDataException();
+                p.RootId=marker.Substring(6,line-6);
+                if(!Regex.IsMatch(p.RootId,@"\A[a-z0-9][a-z0-9_-]{0,62}\z"))throw new InvalidDataException();
+                marker=marker.Substring(line+1);
+            }
             if(marker.StartsWith("@plan,",StringComparison.Ordinal)){
                 if(marker.Length<11 || marker[7]!=',' || marker[9]!='\n' ||
                     (marker[6]!='0'&&marker[6]!='1') || marker[8]<'0'||marker[8]>'2')throw new InvalidDataException();

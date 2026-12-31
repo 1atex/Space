@@ -13,27 +13,32 @@ const SharedUI=(()=>{
  const rootAt=p=>me.folders.find(f=>f.name===p.split('/')[1])
  const disabled=()=>modal(tr('Управление недоступно'),notice(tr('Попросите владельца диска или создателя папки изменить доступ.')))
  function shortcut(hash){
-  const found=/^(shared-create|shared-invite|shared-access|request-files|folder-link|file-history|browse-file|share-file)(?:\/(.*))?$/.exec(hash)
+  const found=/^(shared-create|shared-manage|shared-invite|shared-access|request-files|folder-link|file-history|browse-file|share-file)(?:\/(.*))?$/.exec(hash)
   if(!found)return null
   let relative=''
   try{relative=decodeURIComponent(found[2]||'')}catch{}
   return {action:found[1],path:'/'+relative}
  }
  let selected=null,dropList=[]
- async function create(){
+ async function create(templateId){
   const data=await api('shared')
   if(!data.canCreate){
    const reason=data.budgetGiB?tr('Все выделенные вам гигабайты уже распределены. Попросите владельца увеличить лимит.'):tr('Владелец диска может разрешить вам создавать общие папки в разделе «Участники».')
    return modal(tr('Нужен лимит для папок'),notice(reason))
   }
   modal(tr('Новая общая папка'),'<label>'+tr('Название')+'<input name="name" maxlength="60" placeholder="'+tr('Например, Друзья')+'" required></label>'+
+   RootUI.templateField(data.templates,templateId)+
    num(tr('Размер, ГиБ'),'gib',Math.min(10,data.remainingGiB),data.remainingGiB)+
    notice((me.owner?tr('Квота не резервирует место на сервере.'):tr('Доступно для новых папок —')+' '+data.remainingGiB+' '+tr('ГиБ.'))+' '+tr('Папку увидят только вы, владелец диска и приглашённые участники.')),tr('Создать папку'),async d=>{
-    const f=await api('shared-create',{name:d.name,gib:+d.gib})
+    const f=await api('shared-create',{name:d.name.trim(),gib:+d.gib,templateId:d.templateId||undefined})
+    sharedBudget=null
     me=await api('profile')
     history.replaceState(null,'','/space/#files')
     await render()
-    modal(tr('Папка создана'),notice('«'+f.name+tr('» появится в корне диска Space.'))+act('sh-invite:'+me.folders.findIndex(v=>v.id===f.id),'user-plus',tr('Пригласить людей'),'primary')+'<a class="flat" href="'+folderLink(fullPath(f))+'">'+icon('folder-open')+tr('Открыть папку')+'</a>')
+    const n=me.folders.findIndex(v=>v.id===f.id)
+    modal(tr('Папка создана'),notice('«'+f.name+tr('» появится в корне диска Space.'))+act('sh-invite:'+n,'user-plus',tr('Пригласить людей'),'primary')+
+     (me.owner?button('access:'+n,'users-round',tr('Управление доступом')):'')+
+     '<a class="flat" href="'+folderLink(fullPath(f))+'">'+icon('folder-open')+tr('Открыть папку')+'</a>')
    })
  }
  function permit(m){
@@ -60,6 +65,7 @@ const SharedUI=(()=>{
   }).join('')
   const links=target.invites.map((v,i)=>line(role(v.grants[f.id]),(v.expiresAt<=Date.now()?tr('Истекло'):v.used===v.limit?tr('Мест нет'):tr('До')+' '+date(v.expiresAt))+' · '+v.used+' '+tr('из')+' '+v.limit,act('sh-revoke:'+i,'link-2-off',tr('Закрыть приглашение')))).join('')
   modal(tr('Доступ ·')+' '+f.name,act('sh-invite:'+me.folders.indexOf(f),'user-plus',tr('Пригласить людей'),'primary')+
+   (me.owner?button('add-member','user-round-plus',tr('Добавить участника'))+button('groups','users-round',tr('Группы')):'')+
    '<h3>'+tr('Участники')+'</h3>'+(members||notice(tr('Пока только владелец диска.')))+
    (links?'<h3>'+tr('Приглашения в эту папку')+'</h3>'+links:'')+
    (me.owner?notice(tr('Приглашения сразу в несколько папок доступны в разделе «Участники».')):''))
@@ -81,10 +87,11 @@ const SharedUI=(()=>{
   })
  }
  async function menu(f,n){
-  const canManage=me.owner||f.role==='write'&&(await api('shared')).items.some(item=>item.id===f.id)
+  const target=f.role==='write'&&(await api('shared')).items.find(item=>item.id===f.id)
+  const canManage=!!target
   if(me?.folders[n]!==f)return
   const controls=canManage?button('invite:'+n,'user-plus',tr('Пригласить людей'))+button('access:'+n,'users-round',tr('Управление доступом')):notice(role(f.role)+' '+tr('· Управлять доступом может создатель папки или владелец диска.'))
-  modal(f.name,controls+button('link:'+n,'link-2',linkLabel)+(me.owner?act('sharefolder:'+n,'link-2',tr('Публичная ссылка'),'flat')+button('drop:'+n,'inbox',tr('Запросить файлы')):''))
+  RootUI.menu(f,n,controls+button('link:'+n,'link-2',linkLabel)+(me.owner?act('sharefolder:'+n,'link-2',tr('Публичная ссылка'),'flat')+button('drop:'+n,'inbox',tr('Запросить файлы')):''),target)
  }
  function folderLinkDialog(f,p){
   const internal=location.origin+'/space/'+folderLink(p)
@@ -116,11 +123,13 @@ const SharedUI=(()=>{
  }
  function dispatch({action:command,path:p}){
   if(command==='shared-create')return create()
+  if(command==='shared-manage'&&p==='/')return
   if(command==='file-history')return modal(tr('История изменений'),notice(tr('Выбрать версию и восстановить файл может владелец диска.')))
   const f=rootAt(p)
   if(!f||p.split('/').slice(1).some(part=>!part||part==='..'||part==='.'||part.includes('\\')))return disabled()
   if(command==='folder-link')return folderLinkDialog(f,p)
   if(command==='request-files')return request(f,p)
+  if(command==='shared-manage'&&!f.workspaceId)return menu(f,me.folders.indexOf(f))
   if(p!==fullPath(f)){
    return modal(tr('Отдельный доступ к папке'),notice(tr('Приглашение даёт доступ ко всей общей папке. Чтобы не открывать соседние файлы, создайте отдельную общую папку и скопируйте туда материалы.'))+act('sh-create','folder-plus',tr('Создать общую папку'),'primary'))
   }
@@ -138,6 +147,11 @@ const SharedUI=(()=>{
   case 'sh-menu':return menu(f,n)
   case 'sh-invite':case 'sh-access':return managed(f,op)
   case 'sh-member':return changeMember(n)
+  case 'sh-groups':case 'sh-add-member':{
+   const folder=me.folders.find(v=>v.id===selected.id)
+   if(op==='sh-groups')return RootUI.groups(selected,choices,()=>managed(folder))
+   return RootUI.addMember(selected,choices,roles,()=>managed(folder))
+  }
   case 'sh-revoke':return revoke(n)
   case 'sh-link':return present(location.origin+'/space/'+folderLink(fullPath(f)),false,true)
   case 'sh-linkitem':return folderLinkDialog(rootAt(path),path+'/'+items[n].name)
@@ -145,7 +159,8 @@ const SharedUI=(()=>{
   case 'sh-dropitem':return request(rootAt(path),path+'/'+items[n].name)
   case 'sh-copydrop':return copy(location.origin+dropList[n].url)
   case 'sh-revokedrop':return confirmAct(tr('Закрыть сбор файлов?'),tr('Полученные материалы останутся на диске.'),tr('Закрыть ссылку'),'drop-revoke',{id:dropList[n].id})
+  default:return RootUI.action(op,n)
   }
  }
- return {action,connect,shortcut,dispatch}
+ return {action,connect,shortcut,dispatch,create}
 })()

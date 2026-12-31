@@ -90,7 +90,7 @@ func memberWithStore(fn func(*memberStore) (map[string]any, error)) (map[string]
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	if _, err = db.Exec(memberSchema + workspaceSchema + sharedSchema + groupSchema); err != nil {
+	if _, err = db.Exec(memberSchema + workspaceSchema + sharedSchema + groupSchema + rootSchema); err != nil {
 		return nil, err
 	}
 	cfg, err := memberReadConfig()
@@ -103,6 +103,9 @@ func memberWithStore(fn func(*memberStore) (map[string]any, error)) (map[string]
 			s.admin.logout()
 		}
 	}()
+	if err = s.recoverRoot(); err != nil {
+		return nil, err
+	}
 	if err = s.finishWorkspace(); err != nil {
 		return nil, err
 	}
@@ -465,6 +468,9 @@ func (s *memberStore) join(token, name, password string) (map[string]any, error)
 			return nil, err
 		}
 		f := w.personal(name)
+		if err = s.checkReserved(f.Name, false); err != nil {
+			return nil, err
+		}
 		for _, existing := range s.config.Spaces {
 			if existing.ID == f.ID || strings.EqualFold(existing.Name, f.Name) {
 				return nil, memberOccupied

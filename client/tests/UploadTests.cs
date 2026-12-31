@@ -6,7 +6,7 @@ using System.Linq;
 
 namespace SpaceDrive {
     internal class Entry {public string ETag, Path; public DateTime Modified; public bool IsDir; public long Size;}
-    internal class FolderQuota { public string name, role, workspaceId, workspaceName, kind, personalUser; public long usedBytes,quotaBytes; }
+    internal class FolderQuota { public string id, name, role, workspaceId, workspaceName, kind, personalUser; public long usedBytes,quotaBytes; }
     internal class DavException:IOException {public int Code;}
     internal class Dav {
         public FolderQuota[] Managed;
@@ -320,6 +320,53 @@ namespace SpaceDrive {
             }
             Console.WriteLine("OK pause while writing and resume at chunk boundary");
         }
+        static void TestRevokedQueue(){
+            string dir=Directory.CreateDirectory(Path.Combine(root,"revoked")).FullName;
+            string id=Path.Combine(dir,"original");
+            File.WriteAllText(id+".queue","+"+PathName);
+            File.WriteAllText(id+".data","local edits");
+            var d=new Dav{Legacy=true};
+            var writable=new FolderQuota{id="first",name="Test",role="write"};
+            using(var s=new Storage(d,dir,roots:new FolderQuota[0])){
+                Check(s.TransferState(PathName)=="error"&&d.Published==0,"restored upload ignored missing root");
+                s.ChangedFolders(new[]{new FolderQuota{name="Test",role="read"}});
+                Check(s.TransfersNow().Single().Failed&&File.Exists(id+".queue"),"read-only job not preserved");
+                s.CancelUpload(PathName);
+                Until(()=>!s.Busy,s,"recover locally");
+                Check(File.ReadAllText(Directory.GetFiles(Path.Combine(dir,"Cancelled"),"file",SearchOption.AllDirectories).Single())=="local edits" &&
+                    d.Published==0,"cannot recover revoked upload");
+            }
+            File.WriteAllText(id+".queue","@plan,1,1\n+"+PathName);
+            File.WriteAllText(id+".data","migration");
+            using(var s=new Storage(d,dir,roots:new[]{writable})){
+                Check(s.TransferState(PathName)=="paused","old queue lost its plan");
+                s.PlanUpload(PathName,null,1,false);
+                Check(File.ReadAllText(id+".queue").StartsWith("@root,first\n"),"old queue not bound to current grant");
+            }
+            var replacement=new FolderQuota{id="second",name="Test",role="write"};
+            using(var s=new Storage(d,dir,roots:new[]{replacement})){
+                Check(s.TransferState(PathName)=="error"&&d.Published==0,"queued data crossed roots");
+                s.ChangedFolders(new[]{writable});
+                s.PlanUpload(PathName,false,null,false);
+                Until(()=>!s.Busy,s,"resume migrated job");
+                Check(System.Text.Encoding.UTF8.GetString(d.Server.ToArray())=="migration","migration changed data");
+            }
+            d=new Dav();
+            d.ChunkContinue.Reset();
+            using(var s=new Storage(d,Path.Combine(root,"revoked-active"),roots:new[]{writable})){
+                Start(s,10);
+                Check(d.ChunkStarted.WaitOne(3000),"missing active job");
+                s.Commit(PathName);
+                s.ChangedFolders(new FolderQuota[0]);
+                d.ChunkContinue.Set();
+                Until(()=>{var jobs=s.TransfersNow();return jobs!=null&&jobs.Length==1&&!jobs[0].Active;},s,"policy refresh");
+                Check(d.Chunks==1&&d.Published==0&&s.TransferState(PathName)=="error","continued past revocation");
+                s.ChangedFolders(new[]{writable});
+                Until(()=>!s.Busy,s,"permission restored");
+                Verify(d.Server.ToArray(),10);
+            }
+            Console.WriteLine("OK restored queue waits for grants, local recovery and in-flight write revocation");
+        }
         static void TestPartial(){
             string dir=Path.Combine(root,"preallocated");
             var d=new Dav();
@@ -362,7 +409,7 @@ namespace SpaceDrive {
                 new Random(421).NextBytes(data);
                 LimitsTests.Run(root);
                 TestGuardedQueue(false);TestGuardedQueue(true);TestGuardedQueue(false,true);
-                WorkspaceTests.Run(root);TestBuffers();TestResume();TestCancel();TestEdit();TestDiscard();TestLostAck();TestLegacy();TestPauseInFlight();TestPartial();
+                WorkspaceTests.Run(root);TestBuffers();TestResume();TestCancel();TestEdit();TestDiscard();TestLostAck();TestLegacy();TestPauseInFlight();TestPartial();TestRevokedQueue();
                 TestPauseInFlight(true);TestPlan();
                 return 0;
             }catch(Exception ex){Console.WriteLine(ex.ToString());return 1;}

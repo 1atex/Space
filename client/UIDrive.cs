@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace SpaceDrive {
     internal sealed partial class DrivePanel:Form {
-        internal readonly Button Explorer,Invite,Options,Transfers,OfflineButton,CreateFolder,Alerts,Search;
+        internal readonly Button Explorer,ManageFolders,Invite,Options,Transfers,OfflineButton,CreateFolder,Alerts,Search;
         internal readonly LinkLabel UpdateLink;
         readonly Label heading,identity,drive,quota,percent;
         readonly ActionButton online;
@@ -65,11 +65,15 @@ namespace SpaceDrive {
             drive.BackColor=quota.BackColor=percent.BackColor=Surface.card;
             capacity=new UsageBar{Bounds=new Rectangle(102,134,262,5),BackColor=Surface.card};
             Controls.Add(capacity);
-            Explorer=new ActionButton{Bounds=new Rectangle(31,157,336,37),Text=Lang.T("Открыть диск","Open drive"),
+            Explorer=new ActionButton{Bounds=new Rectangle(31,157,146,37),Text=Lang.T("Открыть диск","Open drive"),
                 Glyph="folder",Font=Face(10.5f,true),ForeColor=Surface.onPrimary,BackColor=Surface.primaryFill};
             Controls.Add(Explorer);
+            ManageFolders=new ActionButton{Bounds=new Rectangle(185,157,182,37),Text=Lang.T("Управление папками","Manage folders"),
+                Glyph="browser",Font=Face(10),ForeColor=ink,BackColor=Surface.secondary};
+            hints.SetToolTip(ManageFolders,Lang.T("Открыть управление папками в браузере","Manage folders in your browser"));
+            Controls.Add(ManageFolders);
             Invite=Command(Lang.T("Пригласить","Invite"),"invite",16,219,120,59,true);
-            CreateFolder=Command(Lang.T("Общая папка","Shared folder"),"new",139,219,120,59,true);
+            CreateFolder=Command(Lang.T("Создать папку","New folder"),"new",139,219,120,59,true);
             CreateFolder.AccessibleName=Lang.T("Создать общую папку","Create shared folder");
             hints.SetToolTip(CreateFolder,CreateFolder.AccessibleName);
             OfflineButton=Command(Lang.T("Офлайн и сеть","Offline and LAN"),"offline",262,219,120,59,true);

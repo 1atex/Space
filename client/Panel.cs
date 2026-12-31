@@ -398,6 +398,7 @@ namespace SpaceDrive {
             if(menu!=null)menu.Dispose();
             menu=Artwork.Menu();
             menu.Items.Add(Lang.T("Открыть диск", "Open drive"),null,delegate{Explore();});
+            menu.Items.Add(Lang.T("Управление папками", "Manage folders"),null,delegate{Go("shared-manage");});
             menu.Items.Add(Lang.T("Space Drop · Отправить файл", "Space Drop · Send file"),null,delegate{ShowSend(null);}).Enabled=host!=null;
             menu.Items.Add(Lang.T("Центр уведомлений", "Notification center"),null,delegate{ShowInbox();}).Enabled=host!=null;
             menu.Items.Add(Lang.T("Значки статуса в Проводнике", "File status icons in Explorer"),null,delegate{OverlaySetup.Choose();});
@@ -422,7 +423,11 @@ namespace SpaceDrive {
             menu.Items.Add(Lang.T("Пригласить", "Invite"),null,delegate{Invite();}).Enabled=host!=null;
             menu.Items.Add(Lang.T("Уведомления по папкам", "Folder alerts"),null,delegate{Alerts();}).Enabled=host!=null;
             if(p.owner)menu.Items.Add(Lang.T("Участники диска", "Drive members"),null,delegate{Go("people");});
-            menu.Items.Add(Lang.T("Обновить папки", "Refresh folders"),null,delegate{if(storage!=null)storage.Refresh();retry=DateTime.MinValue;});
+            menu.Items.Add(Lang.T("Обновить папки", "Refresh folders"),null,delegate{
+                if(storage!=null)storage.Refresh();
+                if(feed!=null)feed.RefreshNow();
+                retry=DateTime.MinValue;
+            });
             menu.Items.Add(new ToolStripSeparator());
             var auto=new ToolStripMenuItem(Lang.T("Подключать при входе", "Connect at sign-in")){Checked=Program.Automatic(),CheckOnClick=true};
             auto.Click+=delegate{Program.Auto(auto.Checked);};menu.Items.Add(auto);
@@ -493,6 +498,7 @@ namespace SpaceDrive {
                 window.Options.Click+=delegate{ShowOptions();};
                 window.OfflineButton.Click+=delegate{ShowOffline();};
                 window.Explorer.Click+=delegate{Explore();};
+                window.ManageFolders.Click+=delegate{Go("shared-manage");};
                 window.CreateFolder.Click+=delegate{Go("shared-create");};
                 window.Invite.Click+=delegate{Invite();};
                 window.Transfers.Click+=delegate{ShowTransfers();};
@@ -643,10 +649,9 @@ namespace SpaceDrive {
                 string letter=Surface.Letter(p.drive);
                 var roots=disconnected?local.Folders:p.folders;
                 lan=new LanShare(p.server,p.username,password,local);
-                storage=new Storage(dav,cache,local,disconnected);
-                  storage.OnConflict=NotifyConflict;
+                storage=new Storage(dav,cache,local,disconnected,roots);
+                storage.OnConflict=NotifyConflict;
                 storage.ReadLan=lan.TryRead;
-                storage.ChangedFolders(roots,disconnected);
                 fs=new SpaceFs(storage,p.capacityBytes){View=new WorkspaceView(roots,disconnected?local.Owner:p.owner)};
                 var mounted=fs;
                 storage.OnDisconnected=folders=>mounted.View=new WorkspaceView(folders,local.Owner);

@@ -294,6 +294,22 @@ def verify(config, users, passwords, dav):
         print(name, "права и обмен проверены, тестовые данные удалены")
 
 
+def check_root_state(conn, config):
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    for table in ("pending", "root_pending"):
+        if table in tables:
+            require(not conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone(),
+                    "Завершите прерванную операцию в панели Space перед apply.")
+    if "reserved_paths" in tables:
+        reserved = {r[0] for r in conn.execute("SELECT name FROM reserved_paths")}
+        require(all(f["name"].lower() not in reserved for f in config["spaces"]),
+                "Прежнее имя папки зарезервировано для защиты старых передач.")
+    if "root_archive" in tables:
+        archived = {r[0] for r in conn.execute("SELECT id FROM root_archive")}
+        require(all(f["id"] not in archived for f in config["spaces"]),
+                "Папка в архиве. Восстановите её через панель Space.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["create", "apply", "verify"])
@@ -311,9 +327,7 @@ def main():
                 import sqlite3
                 from contextlib import closing
                 with closing(sqlite3.connect(db)) as conn:
-                    if conn.execute("SELECT 1 FROM sqlite_master WHERE name='pending'").fetchone():
-                        require(not conn.execute("SELECT 1 FROM pending").fetchone(),
-                                "Завершите прерванную операцию в панели Space перед apply.")
+                    check_root_state(conn, config)
             apply(config, users, passwords)
 
 

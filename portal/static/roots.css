@@ -1,0 +1,22 @@
+.root-tools,.root-note,.root-actions,.root-metrics{display:flex;align-items:center}
+.root-tools{flex-wrap:wrap;gap:4px;padding-bottom:10px;margin:-10px 0 16px;border-bottom:1px solid var(--line)}
+.root-tools .flat{padding:7px 10px;gap:8px;font-size:13px;color:var(--ink)}
+.root-tools .icon,.root-note .icon{color:var(--accent)}
+.root-note{background:var(--tint);border-radius:6px;gap:10px;align-items:flex-start;font-size:13px;margin-top:16px;padding:12px;overflow-wrap:anywhere}
+.root-note .icon{margin-top:1px}
+.root-actions{flex-direction:column;align-items:stretch;margin-top:10px}
+.root-actions+.root-actions{padding-top:10px;border-top:1px solid var(--line)}
+.root-actions .flat{background:transparent;margin:0;padding:9px 10px;text-align:left;border-radius:4px;gap:12px}
+.root-actions .flat:not(.red) .icon{color:var(--secondary)}
+.root-actions .muted{margin:8px 10px}
+.root-metrics{margin:0 0 12px;flex-wrap:wrap;align-items:stretch;gap:10px 16px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px}
+.root-metrics div{flex:1 0 auto;min-width:28%;max-width:100%;overflow-wrap:anywhere}
+.root-metrics dt{font-size:12px;color:var(--secondary)}
+.root-metrics dd{margin:3px 0 0;font-weight:600}
+#root-preview .pill{flex-shrink:0}
+@media(max-width:520px){
+ .root-tools{gap:2px;margin-top:-8px;margin-bottom:8px}
+ .root-tools .flat{padding:8px 6px;gap:5px;font-size:12px}
+ .root-tools .icon{width:16px;height:16px}
+ .root-metrics{gap:10px;padding:10px}
+}

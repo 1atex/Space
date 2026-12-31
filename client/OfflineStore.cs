@@ -172,14 +172,14 @@ namespace SpaceDrive
 
         private static FolderQuota ReadOnly(FolderQuota f)
         {
-            return new FolderQuota { name = f.name, role = "read", quotaBytes = f.quotaBytes,
+            return new FolderQuota { id = f.id, name = f.name, role = "read", quotaBytes = f.quotaBytes,
                 usedBytes = f.usedBytes, workspaceId = f.workspaceId, workspaceName = f.workspaceName,
                 kind = f.kind, personalUser = f.personalUser };
         }
 
         internal static bool SameMount(FolderQuota a, FolderQuota b)
         {
-            return a.name == b.name && a.workspaceId == b.workspaceId && a.workspaceName == b.workspaceName &&
+            return a.id == b.id && a.name == b.name && a.workspaceId == b.workspaceId && a.workspaceName == b.workspaceName &&
                 a.kind == b.kind && a.personalUser == b.personalUser;
         }
 
@@ -411,16 +411,24 @@ namespace SpaceDrive
             {
                 if (disposed) return;
                 allowed = folders.ToDictionary(f => "/" + f.name, Names);
+                mountKeys.Clear();
                 this.owner = owner;
                 online = true;
                 PrunePages();
+                bool migrated=false;
                 var keep = state.Copies.FindAll(p => {
                     FolderQuota f;
-                    return allowed.TryGetValue(Top(p.Path), out f) && SameMount(p.Folder, f)
+                    if (!allowed.TryGetValue(Top(p.Path),out f)) return false;
+                    if (p.Folder.id==null && f.id!=null) {
+                        p.Folder.id=f.id;
+                        migrated=true;
+                    }
+                    return SameMount(p.Folder, f)
                         && (owner || f.kind != "inbox");
                 });
                 if (keep.Count != state.Copies.Count || (keep.Count != 0 && state.Owner != owner))
                     Commit(keep, state.Limit, true);
+                else if (migrated) Commit(keep,state.Limit);
                 if (sync) RequestSync();
             }
         }

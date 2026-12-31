@@ -83,7 +83,7 @@ namespace SpaceDrive {
             bool usable=mounted&&(recent==null||!recent.Visible);
             Explorer.Enabled=Transfers.Enabled=OfflineButton.Enabled=usable;
             Alerts.Enabled=usable;
-            Search.Enabled=Invite.Enabled=CreateFolder.Enabled=usable&&!readonlyMode;
+            Search.Enabled=Invite.Enabled=CreateFolder.Enabled=ManageFolders.Enabled=usable&&!readonlyMode;
         }
         internal void ShowRecent(){
             if(recent==null)BuildRecent();

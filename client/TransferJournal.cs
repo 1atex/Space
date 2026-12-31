@@ -47,7 +47,7 @@ namespace SpaceDrive
 
         private bool HigherWaiting(Pending p){
             foreach(var other in pending.Values){
-                if(other!=p && !other.Loading && !other.Rebuilding && !other.Held && !other.Uploading &&
+                if(other!=p && !other.Loading && !other.Rebuilding && !other.Held && !other.Uploading && other.AccessError==null &&
                    other.Next<=DateTime.UtcNow && (other.Cancelling ||
                     other.Priority>p.Priority && (other.Ready||Streamable(other))))return true;
             }
@@ -58,7 +58,7 @@ namespace SpaceDrive
             try {
                 Pending item;
                 if(!pending.TryGetValue(path,out item))return "";
-                if(item.Problem!=null||item.TransferError!=null)return "error";
+                if(item.Problem!=null||item.TransferError!=null||item.AccessError!=null)return "error";
                 if(paused||item.Held)return "paused";
                 return item.Uploading||item.Finalizing?"uploading":"queued";
             }finally{Monitor.Exit(gate);}
@@ -74,7 +74,8 @@ namespace SpaceDrive
                     result.Add(new TransferItem{Path=p.Path,Done=Math.Max(0,Math.Min(p.Size,n)),
                         Size=p.Size,Rate=p.Uploading?Interlocked.Read(ref p.Rate):0,
                         Active=p.Uploading,Held=p.Held,Final=p.Finalizing,Cancel=p.Cancelling,
-                        Failed=p.Problem!=null,Writing=!p.Ready,Error=p.Problem??p.TransferError,
+                        Failed=p.Problem!=null||p.AccessError!=null,Writing=!p.Ready,
+                        Error=p.Problem??(p.Cancelling?null:p.AccessError)??p.TransferError,
                         Priority=p.Priority,Time=p.Modified});
                 }
                 return result.ToArray();
@@ -88,6 +89,7 @@ namespace SpaceDrive
                 Check();
                 Pending p;
                 if(!pending.TryGetValue(path,out p))throw new IOException(Lang.T("Файл уже отправлен.", "File already uploaded."));
+                if(p.AccessError!=null)throw new IOException(p.AccessError);
                 if(p.Loading||p.Rebuilding||p.Problem!=null)throw new IOException(p.Problem??Lang.T("Идёт подготовка файла.", "Preparing file."));
                 if((p.Finalizing||p.Cancelling)&&!retry)throw new IOException(Lang.T("Дождитесь ответа сервера.", "Wait for the server to respond."));
                 bool old=p.Held;

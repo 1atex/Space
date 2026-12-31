@@ -174,6 +174,10 @@ namespace SpaceDrive
                     panel.Render(true, false, false, 0, Lang.T("Подключено", "Connected"),
                         -1, false, "", null, new[] { "alex" }, view, null);
                     Capture(panel, output, "panel-empty");
+                    Check(panel.ManageFolders.Enabled && panel.ManageFolders.Text == Lang.T("Управление папками", "Manage folders"),
+                        "manage folders button");
+                    Check(panel.Explorer.Right < panel.ManageFolders.Left && panel.ManageFolders.Right < panel.ClientSize.Width,
+                        "drive actions overlap");
                     int compact = panel.Height;
                     panel.Render(true, false, false, 36L << 30, Lang.T("Подключено", "Connected"),
                         -1, false, "", items, new[] { "sam", "nina" }, view, null);

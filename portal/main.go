@@ -687,7 +687,7 @@ func handler() http.Handler {
 	})
 }
 
-const serverVersion = "0.14.0"
+const serverVersion = "0.15.0"
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--health" {
@@ -718,6 +718,7 @@ func main() {
 	}
 	syncNoticeGrants()
 	go housekeeping()
+	go runArchiveCleanup()
 	server := http.Server{Addr: env("SPACE_LISTEN", ":8090"), Handler: monitorPortal(handler()), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 65536}
 	fmt.Println("Space", serverVersion, server.Addr)
 	log.Fatal(server.ListenAndServe())
