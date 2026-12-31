@@ -24,11 +24,53 @@ namespace SpaceDrive {
             using(var b=new SolidBrush(c))g.FillPath(b,path);
         }
 
+        internal static void Row(Graphics g,Rectangle bounds,Color fill) {
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            float s=g.DpiX/96f;
+            using(var brush=new SolidBrush(Surface.surface))g.FillRectangle(brush,bounds);
+            Fill(g,fill,bounds.Left,bounds.Top+s,bounds.Width-1,bounds.Height-2*s,4*s);
+            if(fill==Surface.selected)
+                Fill(g,Surface.primaryFill,bounds.Left,bounds.Top+(bounds.Height-18*s)/2,3*s,18*s,1.5f*s);
+        }
+
+        internal static void Field(Graphics g,RectangleF bounds,float s,Color fill,bool focused){
+            using(var path=Rounded(bounds,4*s)){
+                using(var brush=new SolidBrush(fill))g.FillPath(brush,path);
+                using(var edge=new Pen(Surface.divider))g.DrawPath(edge,path);
+            }
+            float h=(focused?2:1)*s;
+            Fill(g,focused?Surface.primaryFill:Surface.disabled,bounds.X+2*s,bounds.Bottom-h,bounds.Width-4*s,h,s);
+        }
+
+        internal static void ButtonFace(Graphics g,RectangleF bounds,float s,Color fill,bool border){
+            using(var path=Rounded(bounds,4*s)){
+                using(var brush=new SolidBrush(fill))g.FillPath(brush,path);
+                if(border)using(var pen=new Pen(Color.FromArgb(22,Color.White)))g.DrawPath(pen,path);
+            }
+        }
+
+        internal static ContextMenuStrip Menu(){
+            return new ContextMenuStrip{Renderer=new MenuRenderer(),BackColor=Surface.card,ForeColor=Surface.ink};
+        }
+
         internal static void Glyph(Graphics g,Color c,string name,float x,float y,float span) {
             var old=g.Save();g.TranslateTransform(x,y);g.ScaleTransform(span/20f,span/20f);
             using(var pen=new Pen(c,1.65f)) {
                 pen.StartCap=pen.EndCap=LineCap.Round;pen.LineJoin=LineJoin.Round;
                 switch(name) {
+                    case "next":
+                        g.DrawLines(pen,new[]{new Point(7,4),new Point(13,10),new Point(7,16)});break;
+                    case "updown":
+                        g.DrawLine(pen,6,3,6,16);g.DrawLine(pen,14,4,14,17);
+                        g.DrawLines(pen,new[]{new Point(2,7),new Point(6,3),new Point(10,7)});
+                        g.DrawLines(pen,new[]{new Point(10,13),new Point(14,17),new Point(18,13)});break;
+                    case "browser":
+                        g.DrawEllipse(pen,2,2,16,16);g.DrawEllipse(pen,6,2,8,16);
+                        g.DrawLine(pen,2,10,18,10);break;
+                    case "drive":
+                        g.DrawRectangle(pen,2,10,16,6);
+                        g.DrawLines(pen,new[]{new Point(2,10),new Point(5,4),new Point(15,4),new Point(18,10)});
+                        g.DrawLine(pen,14,13,15,13);break;
                     case "search":
                         g.DrawEllipse(pen,2,2,12,12);
                         g.DrawLine(pen,12,12,18,18);break;
@@ -64,12 +106,48 @@ namespace SpaceDrive {
         }
     }
 
-    internal sealed class OrbitButton:Button {
+    internal sealed class MenuRenderer:ToolStripProfessionalRenderer {
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){
+            e.Graphics.Clear(Surface.card);
+        }
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e){
+            using(var border=new Pen(Surface.hoverFill))
+                e.Graphics.DrawRectangle(border,0,0,e.ToolStrip.Width-1,e.ToolStrip.Height-1);
+        }
+        protected override void OnRenderImageMargin(ToolStripRenderEventArgs e){}
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e){
+            if(!e.Item.Selected||!e.Item.Enabled)return;
+            var g=e.Graphics;
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            Artwork.Fill(g,Surface.hoverFill,3,0,e.Item.Width-6,e.Item.Height-1,4*g.DpiX/96f);
+        }
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){
+            TextRenderer.DrawText(e.Graphics,e.Text,e.TextFont,e.TextRectangle,e.Item.Enabled?Surface.ink:Surface.disabled,e.TextFormat);
+        }
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e){
+            int y=e.Item.Height/2;
+            using(var line=new Pen(Surface.divider))e.Graphics.DrawLine(line,5,y,e.Item.Width-5,y);
+        }
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e){
+            e.ArrowColor=e.Item!=null&&!e.Item.Enabled?Surface.disabled:Surface.ink;
+            base.OnRenderArrow(e);
+        }
+        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e){
+            var r=e.ImageRectangle;
+            float s=r.Width/16f;
+            if(s<=0)return;
+            e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
+            using(var pen=new Pen(e.Item.Enabled?Surface.accent:Surface.disabled,1.8f*s))
+                e.Graphics.DrawLines(pen,new[]{new PointF(r.X+2*s,r.Y+8*s),new PointF(r.X+6*s,r.Y+12*s),new PointF(r.X+14*s,r.Y+4*s)});
+        }
+    }
+
+    internal sealed class ActionButton:Button {
         internal string Glyph;
         internal bool Subtle;
         internal PaintEventHandler Decoration;
         bool hover,held;
-        public OrbitButton(){
+        public ActionButton(){
             FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;
             DoubleBuffered=true;Cursor=Cursors.Hand;UseMnemonic=false;
         }
@@ -83,11 +161,13 @@ namespace SpaceDrive {
             float scale=g.DpiX/96f;
             g.SmoothingMode=SmoothingMode.AntiAlias;
             Color parent=Parent==null?Surface.surface:Parent.BackColor;
-            g.Clear(parent);
+            g.Clear(BackColor==Surface.card&&!Subtle?Surface.card:parent);
             var baseColor=Subtle?parent:BackColor;
-            var fill=!Enabled?Surface.secondary:held?ControlPaint.Dark(baseColor,.11f):hover?ControlPaint.Light(baseColor,.12f):baseColor;
-            Color text=Enabled?ForeColor:Color.FromArgb(141,155,177);
-            Artwork.Fill(g,fill,0,0,Width-1,Height-1,8*scale);
+            bool primary=baseColor==Surface.primaryFill;
+            var fill=!Enabled?Surface.card:held?(primary?Surface.primaryPressed:Surface.selected):
+                hover?(primary?Surface.primaryHover:Surface.hoverFill):baseColor;
+            Color text=!Enabled?Surface.disabled:primary?Surface.onPrimary:ForeColor;
+            Artwork.ButtonFace(g,new RectangleF(.5f,.5f,Width-1.5f,Height-1.5f),scale,fill,!Subtle&&Enabled&&(primary||baseColor==Surface.secondary));
             const TextFormatFlags flags=TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.VerticalCenter;
             var rect=ClientRectangle;
             if(!String.IsNullOrEmpty(Glyph)){
@@ -100,8 +180,96 @@ namespace SpaceDrive {
             }
             if(Text.Length>0)TextRenderer.DrawText(g,Text,Font,rect,text,flags|(Glyph==null?TextFormatFlags.HorizontalCenter:0));
             if(Decoration!=null)Decoration(this,e);
-            if(Focused&&ShowFocusCues)using(var pen=new Pen(Surface.accent,1.5f))
-                using(var p=Artwork.Rounded(new RectangleF(1,1,Width-3,Height-3),7*scale))g.DrawPath(pen,p);
+            if(Focused&&ShowFocusCues)using(var pen=new Pen(primary?Surface.onPrimary:Surface.accent,1.5f))
+                using(var p=Artwork.Rounded(new RectangleF(2,2,Width-5,Height-5),5*scale))g.DrawPath(pen,p);
+        }
+    }
+
+    internal sealed class SpaceToggle : CheckBox {
+        public SpaceToggle(){
+            DoubleBuffered=true;Cursor=Cursors.Hand;AutoSize=false;UseMnemonic=false;
+        }
+        protected override void OnPaint(PaintEventArgs e){
+            var g=e.Graphics;
+            float s=g.DpiX/96f;
+            g.Clear(Parent.BackColor);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            int width=(int)(40*s),height=(int)(20*s);
+            int left=Width-width-2,top=(Height-height)/2;
+            Artwork.Fill(g,Checked&&Enabled?Surface.primaryFill:Surface.card,left,top,width,height,height/2f);
+            if(!Checked||!Enabled)using(var pen=new Pen(Enabled?Surface.muted:Surface.disabled,s))
+            using(var track=Artwork.Rounded(new RectangleF(left,top,width,height),height/2f))g.DrawPath(pen,track);
+            int x=left+(Checked?width-height:0);
+            using(var dot=new SolidBrush(Checked&&Enabled?Surface.onPrimary:Surface.muted))
+                g.FillEllipse(dot,x+4*s,top+4*s,height-8*s,height-8*s);
+            var flags=TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis;
+            TextRenderer.DrawText(g,Text,Font,new Rectangle(0,0,left-(int)(3*s),Height),
+                Enabled?Surface.ink:Surface.muted,flags);
+            if(Focused&&ShowFocusCues)using(var pen=new Pen(Surface.accent,1.3f*s))
+            using(var path=Artwork.Rounded(new RectangleF(left-1,top-1,width+2,height+2),height/2f))g.DrawPath(pen,path);
+        }
+    }
+
+    internal sealed class SpaceNumber : NumericUpDown {
+        internal SpaceNumber(){
+            BorderStyle=BorderStyle.None;
+            TextAlign=HorizontalAlignment.Center;
+            foreach(Control child in Controls)
+                if(!(child is TextBoxBase))child.Paint+=PaintArrows;
+        }
+        void PaintArrows(object sender,PaintEventArgs e){
+            var control=(Control)sender;
+            var g=e.Graphics;
+            g.Clear(Surface.secondary);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            float s=g.DpiX/96f,x=control.Width/2f;
+            using(var pen=new Pen(Enabled?Surface.ink:Surface.disabled,1.3f*s))
+                foreach(int dir in new[]{-1,1}){
+                    float y=control.Height*(.5f+.25f*dir);
+                    g.DrawLines(pen,new[]{new PointF(x-3*s,y-dir*s),new PointF(x,y+dir*s),new PointF(x+3*s,y-dir*s)});
+                }
+        }
+    }
+
+    internal sealed class SpaceChoice : ComboBox {
+        public SpaceChoice(){
+            SetStyle(ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.AllPaintingInWmPaint,true);
+            DropDownStyle=ComboBoxStyle.DropDownList;
+            DrawMode=DrawMode.OwnerDrawFixed;
+            ItemHeight=24;
+            Cursor=Cursors.Hand;
+        }
+        protected override void OnFontChanged(EventArgs e){
+            base.OnFontChanged(e);
+            ItemHeight=Math.Max(24,Font.Height+7);
+        }
+        protected override void OnDrawItem(DrawItemEventArgs e){
+            if(e.Index<0||e.Index>=Items.Count)return;
+            bool selected=(e.State&DrawItemState.Selected)!=0;
+            var r=e.Bounds;
+            Artwork.Row(e.Graphics,r,selected?Surface.selected:Surface.card);
+            int pad=(int)(8*e.Graphics.DpiX/96f);
+            r.Inflate(-pad,0);
+            TextRenderer.DrawText(e.Graphics,GetItemText(Items[e.Index]),Font,r,Surface.ink,
+                TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
+        }
+        protected override void OnSelectedIndexChanged(EventArgs e){base.OnSelectedIndexChanged(e);Invalidate();}
+        protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);Invalidate();}
+        protected override void OnLostFocus(EventArgs e){base.OnLostFocus(e);Invalidate();}
+        protected override void OnPaint(PaintEventArgs e){
+            var g=e.Graphics;
+            g.Clear(Parent.BackColor);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            var s=g.DpiX/96f;
+            var color=Enabled?Surface.ink:Surface.muted;
+            Artwork.ButtonFace(g,new RectangleF(.5f,.5f,Width-1.5f,Height-1.5f),s,
+                Focused?Surface.selected:Enabled?Surface.secondary:Surface.card,Enabled);
+            var flags=TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis;
+            TextRenderer.DrawText(g,Text,Font,new Rectangle((int)(10*s),0,Width-(int)(35*s),Height),color,flags);
+            using(var pen=new Pen(color,1.5f*s)){
+                float x=Width-17*s,y=Height/2f;
+                g.DrawLines(pen,new[]{new PointF(x-4*s,y-2*s),new PointF(x,y+2*s),new PointF(x+4*s,y-2*s)});
+            }
         }
     }
 }

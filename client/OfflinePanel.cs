@@ -21,7 +21,7 @@ namespace SpaceDrive
         private readonly NumericUpDown limit;
         private readonly Button apply, remove, host, join, stop, copy, showPins;
         private readonly LinkLabel clear, sync;
-        private readonly ProgressBar meter;
+        private readonly UsageBar meter;
         private readonly ComboBox addresses;
         private readonly TextBox code;
         private bool working, showingCode;
@@ -44,7 +44,7 @@ namespace SpaceDrive
         private LinkLabel Link(Control parent, string text, int x, int y, int w, EventHandler click)
         {
             var link = new LinkLabel {
-                Text = text, Bounds = new Rectangle(x, y, w, 26), LinkColor = blue,
+                Text = text, Bounds = new Rectangle(x, y, w, 26), LinkColor = accent,
                 Font = Type(9), TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false,
                 LinkBehavior = LinkBehavior.HoverUnderline
             };
@@ -110,10 +110,10 @@ namespace SpaceDrive
                 RefreshOffline();
             });
             settings.TextAlign = ContentAlignment.MiddleRight;
-            meter = new ProgressBar { Bounds = new Rectangle(0, 324, 395, 6), Maximum = 1000 };
+            meter = new UsageBar { Bounds = new Rectangle(0, 324, 395, 6), AccessibleRole = AccessibleRole.ProgressBar };
             local.Controls.Add(meter);
             Caption(local, Lang.T("Лимит, ГиБ", "Limit, GiB"), 0, 341, 108, 34, 10, false);
-            limit = new NumericUpDown {
+            limit = new SpaceNumber {
                 Bounds = new Rectangle(110, 346, 104, 32), AccessibleName = Lang.T("Лимит на диске в ГиБ", "Disk limit in GiB"),
                 Minimum = 1, Maximum = 1024, Value = store.LimitGiB, Font = Type(11)
             };
@@ -134,7 +134,7 @@ namespace SpaceDrive
             Caption(network, Lang.T("Передача между ПК", "PC-to-PC transfers"), 0, 0, 396, 32, 14, true);
             Caption(network, Lang.T("Соединяйте только доверенные ПК в одной сети. Для проверки доступа к файлам нужен интернет.", "Only pair trusted PCs on the same network. Checking file permissions requires internet access."), 0, 34, 396, 42, 9, false);
             hostTitle = Caption(network, Lang.T("На ПК с закреплённой папкой", "On the PC with pinned files"), 0, 89, 396, 24, 10, true);
-            addresses = new ComboBox {
+            addresses = new SpaceChoice {
                 AccessibleName = Lang.T("Локальный IP-адрес этого ПК", "Local IP address of this PC"), Bounds = new Rectangle(0, 122, 200, 30),
                 DropDownStyle = ComboBoxStyle.DropDownList, Font = Type(11)
             };
@@ -220,8 +220,8 @@ namespace SpaceDrive
             network.Visible = useNetwork;
             var active = useNetwork ? networkTab : localTab;
             var inactive = useNetwork ? localTab : networkTab;
-            active.BackColor = blue;
-            active.ForeColor = Color.White;
+            active.BackColor = primaryFill;
+            active.ForeColor = onPrimary;
             inactive.BackColor = secondary;
             inactive.ForeColor = ink;
             if (!useNetwork) { RefreshOffline(); return; }
@@ -332,7 +332,7 @@ namespace SpaceDrive
             long used = store.UsedBytes;
             int current = store.LimitGiB;
             usage.Text = Lang.T("Кеш ", "Cache ") + Bytes(used) + Lang.T(" из ", " of ") + current + Lang.T(" ГиБ", " GiB");
-            meter.Value = (int)Math.Min(1000, Math.Max(0, used * 1000d / ((long)current << 30)));
+            meter.Value = Math.Min(1, Math.Max(0, (double)used / ((long)current << 30)));
             apply.Enabled = (int)limit.Value != current;
             var last = store.LastSyncUtc;
             syncTime.Text = last == DateTime.MinValue ? "" : Lang.T("Обновлено ", "Updated ") + last.ToLocalTime().ToString(Lang.T("dd.MM в HH:mm", "dd MMM, HH:mm"));
@@ -349,7 +349,7 @@ namespace SpaceDrive
             host.Visible = addresses.Visible = !active;
             showPins.Visible = active;
             host.Enabled = !active && lan != null && addresses.Items.Count > 0;
-            host.BackColor = host.Enabled ? blue : secondary;
+            host.BackColor = host.Enabled ? primaryFill : secondary;
             addresses.Enabled = host.Enabled;
             stop.Visible = active;
             join.Visible = !active;

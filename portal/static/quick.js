@@ -3,15 +3,6 @@ const $=s=>document.querySelector(s)
 const id=location.hash.slice(1)
 let timer
 const symbol=(el,name)=>$(el+' use').setAttribute('href','/space/icons.svg#'+name)
-function theme(mode){
- document.documentElement.dataset.theme=mode
- symbol('#theme',mode==='dark'?'sun':'moon')
-}
-try{theme(localStorage.theme==='light'?'light':'dark')}catch{}
-$('#theme').onclick=()=>{
- theme(document.documentElement.dataset.theme==='dark'?'light':'dark')
- try{localStorage.theme=document.documentElement.dataset.theme}catch{}
-}
 function view(state,icon,title,note){
  symbol('#flag',icon)
  if($('#title').textContent!==title)$('#title').textContent=title

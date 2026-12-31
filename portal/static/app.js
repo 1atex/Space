@@ -2,9 +2,9 @@
 const $=s=>document.querySelector(s),root=$('#root'),dlg=$('dialog'),base='/_space/api/'
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const icon=i=>'<svg class="icon" aria-hidden="true"><use href="/space/icons.svg#'+i+'"></use></svg>'
-const act=(cmd,i,title,style='')=>'<button type="button" class="'+(style||'square')+'" data-do="'+esc(cmd)+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+icon(i)+(style?esc(title):'')+'</button>'
+const act=(cmd,i,title,style='',hint=title)=>'<button type="button" class="'+(style||'square')+'" data-do="'+esc(cmd)+'" title="'+esc(hint)+'" aria-label="'+esc(title)+'">'+icon(i)+(style?esc(title):'')+'</button>'
 const logo='<a class="brand" href="#files"><img src="/space/orbit.svg" width="40" height="40" alt="">Space</a>'
-const windows='<a class="windows" download href="/space/Space.exe"><svg width="16" height="16" viewBox="0 0 17 17" fill="currentColor"><path d="M0 1.8 7 1v7H0zm8-.94L17 0v8H8zM0 9h7v7l-7-.8zm8 0h9v8l-9-.9z"/></svg> '+tr('Скачать для Windows')+'</a>'
+const windows='<a class="windows" download href="/space/Space.exe"><svg width="16" height="16" viewBox="0 0 17 17" fill="currentColor"><path d="M0 0h8v8H0zm9 0h8v8H9zM0 9h8v8H0zm9 0h8v8H9z"/></svg> '+tr('Скачать для Windows')+'</a>'
 const date=t=>t?new Date(t).toLocaleDateString(SpaceLang.locale,{day:'numeric',month:'short',year:'numeric'}):tr('Бессрочно')
 function size(n){let i=0;while(n>=1024&&i<4){i++;n/=1024}return n.toLocaleString(SpaceLang.locale,{maximumFractionDigits:1})+' '+[tr('Б'),tr('КБ'),tr('МБ'),tr('ГБ'),tr('ТБ')][i]}
 const role=r=>r==='write'?tr('Редактор'):tr('Читатель')
@@ -16,9 +16,6 @@ const inLog=()=>mode==='history'||mode==='trash'
 const screens={files:tr('Мой диск'),spaces:tr('Пространства'),people:tr('Участники'),links:tr('Ссылки'),history:tr('История'),trash:tr('Корзина')}
 const url=(op,p)=>base+op+'?path='+encodeURIComponent(p)
 const folderLink=p=>'#files'+p.split('/').map(encodeURIComponent).join('/')
-function theme(t){document.documentElement.dataset.theme=t;try{localStorage.theme=t}catch{}document.querySelectorAll('[data-do=theme]').forEach(x=>x.innerHTML=icon(t==='dark'?'sun':'moon'))}
-try{theme(localStorage.theme||'dark')}catch{theme('dark')}
-const toggle=()=>act('theme',document.documentElement.dataset.theme==='dark'?'sun':'moon',tr('Сменить тему'))
 fetch('/space/Space.exe',{method:'HEAD'}).then(r=>document.body.classList.toggle('noexe',!r.ok)).catch(()=>{})
 function toast(text){const el=$('#toast');el.hidden=false;el.textContent=text;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,3400)}
 async function api(name,payload,signal){
@@ -58,15 +55,12 @@ function auth(inv,error,existing=false){
  const invitation=inv?'<p class="muted">'+(workspace?tr('Пространство'):tr('Приглашение'))+' «'+esc(inv.workspaceName||inv.label)+'»</p><div class="invited">'+(inv.folders||[]).map(f=>'<div>'+icon('folder')+esc(f.name)+'<small>'+role(f.role)+'</small></div>').join('')+'</div>'+(workspace?notice(tr('Личная папка будет доступна только вам и владельцу диска.')):''):notice(tr('Файлы и общие папки на любом устройстве.'))
  const switchMode=inv?'<button type="button" class="back" id="switchLogin">'+(known?tr('Использовать другой аккаунт'):existing?tr('Создать новый аккаунт'):tr('У меня уже есть аккаунт'))+'</button>':'<div class="divider">'+tr('или')+'</div>'+windows
  const label=known?(me.owner?tr('Открыть на диске'):tr('Присоединиться как')+' '+esc(me.username)):existing?tr('Войти и присоединиться'):join?tr('Присоединиться'):tr('Войти')
- root.innerHTML='<div class="auth"><section><header>'+logo+SpaceLang.button+toggle()+'</header><article>'+
+ root.innerHTML='<div class="auth"><header>'+logo+SpaceLang.button+'</header><article>'+
+ '<div class="auth-mark">'+icon(inv?'users-round':'hard-drive')+'</div>'+
  (error?'<h1>'+tr('Приглашение недоступно')+'</h1>'+notice(error)+'<a href="#files" class="primary">'+tr('Ко входу')+'</a>':
  '<h1>'+(known?tr('Вас пригласили'):join?tr('Создать аккаунт'):tr('Войти в Space'))+'</h1>'+invitation+
  '<form>'+(known?'':loginFields)+submit(label+icon('arrow-right'))+'</form>'+switchMode)+
- '</article><footer>'+icon('lock-keyhole')+esc(location.hostname)+'</footer></section><aside><canvas aria-hidden="true"></canvas></aside></div>'
- if(!inv&&!error&&matchMedia('(max-width:850px)').matches)$('.auth article').prepend($('.auth aside'))
- if($('canvas').getBoundingClientRect().width){
-  const script=document.createElement('script');script.src='/space/planet.js';root.append(script)
- }
+ '</article><footer>'+icon('lock-keyhole')+esc(location.hostname)+'</footer></div>'
  if($('#switchLogin'))$('#switchLogin').onclick=()=>auth(inv,null,!existing)
  if(!error)bind($('form'),async d=>{
   if(!known){
@@ -85,22 +79,80 @@ function auth(inv,error,existing=false){
  })
 }
 function shell(){
- const nav=(id,i)=>'<a '+(mode===id?'class="on" aria-current="page"':'')+' href="#'+id+'">'+icon(i)+'<span>'+screens[id]+'</span></a>'
- let used=me.folders.reduce((n,f)=>n+f.usedBytes,0)
+ const nav=(id,i)=>'<a aria-label="'+esc(screens[id])+'" title="'+esc(screens[id])+'" '+(mode===id?'class="on" aria-current="page"':'')+' href="#'+id+'">'+icon(i)+'<span>'+screens[id]+'</span></a>'
  const menu=nav('files','hard-drive')+(me.owner||me.folders.some(f=>f.workspaceId)?nav('spaces','layout-grid'):'')+(me.owner?nav('people','users-round'):'')+nav('links','link-2')+(me.owner?nav('history','clock-3')+nav('trash','trash-2'):'')
  const hint=inLog()?tr('Поиск по пути или автору'):mode==='spaces'?SpaceUI.hint():mode==='files'?tr('Поиск по всему диску'):tr('Поиск')
- root.innerHTML='<div class="desk"><aside class="rail">'+logo+'<nav>'+menu+'</nav><div class="foot"><div class="meter">'+icon('cloud')+tr('Хранилище')+meter(used,me.capacityBytes)+'</div>'+SharedUI.connect('flat connect-drive')+windows+'</div></aside><section class="pane"><header class="top">'+logo+'<div class="find">'+icon('search')+'<input type="search" aria-label="'+tr('Поиск')+'" placeholder="'+hint+'"></div>'+act('refresh','refresh-cw',tr('Обновить'))+toggle()+SpaceLang.button+'<button class="account" data-do="account"><b>'+esc(me.username[0].toUpperCase())+'</b><span>'+esc(me.username)+'</span>'+icon('chevron-down')+'</button></header><div id="view"></div></section></div>'
+ const search='<label class="find">'+icon('search')+'<input type="search" aria-label="'+tr('Поиск')+'" placeholder="'+hint+'">'+
+  (mode==='files'?'<kbd>Ctrl K</kbd>':'')+'</label>'
+ const profile='<button class="account" data-do="account" aria-label="'+esc(me.username)+'"><b>'+esc(me.username[0].toUpperCase())+'</b><span>'+esc(me.username)+'</span>'+icon('chevron-down')+'</button>'
+ root.innerHTML='<div class="desk"><header class="top">'+logo+
+  search+act('refresh','refresh-cw',tr('Обновить'))+act('notifications','bell',tr('Уведомления'))+SpaceLang.button+profile+
+  '</header><aside class="rail"><nav>'+menu+'</nav>'+storagePanel()+'</aside><section class="pane"><div id="view"></div></section></div>'
 }
 function meter(n,total){return '<progress max="'+total+'" value="'+n+'"></progress><small>'+size(n)+' '+tr('из')+' '+size(total)+'</small>'}
 function title(name,actions=''){return '<div class="pagehead"><h1>'+name+'</h1><div class="actions">'+actions+'</div></div>'}
 function empty(i,h,txt){return '<div class="empty">'+icon(i)+'<h3>'+esc(h)+'</h3>'+notice(txt)+'</div>'}
-const folder='<svg class="folder" viewBox="0 0 74 58"><path d="M2 9Q2 3 8 3H25Q28 3 31 6L36 11H66Q72 11 72 17V49Q72 55 66 55H8Q2 55 2 49Z" fill="#3774e7"/><rect x="7" y="13" width="60" height="30" rx="4" fill="#ceeaff"/><path d="M1 22Q1 16 7 16H67Q73 16 73 22L71 50Q70 56 65 56H9Q4 56 3 50Z" fill="url(#fold)" stroke="#82c7ff" stroke-width=".7"/></svg>'
+let focusFolder='',order='name',sharedBudget
+function folderSymbol(f){
+ return '<svg class="folder-symbol'+(f.role==='read'?' viewer':'')+'" viewBox="0 0 48 40" aria-hidden="true">'+
+  '<path fill="var(--tab)" d="M2 7Q2 3 6 3H18Q20 3 22 5L25 8H42Q46 8 46 12V32H2Z"/>'+
+  '<rect fill="#fff9e8" x="5" y="11" width="38" height="22" rx="2"/>'+
+  '<path fill="var(--folder)" d="M2 15H20Q22 15 24 13L26 11H43Q46 11 46 14V33Q46 37 42 37H6Q2 37 2 33Z"/>'+
+  '<path fill="#fff6" d="M2 15H20Q22 15 24 13L26 11H43Q46 11 46 14Q46 12 43 12H26L24 14Q22 16 20 16H2Z"/></svg>'
+}
+function inspectFolder(f){
+ const i=me.folders.indexOf(f)
+ const actions=act('sh-link:'+i,'link-2',tr('Ссылка для участников'),'flat')+
+  (me.owner?act('sh-access:'+i,'users-round',tr('Управление доступом'),'flat')+act('sh-drop:'+i,'inbox',tr('Запросить файлы'),'flat'):'')
+ return '<section class="inspect"><header><h3>'+tr('Сведения о папке')+'</h3>'+act('sh-menu:'+i,'ellipsis',tr('Действия'))+'</header><div class="detail-title">'+folderSymbol(f)+'<div class="grow"><h2>'+esc(f.name)+'</h2><small>'+role(f.role)+'</small></div>'+
+  '</div>'+meter(f.usedBytes,f.quotaBytes)+
+  '<a class="primary" href="'+folderLink('/'+f.name)+'">'+icon('folder-open')+tr('Открыть папку')+'</a>'+actions+'</section>'
+}
+function storagePanel(){
+ const used=me.folders.reduce((n,f)=>n+f.usedBytes,0)
+ return '<div class="rail-foot"><section class="drive-storage"><h3>'+tr('Хранилище')+'</h3>'+meter(used,me.capacityBytes)+'<span class="host">'+icon('cloud')+esc(location.hostname)+'</span></section>'+
+ '<section class="desktop-app">'+SharedUI.connect('flat connect-drive')+windows+'</section></div>'
+}
+function driveHome(ok,q){
+ const collator=new Intl.Collator(SpaceLang.locale,{numeric:true,sensitivity:'base'})
+ const folders=me.folders.filter(f=>!f.workspaceId&&ok(f.name))
+ folders.sort((a,b)=>(order==='size'&&b.usedBytes-a.usedBytes)||collator.compare(a.name,b.name))
+ const selected=folders.find(f=>f.id===focusFolder)||folders[0]
+ const projects=SpaceUI.rootCards(ok,q)
+ if(!selected&&!projects&&q)return ''
+ const list=folders.map(f=>{
+  const i=me.folders.indexOf(f)
+  return '<article class="card'+(selected===f?' selected':'')+'">'+
+   '<a href="'+folderLink('/'+f.name)+'">'+folderSymbol(f)+'<span class="grow"><strong>'+esc(f.name)+'</strong><small class="folder-role">'+role(f.role)+'</small></span>'+
+   '<span class="usage">'+meter(f.usedBytes,f.quotaBytes)+'</span></a>'+
+   '<button type="button" class="square inspect-button" aria-pressed="'+(selected===f)+'" data-do="inspect:'+i+'" title="'+tr('Сведения о папке')+'" aria-label="'+tr('Сведения о папке')+' · '+esc(f.name)+'">'+icon('info')+'</button>'+
+   act('sh-menu:'+i,'ellipsis',tr('Действия с папкой «')+f.name+'»')+'</article>'
+ }).join('')
+ const sort=folders.length>1?act('sort','arrow-up-down',order==='name'?tr('По имени'):tr('По размеру'),'sort'):''
+ const columns='<div class="folder-columns" aria-hidden="true"><span>'+tr('Имя')+'</span><span>'+tr('Доступ')+'</span><span>'+tr('Занято')+'</span></div>'
+ const heading='<div class="folder-head"><h2>'+tr('Папки')+' <small>'+folders.length+'</small></h2>'+sort+'</div>'
+ return '<div class="drive-home"><div class="folder-list">'+(list?heading+columns+list:'')+projects+'</div>'+
+  (selected?'<aside class="detail">'+inspectFolder(selected)+'</aside>':'')+'</div>'
+}
 function disk(){
  let place=''
  const trail=SpaceUI.trail()||'<a href="#files">'+tr('Мой диск')+'</a>'+path.split('/').slice(1).map(s=>{place+='/'+s;return icon('chevron-right')+'<a href="'+folderLink(place)+'">'+esc(s)+'</a>'}).join('')
- const actions=path?(writable?act('mkdir','folder-plus',tr('Папка'),'outline')+act('upload','upload',tr('Загрузить'),'primary'):'<small>'+tr('Только чтение')+'</small>'):act('sh-create','folder-plus',tr('Общая папка'),'outline')+(me.owner?act('invite','user-plus',tr('Пригласить'),'primary'):'')
+ const create=act('sh-create','folder-plus',tr('Новая папка'),'primary',tr('Создать общую папку'))
+ const tools=writable?act('mkdir','folder-plus',tr('Новая папка'),'outline')+act('upload','upload',tr('Загрузить'),'primary'):'<small>'+tr('Только чтение')+'</small>'
+ const actions=path?tools:me.owner?act('invite','user-plus',tr('Пригласить'),'outline')+create:''
  $('#view').innerHTML=title(trail,actions)+'<input type="file" id="pick" multiple hidden><div id="rows"></div>'
  $('#pick').onchange=e=>upload([...e.target.files])
+ if(!path&&!me.owner){
+  const host=$('#view .pagehead .actions')
+  const user=me.username
+  if(sharedBudget?.user===user&&sharedBudget.until>Date.now()){
+   if(sharedBudget.canCreate)host.innerHTML=create
+  }else api('shared').then(({canCreate})=>{
+   if(!host.isConnected||me?.username!==user)return
+   sharedBudget={user,canCreate,until:Date.now()+60000}
+   if(canCreate)host.innerHTML=create
+  }).catch(()=>{})
+ }
  if(path&&writable)$('#view').classList.add('drop')
 }
 const pic=s=>/\.(jpe?g|png|webp|gif)$/i.test(s)
@@ -240,11 +292,7 @@ function rows(opened=openDevices()){
  const ok=s=>s.toLocaleLowerCase().includes(q)
  let html=''
  if(mode==='files'&&!path){
-  html='<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="fold" x2="0" y2="1"><stop stop-color="#7ac6ff"/><stop offset="1" stop-color="#3983f3"/></linearGradient></defs></svg>'
-  const cards=me.folders.filter(f=>!f.workspaceId&&ok(f.name)).map(f=>'<article class="card"><a href="'+folderLink('/'+f.name)+'">'+folder+'<h3>'+esc(f.name)+'</h3>'+meter(f.usedBytes,f.quotaBytes)+'</a>'+act('sh-menu:'+me.folders.indexOf(f),f.role==='read'?'eye':'ellipsis',tr('Действия с папкой «')+f.name+'»')+'</article>').join('')
-  html+=cards?'<div class="cards">'+cards+'</div>':''
-  if(!cards)html=''
-  html+=SpaceUI.rootCards(ok,q)
+  html=driveHome(ok,q)
  }else if(mode==='spaces'){
   html=SpaceUI.rows(ok,q)
  }else if(mode==='files'){
@@ -374,11 +422,27 @@ async function action(command){
  const [op,n]=command.split(':'),f=items[n],p=path+'/'+f?.name
  if(op.startsWith('ws-'))return SpaceUI.action(op,n)
  if(op.startsWith('grp-'))return GroupsUI.action(op,n)
+ if(op==='sh-create')sharedBudget=null
  if(op.startsWith('sh-'))return SharedUI.action(op,n)
  switch(op){
  case 'reveal':{const i=$('[name=password]');i.type=i.type==='password'?'text':'password';$('.password button').innerHTML=icon(i.type==='password'?'eye':'eye-off');break}
- case 'theme':theme(document.documentElement.dataset.theme==='dark'?'light':'dark');break
- case 'refresh':if(DiskSearch.refresh())break;me=await api('profile');await render();break
+ case 'inspect':{
+  const chosen=me.folders[n]
+  const panel=$('.detail .inspect')
+  if(!panel||!chosen)return
+  focusFolder=chosen.id
+  for(const button of document.querySelectorAll('.inspect-button')){
+   const active=button.dataset.do===command
+   button.setAttribute('aria-pressed',String(active))
+   button.closest('.card').classList.toggle('selected',active)
+  }
+  panel.outerHTML=inspectFolder(chosen)
+  break
+ }
+ case 'sort':
+  order=order==='name'?'size':'name'
+  rows();$('.folder-head .sort')?.focus();break
+ case 'refresh':sharedBudget=null;if(DiskSearch.refresh())break;me=await api('profile');await render();break
  case 'close':dlg.close();break
  case 'mfa':await SpaceMFA.settings();break
  case 'health':await HealthUI.open();break
@@ -397,7 +461,7 @@ async function action(command){
    '<ol class="update-steps"><li>'+tr('Закройте открытые файлы и дождитесь, пока Space отправит все изменения.')+'</li><li>'+tr('Нажмите правой кнопкой на значок Space рядом с часами и выберите «Отключить и выйти».')+'</li><li>'+tr('Скачайте и запустите новую версию Space.exe.')+'</li></ol>'+windows+
    (document.body.classList.contains('noexe')?notice(tr('Скачать Space.exe с этого сервера пока нельзя. Попросите файл у владельца диска.')):'')+
    notice(tr('Старые клиенты не передают номер версии. Если вы пользуетесь только браузером, обновлять ничего не нужно.')));break
- case 'logout':await api('logout',{});seq++;SpaceUI.reset();me=null;info=null;links=null;logbook=null;items=[];$('#working').hidden=true;dlg.close();history.replaceState(null,'','/space/');auth();break
+ case 'logout':await api('logout',{});focusFolder='';sharedBudget=null;seq++;SpaceUI.reset();me=null;info=null;links=null;logbook=null;items=[];$('#working').hidden=true;dlg.close();history.replaceState(null,'','/space/');auth();break
  case 'invite':invite();break
  case 'access':{
   const m=info.members[n]
@@ -507,8 +571,8 @@ async function changes(){
      const result=await api('files?path='+encodeURIComponent(path))
      if(version!==seq||dlg.open||uploading||!me||$('.find input')?.value)continue
      items=result.items;rows()
-     const meterBox=$('.meter')
-     if(meterBox)meterBox.innerHTML=icon('cloud')+tr('Хранилище')+meter(me.folders.reduce((n,f)=>n+f.usedBytes,0),me.capacityBytes)
+     const meterBox=$('.rail-foot')
+     if(meterBox)meterBox.outerHTML=storagePanel()
     }else{
      await render();window.scrollTo(0,scroll)
     }

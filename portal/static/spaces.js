@@ -44,8 +44,7 @@ const SpaceUI=(()=>{
     path.split('/').slice(2).map(s=>{location+='/'+s;return icon('chevron-right')+jump(folderLink(location),s)}).join('')
  }
  function stamp(name){
-  const color=Array.from(name).reduce((n,s)=>n+s.codePointAt(0),0)%4
-  return '<span class="ws-stamp hue-'+color+'" aria-hidden="true"><i></i></span>'
+  return '<span class="ws-stamp" aria-hidden="true">'+icon('layout-grid')+'</span>'
  }
  function cards(ok){
   const projects=folders().filter(s=>ok([s.name,...s.parts.map(folderName)].join(' '))).map(s=>{

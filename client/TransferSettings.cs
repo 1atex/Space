@@ -10,7 +10,7 @@ namespace SpaceDrive
         private readonly ComboBox up, down, cache;
         private readonly ComboBox timedUp,timedDown;
         private readonly CheckBox enabled;
-        private readonly DateTimePicker start,end;
+        private readonly Clock start,end;
         private readonly Label summary;
         private readonly int[] uploads = TransferLimits.Rates;
         private readonly int[] downloads = TransferLimits.Rates.Where(v => v == 0 || v >= 1024).ToArray();
@@ -25,7 +25,7 @@ namespace SpaceDrive
         private ComboBox Choice(string title, int y, int[] choices, int current, Func<int,string> format)
         {
             LabelAt(title, 26, y, 184, 28, 10, true);
-            var box = new ComboBox {
+            var box = new SpaceChoice {
                 DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = title,
                 Bounds = new Rectangle(216, y, 204, 30), Font = Type(10)
             };
@@ -35,15 +35,28 @@ namespace SpaceDrive
             return box;
         }
 
-        private DateTimePicker TimeBox(string name,int x,int minutes){
-            var field=new DateTimePicker{Bounds=new Rectangle(x,434,95,28),Format=DateTimePickerFormat.Custom,
-                CustomFormat="HH:mm",ShowUpDown=true,AccessibleName=name,Value=DateTime.Today.AddMinutes(minutes)};
-            Controls.Add(field);return field;
+        sealed class Clock : Panel {
+            readonly SpaceChoice hours,minutes;
+            internal int Minute { get { return hours.SelectedIndex*60+minutes.SelectedIndex; } }
+            internal bool Editable { set { hours.Enabled=minutes.Enabled=value; } }
+            internal Clock(string name,int x,int value){
+                AccessibleName=name;
+                Bounds=new Rectangle(x,432,138,30);
+                hours=Part(name+Lang.T(", часы",", hours"),0,24,value/60);
+                minutes=Part(name+Lang.T(", минуты",", minutes"),75,60,value%60);
+                Controls.Add(new Label{Bounds=new Rectangle(63,0,12,26),Text=":",TextAlign=ContentAlignment.MiddleCenter});
+            }
+            SpaceChoice Part(string name,int x,int count,int selected){
+                var part=new SpaceChoice{Bounds=new Rectangle(x,0,63,28),AccessibleName=name};
+                for(int n=0;n<count;n++)part.Items.Add(n.ToString("00"));
+                part.SelectedIndex=selected;
+                Controls.Add(part);
+                return part;
+            }
         }
         private void Toggle(){
-            start.Enabled=end.Enabled=timedUp.Enabled=timedDown.Enabled=enabled.Checked;
+            start.Editable=end.Editable=timedUp.Enabled=timedDown.Enabled=enabled.Checked;
         }
-        private static int Minute(DateTimePicker time){return time.Value.Hour*60+time.Value.Minute;}
         internal TransferSettings() : base(657)
         {
             Text = Lang.T("Скорость и кеш · Space", "Speed and cache · Space");
@@ -56,14 +69,15 @@ namespace SpaceDrive
             down.SelectedIndexChanged += Summarize;
             Summarize(null, EventArgs.Empty);
             cache = Choice(Lang.T("Кеш чтения в ОЗУ", "RAM read cache"), 313, sizes, TransferLimits.CacheMiB, n => n + Lang.T(" МиБ", " MiB"));
-            enabled=new CheckBox{Bounds=new Rectangle(27,359,397,28),Text=Lang.T("Другие лимиты по расписанию", "Schedule different limits"),Checked=TransferLimits.StartMinute>=0};
+            enabled=new SpaceToggle{Bounds=new Rectangle(27,359,397,28),Text=Lang.T("Другие лимиты по расписанию", "Schedule different limits"),Checked=TransferLimits.StartMinute>=0};
             Controls.Add(enabled);
             LabelAt(Lang.T("Местное время ПК, ежедневно. Можно через полночь.", "Local time, daily. Can span midnight."),26,388,396,28,9);
-            LabelAt(Lang.T("Период", "Period"),26,432,180,28,10,true);
+            LabelAt(Lang.T("Период", "Period"),26,432,90,28,10,true);
             bool on=TransferLimits.StartMinute>=0;
-            start=TimeBox(Lang.T("Начало", "Start"),216,on?TransferLimits.StartMinute:540);
-            LabelAt("–",314,432,12,28);
-            end=TimeBox(Lang.T("Конец", "End"),326,on?TransferLimits.FinishMinute:1080);
+            start=new Clock(Lang.T("Начало", "Start"),120,on?TransferLimits.StartMinute:540);
+            LabelAt("–",259,432,21,26).TextAlign=ContentAlignment.MiddleCenter;
+            end=new Clock(Lang.T("Конец", "End"),282,on?TransferLimits.FinishMinute:1080);
+            Controls.Add(start);Controls.Add(end);
             timedUp=Choice(Lang.T("Отправка", "Upload"),475,uploads,on?TransferLimits.ScheduledUpload:1024,Rate);
             timedDown=Choice(Lang.T("Скачивание", "Download"),518,downloads,on?TransferLimits.ScheduledDownload:4096,Rate);
             enabled.CheckedChanged+=delegate{Toggle();};Toggle();
@@ -77,11 +91,11 @@ namespace SpaceDrive
             AcceptButton = save;
             save.Click += delegate {
                 try {
-                    if(enabled.Checked&&Minute(start)==Minute(end)){
+                    if(enabled.Checked&&start.Minute==end.Minute){
                         MessageBox.Show(this,Lang.T("Выберите разное время начала и конца.", "Choose different start and end times."),"Space");return;
                     }
                     TransferLimits.Save(Program.Root, uploads[up.SelectedIndex], downloads[down.SelectedIndex], sizes[cache.SelectedIndex],
-                        enabled.Checked?Minute(start):-1,Minute(end),uploads[timedUp.SelectedIndex],downloads[timedDown.SelectedIndex]);
+                        enabled.Checked?start.Minute:-1,end.Minute,uploads[timedUp.SelectedIndex],downloads[timedDown.SelectedIndex]);
                     DialogResult = DialogResult.OK;
                     Close();
                 } catch (Exception e) {

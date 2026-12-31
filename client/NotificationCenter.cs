@@ -59,7 +59,7 @@ namespace SpaceDrive {
             LabelAt(Lang.T("Что показывать", "What to show"),26,108,390,36,16,true);
             string[] labels={Lang.T("Изменения файлов и папок", "File and folder changes"),Lang.T("Участники и доступ", "Members and access"),Lang.T("Ошибки передачи", "Transfer errors"),Lang.T("Скачивания по ссылке", "Link downloads"),Lang.T("Мало места в папке", "Low folder space"),Lang.T("Готовность папок","Folder ready")};
             for(int i=0;i<options.Length;i++){
-                options[i]=new CheckBox{Checked=(mask&(1<<i))==0,Bounds=new Rectangle(28,153+i*36,392,32),Text=labels[i]};
+                options[i]=new SpaceToggle{Checked=(mask&(1<<i))==0,Bounds=new Rectangle(28,153+i*36,392,32),Text=labels[i]};
                 Controls.Add(options[i]);
             }
             LabelAt(Lang.T("Для этого аккаунта на всех устройствах", "Applies to this account on all devices"),26,370,398,27,9).ForeColor=muted;

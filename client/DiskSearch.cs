@@ -35,7 +35,7 @@ namespace SpaceDrive {
         internal DiskSearch(Profile profile,WorkspaceView projection,Action<ActivityEntry> locate):base(612){
             account=profile;view=projection;select=locate;Text=Lang.T("Поиск по диску · Space", "Search drive · Space");
             LabelAt(Lang.T("Поиск по диску", "Search drive"),23,99,390,40,16,true);
-            query=new TextBox{AccessibleName=Lang.T("Имя файла или папки", "File or folder name"),MaxLength=120,Bounds=new Rectangle(26,151,280,30),Font=Type(12)};
+            query=new TextBox{AccessibleName=Lang.T("Имя файла или папки", "File or folder name"),MaxLength=120,Bounds=new Rectangle(26,149,280,30),Font=Type(12)};
             Controls.Add(query);
             run=Btn(Lang.T("Найти", "Search"),317,143,105,true);
             summary=LabelAt("",23,191,401,32,9);
@@ -114,7 +114,7 @@ namespace SpaceDrive {
             if(e.Index<0||e.Index>=list.Items.Count)return;
             var hit=(Hit)list.Items[e.Index];var r=e.Bounds;
             bool selected=(e.State&DrawItemState.Selected)!=0;
-            using(var b=new SolidBrush(selected?Color.FromArgb(43,72,131):secondary))e.Graphics.FillRectangle(b,r);
+            Artwork.Row(e.Graphics,r,selected?Surface.selected:card);
             int pad=Math.Max(9,r.Height/5);
             const TextFormatFlags flags=TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis;
             TextRenderer.DrawText(e.Graphics,hit.leaf,headline,new Rectangle(r.Left+pad,r.Top+1,r.Width-10*pad,r.Height/2),ink,flags);

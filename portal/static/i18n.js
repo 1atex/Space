@@ -1,6 +1,12 @@
 'use strict'
 const SpaceLang=(()=>{
  const translations={
+  "Имя": "Name",
+  "Занято": "Storage used",
+  "По имени": "By name",
+  "По размеру": "By size",
+  "Сведения о папке": "Folder details",
+  "Папки": "Folders",
   "Скачать для Windows": "Download for Windows",
   "Бессрочно": "Never expires",
   "Б": "B",
@@ -16,7 +22,6 @@ const SpaceLang=(()=>{
   "Ссылки": "Links",
   "История": "History",
   "Корзина": "Trash",
-  "Сменить тему": "Switch theme",
   "Нет ответа от сервера": "No response from the server",
   "Запрос не выполнен": "Request failed",
   "Закрыть": "Close",

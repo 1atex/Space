@@ -49,10 +49,10 @@ namespace SpaceDrive {
             LabelAt(VersionInfo.Bytes(file.Length)+"  ·  "+file.DirectoryName,25,174,397,23,9);
             LabelAt(Lang.T("Срок ссылки", "Expires in"),25,214,177,24,9);
             LabelAt(Lang.T("Скачиваний · 0 без лимита", "Downloads · 0 unlimited"),220,214,203,24,9);
-            lifetime=new ComboBox{Bounds=new Rectangle(26,242,179,30),DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName=Lang.T("Срок ссылки", "Expires in")};
+            lifetime=new SpaceChoice{Bounds=new Rectangle(26,242,179,30),DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName=Lang.T("Срок ссылки", "Expires in")};
             lifetime.Items.AddRange(new[]{Lang.T("1 час", "1 hour"),Lang.T("Сутки", "1 day"),Lang.T("Неделя", "1 week"),Lang.T("Без срока", "Never")});lifetime.SelectedIndex=1;
-            cap=new NumericUpDown{Bounds=new Rectangle(223,242,198,30),Maximum=10000,Minimum=0,BackColor=secondary,ForeColor=ink,AccessibleName=Lang.T("Лимит скачиваний", "Download limit")};
-            once=new CheckBox{Bounds=new Rectangle(26,282,396,28),Text=Lang.T("Удалить после первого скачивания", "Delete after first download"),ForeColor=ink};
+            cap=new SpaceNumber{Bounds=new Rectangle(223,242,198,30),Maximum=10000,Minimum=0,BackColor=secondary,ForeColor=ink,AccessibleName=Lang.T("Лимит скачиваний", "Download limit")};
+            once=new SpaceToggle{Bounds=new Rectangle(26,282,396,28),Text=Lang.T("Удалить после первого скачивания", "Delete after first download"),ForeColor=ink};
             once.CheckedChanged+=delegate{cap.Enabled=!once.Checked&&!busy&&link.Text.Length==0;};
             LabelAt(Lang.T("Пароль · необязательно", "Password · optional"),25,320,393,23,9);
             password=new TextBox{Bounds=new Rectangle(26,347,396,29),UseSystemPasswordChar=true,MaxLength=64,AccessibleName=Lang.T("Пароль ссылки", "Link password")};

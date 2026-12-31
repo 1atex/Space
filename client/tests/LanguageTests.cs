@@ -67,14 +67,100 @@ namespace SpaceDrive
                 var visible = english ? "/Films/Ready" : "/Films/Готовое";
                 Check(view.Show("/physical") == visible && view.Resolve(visible) == "/physical", "workspace translation");
                 using (var login = new Welcome(account, false, false, true))
+                {
                     Capture(login, output, "welcome");
+                    int height = login.Height;
+                    IButtonControl toggle = login.Controls.OfType<LinkLabel>().Single(c => c.Text == Lang.T("Войти по логину и паролю", "Use username and password"));
+                    toggle.PerformClick();
+                    Capture(login, output, "password");
+                    Check(login.Height > height && login.Controls.OfType<TextBox>().Count(c => c.Visible) == 3, "password fields");
+                    toggle.PerformClick();
+                    Check(login.Height == height, "restore browser layout");
+                }
                 using (var ready = new ReadyRecipients("Studio", new[] { "nina", "sam", "mike" }))
                 {
-                    ready.Controls.OfType<CheckedListBox>().Single().SetItemChecked(0, true);
+                    ready.Controls.OfType<ListBox>().Single().SetSelected(0, true);
                     Capture(ready, output, "ready");
                     Check(ready.Selected.Single() == "nina", "recipient");
                 }
-                using (var settings = new TransferSettings()) Capture(settings, output, "speed");
+                using (var ready = new ReadyRecipients("Studio / Summer", Enumerable.Range(1, 40).Select(i => "member-" + i).ToArray()))
+                {
+                    Capture(ready, null, "ready-group");
+                    var toggle = ready.Controls.OfType<Button>().Single(c => c.DialogResult == DialogResult.None);
+                    var send = ready.Controls.OfType<Button>().Single(c => c.DialogResult == DialogResult.OK);
+                    Check(!send.Enabled, "no recipients");
+                    toggle.PerformClick();
+                    Check(ready.Selected.Length == 40 && send.Enabled, "select all");
+                    Capture(ready, output, "ready-group");
+                    toggle.PerformClick();
+                    Check(ready.Selected.Length == 0 && !send.Enabled, "clear all");
+                    ready.Controls.OfType<ListBox>().Single().SetSelected(39, true);
+                    send.PerformClick();
+                    Check(ready.DialogResult == DialogResult.OK && ready.Selected.Single() == "member-40", "preserve selection on close");
+                }
+                using (var invite = new FolderChooser(account.folders, view, null, null))
+                {
+                    Capture(invite, output, "invite");
+                    var list = invite.Controls.OfType<ListBox>().Single();
+                    Check(list.SelectedIndex == 0, "default invite folder");
+                    list.SelectedIndex = 1;
+                    invite.AcceptButton.PerformClick();
+                    Check(invite.Chosen == "/physical", "invite resolves actual folder");
+                }
+                string changed = null;
+                using (var folders = new FolderChooser(account.folders, view, path => path == "/Studio",
+                    (path, muted) => changed = path + (muted ? "-" : "+")))
+                {
+                    Capture(folders, output, "folder-alerts");
+                    var list = folders.Controls.OfType<ListBox>().Single();
+                    Check(!list.GetSelected(0) && list.GetSelected(1), "initial alert selections");
+                    list.SetSelected(0, true);
+                    folders.AcceptButton.PerformClick();
+                    Check(changed == "/Studio+", "only selected folder toggled");
+                }
+                using (var settings = new TransferSettings())
+                {
+                    Capture(settings, output, "speed");
+                    var schedule = settings.Controls.OfType<CheckBox>().Single();
+                    var time = settings.Controls.OfType<Panel>().SelectMany(c => c.Controls.OfType<ComboBox>()).ToArray();
+                    Check(time.Length == 4 && time.All(c => !c.Enabled), "schedule disabled");
+                    schedule.Checked = true;
+                    Check(time.All(c => c.Enabled) && time.Select(c => c.SelectedIndex).SequenceEqual(new[] {9, 0, 18, 0}), "schedule defaults");
+                    time[0].SelectedIndex = 23;
+                    time[1].SelectedIndex = 45;
+                    time[2].SelectedIndex = 6;
+                    time[3].SelectedIndex = 30;
+                    Capture(settings, output, "schedule");
+                }
+                using (var profiles = new ServerChooser(Path.Combine(root, "fixture"), new[] {
+                    account, new Profile { server="studio.example.org", username="sam", drive="Y" },
+                    new Profile { server="drive.example.org", username="nina", drive="Z" }
+                }.ToList())) Capture(profiles, output, "profiles");
+                using (var disk = new DiskSearch(account, view, delegate {}))
+                {
+                    disk.Controls.OfType<TextBox>().Single().Text = "Trailer";
+                    disk.AddPage(new DiskSearch.Reply { items = new[] {
+                        new DiskSearch.Hit { path="/Studio/Trailer", dir=true },
+                        new DiskSearch.Hit { path="/Studio/Premiere/Trailer.mov", size=5379111241L },
+                        new DiskSearch.Hit { path="/Studio/Trailer/Trailer.mp4", size=8724152L },
+                        new DiskSearch.Hit { path="/Studio/Archive/Trailer.psd", size=175112192L }
+                    } });
+                    Capture(disk, output, "search");
+                    Check(disk.Controls.OfType<ListBox>().Single().Items.Count == 4, "search results");
+                }
+                using (var inbox = new NotificationCenter())
+                {
+                    var events = new[] {
+                        Lang.T("Папка готова", "Folder ready"), Lang.T("sam добавил файл", "sam added a file"),
+                        Lang.T("Вам открыт доступ", "You were granted access"), Lang.T("nina обновила файл", "nina updated a file"),
+                        Lang.T("Скачали файл Space Drop", "Space Drop file downloaded"), Lang.T("sam создал папку", "sam created a folder")
+                    };
+                    var details = new[] {"Studio / Premiere", "Studio / Trailer.mov", "Studio", "Studio / Storyboard.pdf", "Trailer.zip", "Studio / Scenes"};
+                    inbox.Render(new NoticePage { unread=3, seen=3, more=true, items=events.Select((title,i) =>
+                        new Notice { id=6-i,title=title,detail=details[i],at=DateTimeOffset.UtcNow.AddMinutes(-11*i).ToUnixTimeMilliseconds() }
+                    ).ToArray() }, false);
+                    Capture(inbox, output, "notifications-content");
+                }
                 using (var notices = new NoticeOptions(23)) Capture(notices, output, "alerts");
                 using (var panel = new DrivePanel(account))
                 {

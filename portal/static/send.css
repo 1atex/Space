@@ -1,34 +1,30 @@
-@font-face{font-family:Space;src:url("/space/cyrillic.woff2") format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0400-052F}
-@font-face{font-family:Space;src:url("/space/latin.woff2") format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-024F}
-:root{color-scheme:dark;--bg:#0e111a;--ink:#f2f5ff;--muted:#a9b5cf;--accent:#94bbff;--surface:#181f30;--line:#283248;--tint:#1e3159}
-@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#f4f7ff;--ink:#101c38;--muted:#526684;--accent:#315abe;--surface:#fff;--line:#dbe4fa;--tint:#ebf1ff}}
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-body{margin:0;color:var(--ink);background:radial-gradient(closest-side at 50% 43%,#365ddb19,transparent),var(--bg);font:500 15px/1.5 Space,system-ui,sans-serif;display:flex;flex-direction:column;min-height:100vh;min-height:100svh}
-header{display:flex;align-items:center;font-size:23px;font-weight:750;letter-spacing:-.8px;padding:24px clamp(18px,4vw,48px)}
+body{display:flex;flex-direction:column;min-height:100vh;min-height:100svh}
+header{display:flex;align-items:center;font-size:23px;font-weight:600;padding:24px clamp(18px,4vw,48px)}
 header img{margin-right:9px}
 header span{margin-left:6px;color:var(--accent)}
 main{margin:auto;width:min(482px,100% - 32px);padding:16px 0}
-section{padding:clamp(20px,6vw,42px);border:1px solid var(--line);border-radius:24px;text-align:center;background:var(--surface);box-shadow:0 12px 64px #01081711}
-.file{width:72px;height:72px;margin:0 auto 21px;display:grid;place-items:center;border-radius:22px;color:var(--accent);background:var(--tint)}
-.file svg{width:42px;height:42px;stroke:currentColor;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-h1{font-size:clamp(21px,5vw,29px);line-height:1.28;letter-spacing:-.8px;margin:7px 0 12px;overflow-wrap:anywhere}
-p{margin:0;color:var(--muted)}
+section{padding:clamp(20px,6vw,42px);border-radius:8px;text-align:center;background:var(--panel);}
+.file{width:72px;height:72px;margin:0 auto 21px;display:grid;place-items:center;border-radius:8px;color:var(--accent);background:var(--tint)}
+.file svg{width:42px;height:42px;fill:currentColor}
+h1{font-size:clamp(21px,5vw,29px);line-height:1.28;font-weight:600;margin:7px 0 12px;overflow-wrap:anywhere}
+p{margin:0;color:var(--secondary)}
 .label{font-size:13px;font-weight:650;color:var(--accent)}
-button,input{width:100%;padding:13px 15px;border-radius:11px;border:0;font:inherit}
-button{color:white;background:#3564e4;font-weight:650;margin-top:24px;cursor:pointer}
-button:hover{background:#2751c6}
+button,input{width:100%;padding:9px 12px;border-radius:4px}
+button{color:var(--on-blue);background:var(--blue);border:0;font-weight:600;margin-top:24px;cursor:pointer}
+button:hover{filter:brightness(.93)}
 button:disabled{opacity:.7;cursor:default}
-input{display:block;color:var(--ink);background:var(--bg);border:1px solid var(--line);margin-top:7px}
+input{display:block;margin-top:7px}
 label{text-align:left;display:block;margin-top:20px;font-size:14px}
 #unlock button{margin-top:12px}
 #hint:not(:empty),#message:not(:empty){font-size:13px;margin-top:17px}
 #message{color:var(--accent)}
 #progress{margin-top:22px}
-progress{display:block;height:8px;width:100%;appearance:none;border:0;border-radius:99px;background:var(--line);overflow:hidden}
+progress{display:block;height:8px;width:100%;appearance:none;border:0;border-radius:8px;background:var(--line);overflow:hidden}
 progress::-webkit-progress-bar{background:var(--line)}
-progress::-webkit-progress-value{background:#719eff;border-radius:99px}
-progress::-moz-progress-bar{background:#719eff}
-.line{display:flex;justify-content:space-between;font-size:13px;gap:12px;color:var(--muted);margin-top:9px;font-variant-numeric:tabular-nums}
+progress::-webkit-progress-value{background:var(--blue);border-radius:8px}
+progress::-moz-progress-bar{background:var(--blue)}
+.line{display:flex;justify-content:space-between;font-size:13px;gap:12px;color:var(--secondary);margin-top:9px;font-variant-numeric:tabular-nums}
 strong{color:var(--ink)}
-footer{text-align:center;padding:24px;color:var(--muted);font-size:13px}
+footer{text-align:center;padding:24px;color:var(--secondary);font-size:13px}
+
+@media(max-width:380px){header{font-size:20px;padding:18px 14px}header img{width:28px;height:28px}}

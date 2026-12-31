@@ -49,7 +49,7 @@ namespace SpaceDrive {
         readonly Stopwatch clock=Stopwatch.StartNew();
         readonly Font head=Type(10,true),sub=Type(9);
         readonly HashSet<string> folded=new HashSet<string>();
-        readonly ContextMenuStrip menu=new ContextMenuStrip();
+        readonly ContextMenuStrip menu=Artwork.Menu();
         readonly ToolTip hint=new ToolTip();
         long sentBytes=TransferLimits.Upload.Bytes,readBytes=TransferLimits.Download.Bytes;
         long armedDownloads,countdownUploads;
@@ -69,7 +69,7 @@ namespace SpaceDrive {
             totals=LabelAt("",23,135,401,24,10);
             toggle=Btn(Lang.T("История", "History"),24,169,98);
             all=Btn(Lang.T("Пауза всем", "Pause all"),130,169,131,true);
-            group=new CheckBox{Bounds=new Rectangle(283,174,145,32),Text=Lang.T("По папкам", "By folder"),Checked=true};
+            group=new SpaceToggle{Bounds=new Rectangle(283,174,145,32),Text=Lang.T("По папкам", "By folder"),Checked=true};
             Controls.Add(group);
             list=new ListBox{Bounds=new Rectangle(24,222,400,272),IntegralHeight=false,BorderStyle=BorderStyle.None,
                 DrawMode=DrawMode.OwnerDrawFixed,ItemHeight=68,AccessibleName=Lang.T("Файлы и папки", "Files and folders")};
@@ -81,7 +81,7 @@ namespace SpaceDrive {
             detail=LabelAt("",23,495,403,30,9);
             hold=Btn(Lang.T("Пауза", "Pause"),24,527,112,true);retry=Btn(Lang.T("Повтор", "Retry"),143,527,89);
             priority=Btn(Lang.T("Приоритет", "Priority"),239,527,110);more=Btn(Lang.T("Ещё", "More"),356,527,68);
-            power=new CheckBox{Bounds=new Rectangle(25,578,398,33),Text=Lang.T("Выключить ПК после отправки", "Shut down PC after upload")};
+            power=new SpaceToggle{Bounds=new Rectangle(25,578,398,33),Text=Lang.T("Выключить ПК после отправки", "Shut down PC after upload")};
             Controls.Add(power);
             hint.SetToolTip(power,Lang.T("Только после завершения записи файлов. Пауза, ошибка, новая передача или закрытие этого окна отменяют выключение.", "Only after all writes finish. A pause, error, new transfer or closing this window cancels shutdown."));
             hint.SetToolTip(totals,Lang.T("Объём успешно отправленных файлов и чтений из сети на этом ПК. Не включает повторы отправки.", "Successful uploads and network reads on this PC. Retries excluded."));
@@ -335,7 +335,7 @@ namespace SpaceDrive {
             bool chosen=(e.State&DrawItemState.Selected)!=0;
             int pad=Math.Max(4,b.Height/6),x=b.X+pad,w=b.Width-2*pad;
             var g=e.Graphics;
-            using(var bg=new SolidBrush(chosen?Color.FromArgb(42,65,112):row.Group?Color.FromArgb(30,40,59):Color.FromArgb(17,23,34)))g.FillRectangle(bg,b);
+            Artwork.Row(g,b,chosen?selected:row.Group?secondary:card);
             var flags=TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix;
             int summary=TextRenderer.MeasureText(g,row.Summary,sub).Width;
             TextRenderer.DrawText(g,row.Summary,sub,new Rectangle(x+w-summary,b.Y+pad/2,summary,2*pad),accent,flags|TextFormatFlags.Right);
@@ -344,11 +344,9 @@ namespace SpaceDrive {
             TextRenderer.DrawText(g,row.Info,sub,new Rectangle(x,b.Y+pad*5/2,w,2*pad),t.Error==null?muted:error,flags|TextFormatFlags.EndEllipsis);
             int h=Math.Max(2,pad/3),y=b.Bottom-pad;
             if(!t.History){
-                using(var track=new SolidBrush(secondary))g.FillRectangle(track,x,y,w,h);
-                if(t.Size>0)using(var bar=new SolidBrush(t.Error!=null?error:t.Held||paused?muted:accent))
-                    g.FillRectangle(bar,x,y,(int)(w*((double)t.Done/t.Size)),h);
+                Artwork.Fill(g,divider,x,y,w,h,h/2f);
+                if(t.Size>0)Artwork.Fill(g,t.Error!=null?error:t.Held||paused?muted:primaryFill,x,y,(float)(w*((double)t.Done/t.Size)),h,h/2f);
             }
-            if(chosen)using(var marker=new SolidBrush(accent))g.FillRectangle(marker,b.Left,b.Top,h,b.Height);
         }
     }
 }

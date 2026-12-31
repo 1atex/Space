@@ -13,17 +13,17 @@ namespace SpaceDrive {
         internal readonly Button Explorer,Invite,Options,Transfers,OfflineButton,CreateFolder,Alerts,Search;
         internal readonly LinkLabel UpdateLink;
         readonly Label heading,identity,quota,percent,state,rate,notice;
-        readonly OrbitButton online;
+        readonly ActionButton online;
         readonly UsageBar capacity,progress;
         readonly Label blank;
         readonly ActivityRow[] rows;
         readonly ToolTip hints=new ToolTip();
         readonly Profile profile;
         string[] names=new string[0];
-        readonly ContextMenuStrip people=new ContextMenuStrip();
+        readonly ContextMenuStrip people=Artwork.Menu();
         readonly List<Font> fonts=new List<Font>();
         internal bool CanDismiss {get{return !people.Visible;}}
-        static readonly Color green=Color.FromArgb(95,222,174);
+        static readonly Color green=Surface.success;
         const int W=398,H=549;
         static readonly Color bg=Surface.surface, ink=Surface.ink, muted=Surface.muted;
         Font Face(float size,bool strong=false){
@@ -35,17 +35,17 @@ namespace SpaceDrive {
                 Font=Face(size,bold),AutoEllipsis=true,TextAlign=right?ContentAlignment.MiddleRight:ContentAlignment.MiddleLeft};
             Controls.Add(label);return label;
         }
-        OrbitButton Action(string name,string icon,int x,int y,int w,int h,bool primary=false,bool subtle=false){
-            var button=new OrbitButton{Bounds=new Rectangle(x,y,w,h),Text=name,AccessibleName=name,Glyph=icon,Subtle=subtle,
-                Font=Face(9.5f,true),BackColor=primary?Surface.blue:Surface.secondary,ForeColor=primary?Color.White:ink};
+        ActionButton Action(string name,string icon,int x,int y,int w,int h,bool primary=false,bool subtle=false){
+            var button=new ActionButton{Bounds=new Rectangle(x,y,w,h),Text=name,AccessibleName=name,Glyph=icon,Subtle=subtle,
+                Font=Face(10,primary),BackColor=primary?Surface.primaryFill:Surface.secondary,ForeColor=primary?Surface.onPrimary:ink};
             Controls.Add(button);return button;
         }
-        OrbitButton Symbol(string name,string icon,int x){
-            var b=Action("",icon,x,13,31,32,false,true);
+        ActionButton Symbol(string name,string icon,int x){
+            var b=Action("",icon,x,19,32,32,false,true);
             b.AccessibleName=name;hints.SetToolTip(b,name);return b;
         }
         UsageBar Bar(int y,int h){
-            var bar=new UsageBar{Bounds=new Rectangle(21,y,W-42,h)};
+            var bar=new UsageBar{Bounds=new Rectangle(32,y,W-64,h),BackColor=Surface.card};
             Controls.Add(bar);return bar;
         }
         internal DrivePanel(Profile p){
@@ -54,32 +54,44 @@ namespace SpaceDrive {
             Font=Face(10);KeyPreview=true;
             ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;
             FormBorderStyle=FormBorderStyle.None;ClientSize=new Size(W,H);
-            heading=Caption("Space",67,12,162,28,14,ink,true);
-            identity=Caption("",67,39,219,23,9,muted);
+            heading=Caption("Space",67,10,162,28,16,ink,true);
+            identity=Caption("",67,36,164,22,9,muted);
             Search=Symbol(Lang.T("Поиск по диску  ·  Ctrl+Shift+F", "Search drive  ·  Ctrl+Shift+F"),"search",236);
             Alerts=Symbol(Lang.T("Центр уведомлений", "Notification center"),"bell",273);
-            ((OrbitButton)Alerts).Decoration=DrawBadge;
+            ((ActionButton)Alerts).Decoration=DrawBadge;
             Options=Symbol(Lang.T("Меню Space", "Space menu"),"settings",310);
             Symbol(Lang.T("Закрыть", "Close"),"close",349).Click+=delegate{Close();};
-            quota=Caption("",18,72,296,22,10,ink,true);
-            percent=Caption("",312,72,68,22,9,muted,false,true);
-            capacity=Bar(102,6);
-            Explorer=Action(Lang.T("Открыть диск", "Open drive"),"folder",20,126,175,40,true);
-            Invite=Action(Lang.T("Пригласить", "Invite"),"invite",203,126,175,40);
-            CreateFolder=Action(Lang.T("Общая папка", "Shared folder"),"new",20,174,175,37);
+            quota=Caption("",30,76,275,22,10,ink,true);
+            percent=Caption("",305,76,63,22,9.5f,Surface.accent,true,true);
+            quota.BackColor=percent.BackColor=Surface.card;
+            capacity=Bar(105,6);
+            Explorer=Action(Lang.T("Открыть диск", "Open drive"),"folder",16,132,179,40,true);
+            Invite=Action(Lang.T("Пригласить", "Invite"),"invite",203,132,179,40);
+            CreateFolder=Action(Lang.T("Общая папка", "Shared folder"),"new",16,180,179,36);
             CreateFolder.AccessibleName=Lang.T("Создать общую папку", "Create shared folder");
             hints.SetToolTip(CreateFolder,Lang.T("Создать общую папку", "Create shared folder"));
-            OfflineButton=Action(Lang.T("Офлайн и сеть", "Offline and LAN"),"offline",203,174,175,37);
+            OfflineButton=Action(Lang.T("Офлайн и сеть", "Offline and LAN"),"offline",203,180,179,36);
 
-            Transfers=Action(Lang.T("Передачи  ›", "Transfers  ›"),null,13,223,105,29,false,true);
+            Transfers=Action(Lang.T("Передачи", "Transfers"),"updown",25,231,104,25);
+            Transfers.BackColor=Surface.card;
             Transfers.ForeColor=Surface.accent;
-            rate=Caption("",118,224,262,26,9,muted,false,true);
-            state=Caption("",18,252,360,25,9.5f,ink);
-            progress=Bar(284,4);
+            rate=Caption("",132,231,210,25,9,muted,false,true);
+            state=Caption("",30,256,312,21,9,ink);
+            progress=Bar(282,4);
+            foreach(var item in new Control[]{state,rate,progress}){
+                item.BackColor=Surface.card;
+                item.Cursor=Cursors.Hand;
+                item.Click+=delegate{Transfers.PerformClick();};
+            }
+            var arrow=Action("","next",345,242,28,33);
+            arrow.BackColor=Surface.card;arrow.ForeColor=Surface.accent;
+            arrow.AccessibleName=Transfers.Text;
+            arrow.Click+=delegate{Transfers.PerformClick();};
             var history=Action(Lang.T("Активность  ›", "Activity  ›"),null,14,303,125,30,false,true);
             history.Font=Face(11,true);history.Click+=delegate{ShowRecent();};
             hints.SetToolTip(history,Lang.T("Все недавние события и поиск", "Recent activity and search"));
-            online=Action("",null,241,302,139,32,false,true);
+            online=Action("",null,249,304,129,28);
+            online.BackColor=Surface.surface;
             online.ForeColor=green;
             online.Click+=delegate{ShowOnline();};
             blank=Caption(Lang.T("Здесь появятся события ваших папок", "Folder activity will appear here"),18,352,360,78,10,muted);
@@ -96,6 +108,7 @@ namespace SpaceDrive {
                 ActiveLinkColor=ink,TextAlign=ContentAlignment.MiddleRight,Font=Face(9),AutoEllipsis=true,
                 LinkBehavior=LinkBehavior.HoverUnderline};
             Controls.Add(UpdateLink);
+            Backdrop.Attach(this);
             KeyDown+=delegate(object sender,KeyEventArgs e){
                 if(e.Control&&e.KeyCode==Keys.F){e.SuppressKeyPress=true;if(e.Shift){if(recent!=null&&recent.Visible)HideRecent();Search.PerformClick();}else ShowRecent();return;}
                 if(e.KeyCode!=Keys.Escape)return;
@@ -123,16 +136,12 @@ namespace SpaceDrive {
             g.TranslateTransform(AutoScrollPosition.X,AutoScrollPosition.Y);
             float scale=(heading.Left-AutoScrollPosition.X)/67f;
             g.ScaleTransform(scale,scale);
-            using(var line=new Pen(Color.FromArgb(49,60,79))) {
-                g.DrawLine(line,19,296,W-19,296);
-                g.DrawLine(line,19,497,W-19,497);
-            }
-            var globe=new Rectangle(25,21,32,32);
-            using(var brush=new LinearGradientBrush(globe,Color.FromArgb(120,214,255),Color.FromArgb(75,69,235),61f))g.FillEllipse(brush,globe);
-            g.TranslateTransform(41,37);g.RotateTransform(-26);
-            using(var ring=new Pen(Color.FromArgb(189,220,255),1.7f))g.DrawArc(ring,-24,-7,48,14,-53,283);
+            using(var line=new Pen(Surface.divider))g.DrawLine(line,19,497,W-19,497);
+            Brand.Draw(g,new RectangleF(19,15,39,39));
+            Artwork.Fill(g,Surface.card,16,66,366,57,8);
+            Artwork.Fill(g,Surface.card,16,226,366,69,8);
             g.Restore(old);
-            using(var line=new Pen(Color.FromArgb(60,73,93)))g.DrawRectangle(line,0,0,ClientSize.Width-1,ClientSize.Height-1);
+            using(var line=new Pen(Surface.divider))g.DrawRectangle(line,0,0,ClientSize.Width-1,ClientSize.Height-1);
         }
         void ShowOnline(){
             people.Items.Clear();
@@ -143,10 +152,10 @@ namespace SpaceDrive {
         static string Quantity(long value){return (value/1073741824.0).ToString("0.##")+Lang.T(" ГиБ", " GiB");}
         internal void Render(bool connected,bool starting,bool disconnected,long used,string status,int done,
                 bool warning,string download,ActivityEntry[] events,string[] current,WorkspaceView view,string update){
-            heading.Text=connected?"Space  "+profile.drive+":" : "Space";
+            heading.Text=connected?"Space ("+profile.drive+":)" : "Space";
             identity.Text=connected?(disconnected?Lang.T("Без сети · только чтение", "Offline · read-only"):Lang.T("Подключено  ·  ", "Connected  ·  ")+profile.username):
                 starting?Lang.T("Подключение…", "Connecting…"):Lang.T("Нет подключения", "Disconnected");
-            identity.ForeColor=!connected||disconnected?Color.FromArgb(248,191,113):green;
+            identity.ForeColor=!connected||disconnected?Surface.accent:green;
             if(hints.GetToolTip(identity)==String.Empty)hints.SetToolTip(identity,profile.username+"  ·  "+profile.server);
             double fill=profile.capacityBytes>0?Math.Min(1,Math.Max(0,used/(double)profile.capacityBytes)):0;
             quota.Text=connected?Quantity(used)+Lang.T(" из ", " of ")+Quantity(profile.capacityBytes):Lang.T("Проверяем доступное место…", "Checking free space…");
@@ -190,14 +199,14 @@ namespace SpaceDrive {
         internal UsageBar(){DoubleBuffered=true;}
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
-            Artwork.Fill(g,Surface.secondary,0,0,Width,Height,Height/2f);
-            Artwork.Fill(g,value>.95&&Height>4?Color.FromArgb(249,183,98):Color.FromArgb(108,158,255),0,0,(float)(Width*value),Height,Height/2f);
+            Artwork.Fill(g,Surface.divider,0,0,Width,Height,Height/2f);
+            Artwork.Fill(g,value>.95&&Height>4?Surface.error:Surface.primaryFill,0,0,(float)(Width*value),Height,Height/2f);
         }
     }
 
     internal sealed class ActivityRow:Control {
         readonly Font title,small;
-        static readonly Color[] Colors={Color.FromArgb(143,188,255),Color.FromArgb(116,213,181),Color.FromArgb(205,174,255),Color.FromArgb(245,182,117)};
+        static readonly Color[] Colors={Surface.success,Surface.accent,Color.FromArgb(204,186,255),Color.FromArgb(255,195,150)};
         string who="",action="",path="",ago="";
         internal ActivityEntry Entry {get;private set;}
         bool hover;
@@ -235,9 +244,9 @@ namespace SpaceDrive {
         protected override void OnPaint(PaintEventArgs e){
             float s=Width/358f;
             var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
-            if(hover||Focused)Artwork.Fill(g,Surface.secondary,0,0,Width,Height,7*s);
+            if(hover||Focused)Artwork.Fill(g,Surface.secondary,0,0,Width,Height,5*s);
             Color color=Colors[(who.Length==0?0:who[0])%Colors.Length];
-            using(var b=new SolidBrush(Color.FromArgb(36,color)))g.FillEllipse(b,1,7*s,33*s,33*s);
+            Artwork.Fill(g,Color.FromArgb(38,color),1,7*s,33*s,33*s,16.5f*s);
             const TextFormatFlags flags=TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis;
             TextRenderer.DrawText(g,who.Length==0?"S":who.Substring(0,1).ToUpperInvariant(),title,new Rectangle(1,(int)(7*s),(int)(33*s),(int)(33*s)),color,flags|TextFormatFlags.HorizontalCenter);
             var top=new Rectangle((int)(45*s),path.Length==0?0:(int)(2*s),(int)(244*s),path.Length==0?Height:(int)(23*s));

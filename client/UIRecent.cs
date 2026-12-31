@@ -12,7 +12,7 @@ namespace SpaceDrive {
         Panel recent;
         TextBox find;
         Label range,noMatch;
-        OrbitButton prev,next,others;
+        ActionButton prev,next,others;
         ActivityRow[] results;
         bool skipSelf;
         bool mounted,readonlyMode,hasProgress;
@@ -84,8 +84,8 @@ namespace SpaceDrive {
             recent.SuspendLayout();
             var text=Face(9.5f,true);
             var fine=Face(9);
-            Func<string,int,int,int,OrbitButton> btn=(label,x,y,w)=>{
-                var b=new OrbitButton{Bounds=new Rectangle(x,y,w,32),BackColor=Surface.secondary,ForeColor=ink,
+            Func<string,int,int,int,ActionButton> btn=(label,x,y,w)=>{
+                var b=new ActionButton{Bounds=new Rectangle(x,y,w,32),BackColor=Surface.secondary,ForeColor=ink,
                     Font=text,Text=label,AccessibleName=label};
                 recent.Controls.Add(b);return b;
             };
@@ -102,7 +102,7 @@ namespace SpaceDrive {
             box.Paint+=delegate(object sender,PaintEventArgs e){
                 var g=e.Graphics;var s=box.Width/221f;
                 g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                Artwork.Fill(g,Surface.secondary,0,0,box.Width-1,box.Height-1,7*s);
+                Artwork.Field(g,new RectangleF(.5f,.5f,box.Width-2,box.Height-2),s,find.BackColor,find.Focused);
                 using(var pen=new Pen(find.Focused?Surface.accent:muted,1.5f*s)){
                     g.DrawEllipse(pen,10*s,9*s,11*s,11*s);
                     g.DrawLine(pen,19.5f*s,18.5f*s,24*s,23*s);
@@ -111,8 +111,8 @@ namespace SpaceDrive {
             find=new TextBox{AccessibleName=Lang.T("Поиск по активности", "Search activity"),MaxLength=255,Font=Face(10),BackColor=Surface.secondary,
                 ForeColor=ink,BorderStyle=BorderStyle.None,Bounds=new Rectangle(33,7,180,20)};
             box.Click+=delegate{find.Focus();};
-            find.Enter+=delegate{box.Invalidate();};
-            find.Leave+=delegate{box.Invalidate();};
+            find.Enter+=delegate{find.BackColor=Surface.card;box.Invalidate();};
+            find.Leave+=delegate{find.BackColor=Surface.secondary;box.Invalidate();};
             find.KeyDown+=delegate(object sender,KeyEventArgs e){
                 if(e.KeyCode==Keys.Enter&&filtered.Length>offset){
                     e.SuppressKeyPress=true;
@@ -125,7 +125,7 @@ namespace SpaceDrive {
             others.Click+=delegate{
                 skipSelf=!skipSelf;
                 others.Text=skipSelf?Lang.T("✓  Без меня", "✓  Exclude me"):Lang.T("Только другие", "Others only");
-                others.BackColor=skipSelf?Surface.blue:Surface.secondary;
+                others.BackColor=skipSelf?Surface.primaryFill:Surface.secondary;
                 Filter(true);
             };
             results=new ActivityRow[Page];

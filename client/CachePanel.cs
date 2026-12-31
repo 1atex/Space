@@ -85,13 +85,13 @@ namespace SpaceDrive
             location.Text=store.Unavailable ? Lang.T("Диск кеша недоступен", "Cache drive unavailable") : Path.GetDirectoryName(store.Location);
             automatic.Enabled = cloud.Enabled = saver.Enabled = !store.Unavailable;
             saver.Text=store.DataSaver ? Lang.T("Включена", "On") : Lang.T("Выключена", "Off");
-            saver.BackColor=store.DataSaver ? blue : secondary;
-            saver.ForeColor=store.DataSaver ? Color.White : ink;
+            saver.BackColor=store.DataSaver ? primaryFill : secondary;
+            saver.ForeColor=store.DataSaver ? onPrimary : ink;
             bool on = store.Automatic("/");
-            automatic.BackColor = on ? blue : secondary;
-            cloud.BackColor = on ? secondary : blue;
-            automatic.ForeColor = on ? Color.White : ink;
-            cloud.ForeColor = on ? ink : Color.White;
+            automatic.BackColor = on ? primaryFill : secondary;
+            cloud.BackColor = on ? secondary : primaryFill;
+            automatic.ForeColor = on ? onPrimary : ink;
+            cloud.ForeColor = on ? ink : onPrimary;
             clear.Enabled = auto>0 && !store.Unavailable;
             relocate.Enabled = !store.Busy && !store.Unavailable;
             summary.Text = store.Unavailable ? store.Status :

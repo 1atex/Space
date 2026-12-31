@@ -11,31 +11,68 @@ namespace SpaceDrive
 {
     internal sealed class ReadyRecipients : Surface
     {
-        readonly CheckedListBox people;
-        internal string[] Selected { get { return people.CheckedItems.Cast<string>().ToArray(); } }
+        const int RowHeight = 44, Limit = 200;
+        readonly ListBox people;
+        readonly Label count;
+        readonly Button toggle, send;
+        bool changing;
+        internal string[] Selected { get { return people.SelectedItems.Cast<string>().ToArray(); } }
 
-        internal ReadyRecipients(string folder, string[] users) : base(545)
+        static int ListHeight(string[] users) { return Math.Min(6, users.Length) * RowHeight; }
+
+        internal ReadyRecipients(string folder, string[] users) : base(350 + ListHeight(users))
         {
-            LabelAt(Lang.T("Сообщить о готовности", "Notify when ready"), 26, 105, 398, 37, 16, true);
-            var path = LabelAt(folder, 26, 144, 398, 27, 10);
-            path.AutoEllipsis = true;
-            path.UseMnemonic = false;
-            LabelAt(Lang.T("Кто получит уведомление о папке?", "Who should get a folder notification?"), 26, 177, 398, 26, 10);
-            people = new CheckedListBox { Bounds = new Rectangle(28, 207, 392, 200), CheckOnClick = true,
-                BorderStyle = BorderStyle.FixedSingle, BackColor = surface, ForeColor = ink, IntegralHeight = false };
-            Controls.Add(people);
-            foreach (var user in users) people.Items.Add(user);
-            LabelAt(Lang.T("Дождитесь окончания копирования в Проводнике. Включены только текущие файлы и подпапки.",
-                "Finish copying in Explorer first. Only the current files and subfolders will be included."), 26, 415, 398, 54, 9).ForeColor = muted;
-            CancelButton = Btn(Lang.T("Отмена", "Cancel"), 26, 480, 148);
-            ((Button)CancelButton).DialogResult = DialogResult.Cancel;
-            var send = Btn(Lang.T("Сообщить о готовности", "Notify when ready"), 184, 480, 238, true);
-            send.Enabled = false;
-            send.DialogResult = DialogResult.OK;
-            people.ItemCheck += delegate(object sender, ItemCheckEventArgs e) {
-                int count = people.CheckedItems.Count + (e.NewValue == CheckState.Checked ? 1 : -1);
-                send.Enabled = count > 0 && count <= 200;
+            LabelAt(Lang.T("Сообщить о готовности", "Notify when ready"), 24, 105, 398, 37, 18, true);
+            LabelAt(folder, 25, 143, 398, 26, 10).ForeColor = accent;
+            count = LabelAt("", 25, 180, 236, 32, 10, true);
+            toggle = Btn("", 266, 180, 156);
+            toggle.Height = 32;
+            toggle.ForeColor = accent;
+            toggle.Click += delegate { SetAll(people.SelectedIndices.Count != users.Length && users.Length <= Limit); };
+            int height = ListHeight(users);
+            people = Choices(Lang.T("Получатели", "Recipients"), new Rectangle(26, 220, 396, height), RowHeight, true);
+            people.Items.AddRange(users);
+            people.SelectedIndexChanged += delegate { if (!changing) UpdateCount(); };
+            people.KeyDown += delegate(object sender, KeyEventArgs e) {
+                if (e.KeyData != (Keys.Control | Keys.A) || users.Length > Limit) return;
+                SetAll(true);
+                e.SuppressKeyPress = true;
             };
+            LabelAt(Lang.T("Сначала завершите копирование в Проводнике. Уведомление придёт после загрузки текущих файлов и подпапок.",
+                "Finish copying in Explorer first. Recipients will be notified after the current files and subfolders finish uploading."), 25, 224 + height, 398, 52, 9);
+            CancelButton = Btn(Lang.T("Отмена", "Cancel"), 26, 282 + height, 148);
+            ((Button)CancelButton).DialogResult = DialogResult.Cancel;
+            send = Btn(Lang.T("Сообщить о готовности", "Notify when ready"), 184, 282 + height, 238, true);
+            send.DialogResult = DialogResult.OK;
+            UpdateCount();
+        }
+
+        void SetAll(bool select)
+        {
+            changing = true;
+            int top = people.TopIndex;
+            people.BeginUpdate();
+            try {
+                if (select)
+                    for (int i = 0; i < people.Items.Count; i++) people.SetSelected(i, true);
+                else people.ClearSelected();
+                if (top >= 0) people.TopIndex = top;
+            } finally {
+                changing = false;
+                people.EndUpdate();
+                UpdateCount();
+            }
+        }
+
+        void UpdateCount()
+        {
+            int n = people.SelectedIndices.Count, total = people.Items.Count;
+            count.Text = n > Limit ? Lang.T("Не более 200 получателей", "Up to 200 recipients") :
+                Lang.T("Получатели  ", "Recipients  ") + n + " / " + total;
+            count.ForeColor = n > Limit ? error : ink;
+            toggle.Text = n == total || total > Limit ? Lang.T("Снять выбор", "Clear selection") : Lang.T("Выбрать всех", "Select all");
+            toggle.Enabled = total <= Limit || n > 0;
+            send.Enabled = n > 0 && n <= Limit;
         }
     }
 

@@ -1,15 +1,6 @@
 'use strict'
 const $=s=>document.querySelector(s), token=location.hash.slice(1)
 let busy=false, limit=0, queue=[], closed=false
-function theme(value){
- document.documentElement.dataset.theme=value
- $('#theme use').setAttribute('href','/space/icons.svg#'+(value==='light'?'moon':'sun'))
-}
-try{theme(localStorage.theme==='light'?'light':'dark')}catch{}
-$('#theme').onclick=()=>{
- theme(document.documentElement.dataset.theme==='dark'?'light':'dark')
- try{localStorage.theme=document.documentElement.dataset.theme}catch{}
-}
 function size(n){
  let i=0
  while(n>=1024&&i<4){i++;n/=1024}

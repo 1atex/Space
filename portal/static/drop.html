@@ -1,26 +1,26 @@
 <!doctype html>
-<html lang="ru" data-theme="dark">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="dark">
 <title>Сдать файлы · Space</title>
-<link rel="icon" href="/space/orbit.svg">
+<link rel="stylesheet" href="/space/tokens.css"><link rel="icon" href="/space/orbit.svg">
 <link rel="stylesheet" href="/space/ui.css">
 <link rel="stylesheet" href="/space/i18n.css"><script defer src="/space/i18n.js"></script>
 <script defer src="/space/drop.js"></script>
 <style>
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100svh}
 #top{display:flex;align-items:center;justify-content:space-between;padding:24px clamp(18px,4vw,48px)}
-#intake{width:min(560px,100% - 36px);margin:auto;padding:40px 0 96px}
-#recipient{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;color:var(--accent);font-weight:750}
-#intake h1{font-size:clamp(28px,6vw,40px);margin:8px 0 6px;letter-spacing:-.05em;line-height:1.2}
+#intake{width:min(600px,100% - 36px);margin:auto;padding:clamp(24px,4vw,36px);border-radius:8px;background:var(--panel)}
+#recipient{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;color:var(--accent);font-weight:600}
+#intake h1{font-size:clamp(24px,5vw,32px);margin:8px 0 6px;letter-spacing:normal;line-height:1.2}
 #info,#guard{color:var(--secondary)}
 #guard{display:flex;gap:9px;justify-content:center;align-items:center;margin-top:24px;line-height:1.6;font-size:13px}
 #guard svg{flex-shrink:0;width:17px}
 #files{margin-top:28px}
-#pick{padding:36px 12px;width:100%;border:1.5px dashed var(--line);border-radius:20px;display:grid;justify-items:center;gap:16px;background:var(--panel);color:var(--ink);height:auto}
+#pick{padding:36px 12px;width:100%;border:1.5px dashed var(--line);border-radius:8px;display:grid;justify-items:center;gap:16px;background:var(--card);color:var(--ink);height:auto}
 #pick:focus-visible,#pick:hover,#pick.over{border-color:var(--accent);background:var(--tint)}
 #pick .icon{width:44px;height:44px;color:var(--accent)}
 #pick .primary,#send{height:46px;min-width:165px;justify-content:center}
@@ -38,12 +38,12 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100svh}
 #action{display:flex;gap:14px;align-items:center;margin-top:20px}
 #count{flex:1;color:var(--secondary);font-size:13px}
 #send{min-width:122px}
-@media (max-width:560px){#top{padding:16px 18px}#intake{padding:28px 0 56px}#pick{padding:25px 10px}#pick small{display:none}#guard{align-items:flex-start}#guard svg{margin-top:2px}}
+@media (max-width:560px){#top{padding:16px 18px}#intake{padding:22px}#pick{padding:25px 10px}#pick small{display:none}#guard{align-items:flex-start}#guard svg{margin-top:2px}}
 </style>
 </head>
 <body>
 <div id="top"><div class="brand"><img src="/space/orbit.svg" alt="" width="40" height="40">Space</div>
-<span data-language-slot></span><button class="square" id="theme" title="Сменить тему" aria-label="Сменить тему"><svg class="icon" aria-hidden="true"><use href="/space/icons.svg#sun"/></svg></button></div>
+<span data-language-slot></span></div>
 <main id="intake">
 <div id="recipient" hidden><svg class="icon" aria-hidden="true"><use href="/space/icons.svg#inbox"/></svg><span></span></div>
 <h1 id="heading">Проверяем ссылку…</h1>

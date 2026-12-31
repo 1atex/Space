@@ -38,8 +38,8 @@ Explorer can finish copying before the last file reaches the server. With Space 
 
 1. Copy your files to a shared folder and let Explorer finish. Close files you are editing.
 2. Right-click the folder and choose **Space → Notify when ready**. You can also select a folder in **Transfers → More**.
-3. Choose people who already have access. Keep Space running until delivery. Check progress under **Folder notifications** in the tray.
-4. Recipients can open the folder from **Notification center** in Windows or **Account → Notifications → Open folder** on the web.
+3. Choose people who already have access. To notify the whole group, click **Select all** and check the recipient count. Keep Space running until delivery. Check progress under **Folder notifications** in the tray.
+4. Recipients can open the folder from **Notification center** in Windows or **Notifications → Open folder** in the top bar on the web.
 
 Space records the files and subfolders present when you start the check. Later additions are outside that batch. The notification confirms availability on the server. It cannot detect files Explorer skipped before the check, or tell you who downloaded them.
 
@@ -51,7 +51,9 @@ Requires write access and a 0.14+ server. Each request supports up to 10,000 fil
 
 Resumable uploads from the 0.14 client include a SHA-256 checksum per chunk. A 0.14 server rejects mismatched bytes before advancing the saved offset. These checks cover the upload path to the portal. They do not replace backups or an end-to-end file comparison. Earlier clients can still upload. Small writes use a 64 KiB staging buffer that grows up to 2 MiB. File copies share a reusable 128 KiB buffer when available. Eco mode drops the cached buffer after idle.
 
-## Choose a language
+## Appearance and language
+
+The Windows app and web portal use a dark Fluent 2 theme. On Windows 11 22H2 or later, Space requests Mica for the native window frame. The tray panel stays opaque. The blue button highlights the primary action. After copying files, open **Transfers** in the tray panel to check what has reached the server.
 
 The Windows app and website support English and Russian. On first use, Russian system or browser settings select Russian. Other languages default to English. Choose **Language** in the tray or use the language button on the website. Each device and browser saves its own preference. Reopen existing windows to apply changes. Virtual workspace labels change on the next mount to keep open paths valid. File and folder names stay as entered.
 
@@ -229,6 +231,8 @@ Close Space windows and let transfers finish. After two minutes without drive ac
 | --- | --- | --- |
 | Folder readiness, 0.14.0 | 10,000 files in one directory listing request | Local portal test with a WebDAV fixture. Subfolders need separate requests. |
 | Notifications, 0.14.0 | 40 recipients, no duplicates after retry | Local API test with separate accounts. Client polling and rendering excluded. |
+| File copy buffers, 0.14.0 | 128 KiB retained across eight successive worker threads, down from 1,024 KiB | Local x86 Windows benchmark. Eco trim released the remaining buffer. Simultaneous copies can use more. |
+| Upload allocations, 0.14.0 | 12 MiB allocated in total, down from 192 MiB | 96 separate runs with one 96 KiB file each. This measures cumulative buffer allocations, not the process working set. |
 | Tray idle, 0.13.0 | Mean working set 6.66 MiB, private working set 2.71 MiB, private commit 26.04 MiB | One Windows PC, 15 samples from 86 to 147 seconds after startup. Idle averages on 0.12.0 on the same PC were 59.62, 13.84 and 26.79 MiB respectively. |
 | First access, 0.13.0 | 257 ms to list a directory after idle | One Windows directory read on a connected drive. Explorer rendering excluded. |
 | Large folder, 0.13.0 | 1,394 KiB allocated, down from 7,422 KiB on 0.12.0 | Local WinFsp fixture, first 64 entries from a warm directory of 25,000 files. |

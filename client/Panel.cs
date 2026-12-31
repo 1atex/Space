@@ -10,18 +10,26 @@ using Fsp;
 
 namespace SpaceDrive {
     internal class Surface: Form {
-        protected internal static readonly Color ink=Color.FromArgb(241,245,255),muted=Color.FromArgb(171,184,207),
-            blue=Color.FromArgb(56,102,232),secondary=Color.FromArgb(43,54,76),accent=Color.FromArgb(147,184,255),
-            surface=Color.FromArgb(22,28,40),error=Color.FromArgb(255,154,151);
-        [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
-        static extern int DwmSetWindowAttribute(IntPtr h,int id,ref int value,int size);
-        internal static void DarkCaption(IntPtr h){
-            try{int enabled=1;if(DwmSetWindowAttribute(h,20,ref enabled,4)!=0)DwmSetWindowAttribute(h,19,ref enabled,4);}
-            catch(DllNotFoundException){}catch(EntryPointNotFoundException){}
-        }
-        protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);DarkCaption(Handle);}
+        protected internal static readonly Color ink=Color.FromArgb(250,250,250),muted=Color.FromArgb(198,198,198),
+            primaryFill=Color.FromArgb(96,205,255),secondary=Color.FromArgb(52,52,52),accent=Color.FromArgb(117,215,255),
+            success=Color.FromArgb(149,219,167),onPrimary=Color.FromArgb(0,19,29),selected=Color.FromArgb(55,61,65),
+            surface=Color.FromArgb(32,32,32),card=Color.FromArgb(39,39,39),error=Color.FromArgb(255,153,164),
+            divider=Color.FromArgb(61,61,61),hoverFill=Color.FromArgb(63,63,63),disabled=Color.FromArgb(159,159,159),
+            primaryHover=Color.FromArgb(87,189,235),primaryPressed=Color.FromArgb(80,169,209);
+        readonly Panel top;
+        bool styled;
+        protected float ScaleFactor {get{return top.Width/448f;}}
         protected override void OnLoad(EventArgs e){
-            ApplyPalette(this);base.OnLoad(e);
+            if(!styled){
+                styled=true;
+                SuspendLayout();
+                int shift=(int)Math.Round(24*ScaleFactor);
+                foreach(Control item in Controls)if(item!=top)item.Top-=shift;
+                ClientSize=new Size(ClientSize.Width,ClientSize.Height-shift);
+                ApplyPalette(this);
+                ResumeLayout();
+            }
+            base.OnLoad(e);
             var work=Screen.FromControl(this).WorkingArea;
             if(Height>work.Height-12||Width>work.Width-12){
                 AutoScroll=true;
@@ -30,16 +38,44 @@ namespace SpaceDrive {
                 CenterToScreen();
             }
         }
-        static void ApplyPalette(Control parent){
+        void ApplyPalette(Control parent){
             foreach(Control item in parent.Controls){
                 var link=item as LinkLabel;
-                if(link!=null){link.LinkColor=accent;link.ActiveLinkColor=Color.White;link.VisitedLinkColor=accent;}
+                if(link!=null){link.LinkColor=accent;link.ActiveLinkColor=ink;link.VisitedLinkColor=accent;link.DisabledLinkColor=disabled;}
                 var box=item as ComboBox;
                 if(box!=null)box.FlatStyle=FlatStyle.Flat;
                 if(item is TextBoxBase||box!=null||item is ListBox||item is ListView||item is NumericUpDown){
-                    item.BackColor=secondary;item.ForeColor=ink;
+                    var list=item as ListBox;
+                    item.BackColor=list==null?secondary:list.DrawMode==DrawMode.Normal?card:surface;item.ForeColor=ink;
+                }
+                var input=item as TextBox;
+                if(input!=null&&parent==this&&!input.Multiline){
+                    input.BorderStyle=BorderStyle.None;input.BackColor=secondary;
+                    int pad=(int)(12*ScaleFactor);
+                    input.SetBounds(input.Left+pad,input.Top+(int)(4*ScaleFactor),input.Width-pad*2,input.Height);
+                    input.Enter+=RefreshInput;input.Leave+=RefreshInput;input.VisibleChanged+=RefreshInput;
                 }
                 if(item.HasChildren)ApplyPalette(item);
+            }
+        }
+        void RefreshInput(object sender,EventArgs e){
+            var input=(TextBox)sender;
+            input.BackColor=input.Focused?card:secondary;
+            var r=input.Bounds;
+            r.Inflate((int)(16*ScaleFactor),(int)(10*ScaleFactor));
+            Invalidate(r);
+        }
+        protected override void OnPaint(PaintEventArgs e){
+            base.OnPaint(e);
+            var g=e.Graphics;
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            float s=ScaleFactor;
+            foreach(Control item in Controls){
+                var field=item as TextBox;
+                if(field==null||!field.Visible||field.Multiline)continue;
+                var r=(RectangleF)field.Bounds;
+                r.Inflate(12*s,7*s);
+                Artwork.Field(g,r,s,field.BackColor,field.Focused);
             }
         }
         protected static Font Type(float size,bool strong=false) {return new Font(strong?"Segoe UI Semibold":"Segoe UI",size,GraphicsUnit.Point);}
@@ -49,29 +85,76 @@ namespace SpaceDrive {
             BackColor=surface;ForeColor=ink;ClientSize=new Size(448,h);
             StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.FixedSingle;
             MaximizeBox=false;DoubleBuffered=true;
-            var top=new Panel{Bounds=new Rectangle(0,0,448,92),BackColor=Color.FromArgb(17,30,61)};
+            top=new Panel{Bounds=new Rectangle(0,0,448,64),BackColor=surface};
             top.Paint+=delegate(object o,PaintEventArgs e) {
-                var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.ScaleTransform(top.Width/448f,top.Height/92f);
-                using(var grad=new LinearGradientBrush(new Rectangle(291,14,145,145),Color.FromArgb(99,191,255),Color.FromArgb(46,45,165),65f))
-                    g.FillEllipse(grad,291,14,145,145);
-                g.TranslateTransform(364,78);g.RotateTransform(-22);
-                using(var pen=new Pen(Color.FromArgb(180,198,231,255),2))g.DrawArc(pen,-116,-25,232,50,-32,241);
-                g.ResetTransform();
+                float s=ScaleFactor;
+                Brand.Draw(e.Graphics,new RectangleF(25*s,16*s,32*s,32*s));
+                using(var pen=new Pen(divider))e.Graphics.DrawLine(pen,26*s,top.Height-1,top.Width-26*s,top.Height-1);
             };
             Controls.Add(top);
-            var title=LabelAt("Space",26,13,205,40,22,true);title.Parent=top;title.BackColor=Color.Transparent;title.ForeColor=Color.White;
-            var about=new LinkLabel{Bounds=new Rectangle(28,56,255,23),Text=Lang.T("О приложении и WinFsp  ↗", "About Space and WinFsp  ↗"),LinkColor=Color.FromArgb(191,211,255),BackColor=Color.Transparent,Font=Type(9),LinkBehavior=LinkBehavior.HoverUnderline};
+            var title=LabelAt("Space",63,10,110,42,14,true);title.Parent=top;
+            var about=new LinkLabel{Bounds=new Rectangle(185,19,235,26),Text=Lang.T("О приложении  ↗", "About  ↗"),
+                TextAlign=ContentAlignment.MiddleRight,LinkColor=accent,Font=Type(9.5f),LinkBehavior=LinkBehavior.HoverUnderline};
             about.LinkClicked+=delegate{
                 if(MessageBox.Show("Space "+Installation.Version+Lang.T("   ·   MIT\r\n\r\nWinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos\r\nWinFsp 2.2   ·   GPLv3 с исключением для FLOSS\r\nhttps://github.com/winfsp/winfsp\r\n\r\nОткрыть страницу WinFsp?", "   ·   MIT\r\n\r\nWinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos\r\nWinFsp 2.2   ·   GPLv3 with FLOSS exception\r\nhttps://github.com/winfsp/winfsp\r\n\r\nOpen the WinFsp website?"),Lang.T("О приложении", "About"),MessageBoxButtons.YesNo)==DialogResult.Yes) Program.Open("https://github.com/winfsp/winfsp");
             };top.Controls.Add(about);
+            Backdrop.Attach(this);
         }
         protected Label LabelAt(string text,int x,int y,int w,int h,float size=10,bool strong=false) {
             var c=new Label{Bounds=new Rectangle(x,y,w,h),Text=text,Font=Type(size,strong),ForeColor=strong?ink:muted,TextAlign=ContentAlignment.MiddleLeft,UseMnemonic=false,AutoEllipsis=true};Controls.Add(c);return c;
         }
         protected Button Btn(string text,int x,int y,int w,bool primary=false) {
-            var b=new OrbitButton{Bounds=new Rectangle(x,y,w,42),Text=text,Font=Type(10,true),Cursor=Cursors.Hand,BackColor=primary?blue:secondary,ForeColor=primary?Color.White:ink,FlatStyle=FlatStyle.Flat};
+            var b=new ActionButton{Bounds=new Rectangle(x,y,w,42),Text=text,Font=Type(10,primary),Cursor=Cursors.Hand,BackColor=primary?primaryFill:secondary,ForeColor=primary?onPrimary:ink,FlatStyle=FlatStyle.Flat};
             b.FlatAppearance.BorderSize=0;Controls.Add(b);return b;
         }
+        protected ListBox Choices(string caption, Rectangle bounds, int rowHeight, bool multiple)
+        {
+            var list = new ListBox {
+                Bounds = bounds, BorderStyle = BorderStyle.None, IntegralHeight = false, AccessibleName = caption,
+                SelectionMode = multiple ? SelectionMode.MultiSimple : SelectionMode.One,
+                DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = rowHeight, Font = Type(10, true), Cursor = Cursors.Hand
+            };
+            list.DrawItem += DrawChoice;
+            Load += delegate {
+                list.ItemHeight = (int)Math.Round(rowHeight * ScaleFactor);
+                if (list.HorizontalScrollbar)
+                    foreach (string text in list.Items)
+                        list.HorizontalExtent = Math.Max(list.HorizontalExtent,
+                            TextRenderer.MeasureText(text, list.Font).Width + (int)(56 * ScaleFactor));
+            };
+            Controls.Add(list);
+            return list;
+        }
+
+        void DrawChoice(object sender, DrawItemEventArgs e)
+        {
+            var list = (ListBox)sender;
+            if (e.Index < 0 || e.Index >= list.Items.Count) return;
+            var g = e.Graphics;
+            var r = e.Bounds;
+            float s = ScaleFactor;
+            bool active = (e.State & DrawItemState.Selected) != 0;
+            Artwork.Row(g, r, active ? selected : card);
+            if ((e.State & DrawItemState.Focus) != 0 && list.Focused)
+                using (var outline = Artwork.Rounded(new RectangleF(r.X + 1, r.Y + 3, r.Width - 3, r.Height - 6), 5*s))
+                using (var pen = new Pen(accent, s)) g.DrawPath(pen, outline);
+            float x = r.Left + 14*s, y = r.Top + r.Height/2f - 9*s;
+            if (list.SelectionMode == SelectionMode.One) {
+                Artwork.Glyph(g, active ? accent : muted, "folder", x, y, 18*s);
+            } else if (active) {
+                Artwork.Fill(g, primaryFill, x, y, 18*s, 18*s, 4*s);
+                using (var pen = new Pen(onPrimary, 2*s))
+                    g.DrawLines(pen, new[] { new PointF(x+4*s, y+9*s), new PointF(x+8*s, y+13*s), new PointF(x+14*s, y+5*s) });
+            } else {
+                using (var box = Artwork.Rounded(new RectangleF(x+s, y+s, 16*s, 16*s), 3*s))
+                using (var pen = new Pen(muted, 1.4f*s)) g.DrawPath(pen, box);
+            }
+            r.X += (int)(42*s);
+            r.Width -= (int)(56*s);
+            TextRenderer.DrawText(g, (string)list.Items[e.Index], list.Font, r, ink,
+                TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+        }
+
         internal static string Letter(string desired) {
             var used=Environment.GetLogicalDrives().Select(d=>d.Substring(0,1).ToUpperInvariant()).ToList();
             using(var net=Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Network")) if(net!=null) used.AddRange(net.GetSubKeyNames());
@@ -83,38 +166,39 @@ namespace SpaceDrive {
 
     internal sealed class Welcome:Surface {
         readonly System.Threading.CancellationTokenSource close=new System.Threading.CancellationTokenSource();
-        TextBox Input(string caption, string value, int y, bool locked, bool masked) {
-            LabelAt(caption,26,y,398,23,10,true);
-            var field=new TextBox{Bounds=new Rectangle(28,y+25,391,31),Text=value??"",AccessibleName=caption,
-                UseSystemPasswordChar=masked,Font=Type(12),ReadOnly=locked,TabStop=!locked,
+        TextBox Input(string caption, string value, int y, bool locked, bool masked, List<Control> group=null) {
+            var label=LabelAt(caption,26,y,398,23,10,true);
+            var field=new TextBox{Bounds=new Rectangle(26,y+29,396,31),Text=value??"",AccessibleName=caption,
+                UseSystemPasswordChar=masked,Font=Type(11),ReadOnly=locked,TabStop=!locked,
                 BackColor=secondary,ForeColor=ink};
             Controls.Add(field);
+            if(group!=null){group.Add(label);group.Add(field);}
             return field;
         }
-        public Welcome(Profile p, bool change=false,bool another=false,bool allowLanguage=false):base(523){
+        public Welcome(Profile p, bool change=false,bool another=false,bool allowLanguage=false):base(441){
             if(!change&&!another)p.drive=Letter(p.drive);
-            LabelAt(change?Lang.T("Войти заново", "Sign in again"):another?Lang.T("Новое подключение", "New connection"):Lang.T("Подключить диск ", "Connect drive ")+p.drive+":",24,105,allowLanguage?296:407,38,16,true);
+            LabelAt(change?Lang.T("Войти заново", "Sign in again"):another?Lang.T("Новое подключение", "New connection"):Lang.T("Подключить диск ", "Connect drive ")+p.drive+":",24,105,allowLanguage?296:407,38,18,true);
             var server=Input(change?Lang.T("Сервер", "Server"):Lang.T("Адрес сервера или ссылка Space", "Server address or Space link"),p.server,150,change,false);
             server.MaxLength=4096;
-            var login=Input(Lang.T("Логин", "Username"),p.username,215,change,false);
-            var field=Input(Lang.T("Пароль", "Password"),"",279,false,true);
-            var credentials=Controls.Cast<Control>().Where(c=>c.Top>=215&&c.Top<332).ToArray();
-            string explain=Lang.T("В браузере войдите в Space и подтвердите подключение этого компьютера.", "Sign in to Space in your browser and approve this PC.");
-            var intro=LabelAt(explain,26,221,394,50,10);
-            var code=LabelAt("",26,271,395,55,22,true);
-            code.ForeColor=accent;
-            var info=LabelAt("",26,340,398,60);
-            var submit=Btn("",28,405,391,true);AcceptButton=submit;
-            var toggle=new LinkLabel{Bounds=new Rectangle(27,456,change?395:222,26),LinkColor=accent,Font=Type(10),TextAlign=ContentAlignment.MiddleCenter};
+            var credentials=new List<Control>();
+            var login=Input(Lang.T("Логин", "Username"),p.username,223,change,false,credentials);
+            var field=Input(Lang.T("Пароль", "Password"),"",295,false,true,credentials);
+            string explain=Lang.T("Войдите в браузере и подтвердите подключение этого компьютера.", "Sign in through your browser to approve this PC.");
+            var intro=LabelAt(explain,25,224,398,43,10);
+            var code=LabelAt("",26,269,396,51,21,true);
+            code.ForeColor=success;code.TextAlign=ContentAlignment.MiddleCenter;
+            var info=LabelAt("",25,267,398,50,9.5f);
+            var submit=Btn("",26,324,396,true);AcceptButton=submit;
+            var toggle=new LinkLabel{Bounds=new Rectangle(27,374,change?395:222,26),LinkColor=accent,Font=Type(10),TextAlign=change?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft,LinkBehavior=LinkBehavior.HoverUnderline};
             Controls.Add(toggle);
-            var other=new LinkLabel{Bounds=new Rectangle(251,456,170,26),Text=Lang.T("Другой сервер", "Other server"),Visible=!change,LinkColor=accent,Font=Type(10),TextAlign=ContentAlignment.MiddleCenter};
+            var other=new LinkLabel{Bounds=new Rectangle(251,374,170,26),Text=Lang.T("Другой сервер", "Other server"),Visible=!change,LinkColor=accent,Font=Type(10),TextAlign=ContentAlignment.MiddleRight,LinkBehavior=LinkBehavior.HoverUnderline};
             Controls.Add(other);
-            LabelAt(Lang.T("Доступ сохраняется в вашем профиле Windows.", "Access is saved in your Windows profile."),26,486,398,23,9);
+            var saved=LabelAt(Lang.T("Доступ сохраняется в профиле Windows.", "Access is saved in your Windows profile."),25,405,398,23,9);
             bool password=false,switchRequested=false,chooseServer=false;
             System.Threading.CancellationTokenSource attempt=null;
             if(allowLanguage){
                 var language=new LinkLabel{Bounds=new Rectangle(325,110,96,30),Text=Lang.T("English","Русский"),
-                    LinkColor=accent,Font=Type(10),TextAlign=ContentAlignment.MiddleRight};
+                    LinkColor=accent,Font=Type(10),TextAlign=ContentAlignment.MiddleRight,LinkBehavior=LinkBehavior.HoverUnderline};
                 language.LinkClicked+=delegate{
                     if(!submit.Enabled&&attempt==null)return;
                     if(!Lang.Save(Program.Root,!Lang.English)){
@@ -130,10 +214,31 @@ namespace SpaceDrive {
                 Controls.Add(language);
                 language.BringToFront();
             }
+            int extra=0;
+            Action resize=delegate{
+                int next=password?97:code.Text.Length>0?56:0;
+                if(next==extra)return;
+                int delta=(int)Math.Round(next*ScaleFactor)-(int)Math.Round(extra*ScaleFactor);
+                extra=next;
+                SuspendLayout();
+                foreach(var c in new Control[]{info,submit,toggle,other,saved})c.Top+=delta;
+                int height=(int)Math.Round((441-24+extra)*ScaleFactor);
+                if(IsHandleCreated){
+                    var area=Screen.FromControl(this).WorkingArea;
+                    int limit=area.Height-(Height-ClientSize.Height)-12;
+                    if(height>limit){AutoScroll=true;height=limit;}
+                    if(Top+height+(Height-ClientSize.Height)>area.Bottom)
+                        Top=Math.Max(area.Top,area.Bottom-height-(Height-ClientSize.Height)-8);
+                }
+                ClientSize=new Size(ClientSize.Width,height);
+                ResumeLayout();
+            };
             Action show=delegate{
                 foreach(var c in credentials)c.Visible=password;
-                intro.Visible=code.Visible=!password;code.Text="";intro.Text=explain;
+                intro.Visible=!password;code.Visible=false;code.Text="";intro.Text=explain;
+                resize();
                 submit.Text=password?Lang.T("Подключить", "Connect"):Lang.T("Войти через браузер", "Sign in with browser");
+                ((ActionButton)submit).Glyph=password?"drive":"browser";
                 toggle.Text=password?Lang.T("Войти через браузер", "Sign in with browser"):Lang.T("Войти по логину и паролю", "Use username and password");
                 info.ForeColor=muted;
                 info.Text=!File.Exists(Program.Driver)?Lang.T("Windows попросит разрешить установку драйвера WinFsp.", "Windows will ask for permission to install WinFsp."):
@@ -184,7 +289,7 @@ namespace SpaceDrive {
                                 account=await BrowserLogin.Connect(temp,address,token.Token,delegate(string digits){
                                     if(IsDisposed||Disposing)return;
                                     intro.Text=Lang.T("Введите этот код в браузере на этом компьютере.", "Enter this code in your browser on this PC.");
-                                    code.Text=digits;
+                                    code.Text=digits;code.Visible=true;resize();
                                     info.Text=Lang.T("Ждём подтверждения в браузере…", "Waiting for approval in the browser…");
                                 });
                                 token.Token.ThrowIfCancellationRequested();
@@ -212,7 +317,7 @@ namespace SpaceDrive {
                         return;
                     }
                     if(password&&e.Message==AccountApi.BrowserRequired){password=false;field.Clear();show();}
-                    code.Text="";intro.Text=explain;info.ForeColor=error;info.Text=e.Message;
+                    code.Text="";code.Visible=false;resize();intro.Text=explain;info.ForeColor=error;info.Text=e.Message;
                     if(password){field.Focus();field.SelectAll();}else submit.Focus();
                 }
             };
@@ -291,7 +396,7 @@ namespace SpaceDrive {
         void ShowOptions(){
             WakeEco();
             if(menu!=null)menu.Dispose();
-            menu=new ContextMenuStrip();
+            menu=Artwork.Menu();
             menu.Items.Add(Lang.T("Открыть диск", "Open drive"),null,delegate{Explore();});
             menu.Items.Add(Lang.T("Space Drop · Отправить файл", "Space Drop · Send file"),null,delegate{ShowSend(null);}).Enabled=host!=null;
             menu.Items.Add(Lang.T("Центр уведомлений", "Notification center"),null,delegate{ShowInbox();}).Enabled=host!=null;

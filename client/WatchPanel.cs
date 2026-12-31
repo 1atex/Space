@@ -22,15 +22,14 @@ namespace SpaceDrive {
         protected override void OnDrawItem(DrawItemEventArgs e){
             if(e.Index<0||e.Index>=Items.Count)return;
             var selected=(e.State&DrawItemState.Selected)!=0;
-            using(var bg=new SolidBrush(selected?Color.FromArgb(42,72,135):BackColor))e.Graphics.FillRectangle(bg,e.Bounds);
+            Artwork.Row(e.Graphics,e.Bounds,selected?Surface.selected:Surface.card);
             const TextFormatFlags flags=TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis;
             var r=e.Bounds;
             var top=new Rectangle(r.X+10,r.Y+2,r.Width-20,r.Height/2);
             var bottom=new Rectangle(r.X+10,r.Y+r.Height/2-2,r.Width-20,r.Height/2);
             var data=Items[e.Index];
             TextRenderer.DrawText(e.Graphics,Title(data),strong,top,Surface.ink,flags);
-            TextRenderer.DrawText(e.Graphics,Subtitle(data),Font,bottom,selected?Color.FromArgb(214,227,255):Surface.muted,flags|TextFormatFlags.PathEllipsis);
-            e.DrawFocusRectangle();
+            TextRenderer.DrawText(e.Graphics,Subtitle(data),Font,bottom,selected?Surface.accent:Surface.muted,flags|TextFormatFlags.PathEllipsis);
         }
         protected override void Dispose(bool disposing){
             if(disposing)strong.Dispose();
@@ -59,7 +58,7 @@ namespace SpaceDrive {
                     Text=directory?"*.zip":path.Substring(slash+1)};
                 Controls.Add(mask);
                 LabelAt(Lang.T("Например, Итог.pdf или *.zip. Знак ? заменяет один символ.", "For example, Final.pdf or *.zip. Use ? for one character."),25,210,397,24,9);
-                nested=new CheckBox{Bounds=new Rectangle(27,244,218,40),Text=Lang.T("Включая подпапки", "Include subfolders"),ForeColor=ink};
+                nested=new SpaceToggle{Bounds=new Rectangle(27,244,218,40),Text=Lang.T("Включая подпапки", "Include subfolders"),ForeColor=ink};
                 Controls.Add(nested);
                 var add=Btn(Lang.T("Подписаться", "Subscribe"),252,244,170,true);
                 add.Click+=delegate{Subscribe();};AcceptButton=add;
