@@ -273,6 +273,7 @@ namespace SpaceDrive
         {
             // Delete the journal before the payload, only after the final server ACK.
             File.Delete(p.Marker);
+            p.Delivered = true;
             pending.Remove(p.Path);
             RecordComplete(p.Conflict??p.Path,p.Size);
             Interlocked.Increment(ref completed);

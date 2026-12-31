@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Web.Script.Serialization;
 
 namespace SpaceDrive
@@ -12,6 +13,38 @@ namespace SpaceDrive
         {
             origin = "http://127.0.0.1:" + port;
             authorization = "Basic dGVzdDp0ZXN0";
+        }
+    }
+
+    internal sealed partial class Storage
+    {
+        internal void VerifyDirectCapture(string root, string[] users)
+        {
+            string path = root + "/Day/a.jpg";
+            var p = new Pending { Path = path, Ready = true, Uploading = true };
+            lock (gate) pending.Add(path, p);
+            var thread = new Thread(() =>
+            {
+                lock (gate)
+                {
+                    p.Delivered = true;
+                    p.Uploading = false;
+                    pending.Remove(path);
+                    Monitor.PulseAll(gate);
+                }
+            });
+            lock (gate)
+            {
+                thread.Start();
+                if (CapturePending(path, p) != null) throw new Exception("Direct PUT should use DAV");
+            }
+            thread.Join();
+            if (CaptureFolder(root, users).files.Single(f => f.path == path).etag == null)
+                throw new Exception("Direct PUT lost version");
+            p.Conflict = path + ".conflict";
+            try { CapturePending(path, p); }
+            catch (IOException) { return; }
+            throw new Exception("Conflicting direct PUT accepted");
         }
     }
 
@@ -31,9 +64,11 @@ namespace SpaceDrive
             using (var server = new Fixture())
             {
                 var dav = new Dav(server.Port);
+                server.Publishing = true;
                 using (var storage = new Storage(dav, cache))
                 {
                     storage.Paused = true;
+                    storage.VerifyDirectCapture(root, users);
                     storage.Create(item);
                     storage.Write(item, 0, new byte[11], 11);
                     bool rejected = false;
@@ -42,7 +77,8 @@ namespace SpaceDrive
                     Check(rejected, "Open writer was included");
                     storage.Commit(item);
                     var batch = storage.CaptureFolder(root, users);
-                    Check(batch.files.Count == 2 && batch.dirs.Contains(root + "/Empty"), "Incomplete listing");
+                    Check(batch.files.Count == 2 && batch.dirs.Contains(root + "/Empty") &&
+                        !batch.files.Any(f => f.path.EndsWith(".part")), "Incorrect listing during publication");
                     session = batch.files.Single(f => f.path == item).session;
                     Check(session.Length == 48 && batch.files.Any(f => f.etag == "\"1\""), "Missing session or version");
                     var job = ReadyJob.Save(cache + ".ready", batch);
@@ -73,6 +109,11 @@ namespace SpaceDrive
             }
             Check(Storage.LocalDiskFull(new IOException("full", unchecked((int)0x80070070))), "Windows disk full");
             Check(!Storage.LocalDiskFull(new IOException("network")), "Unrelated I/O");
+            var notices = new NoticePage { items = new[] { new Notice { id=9, kind=1 } },
+                ready = new Notice { id=8, kind=32 } };
+            Check(notices.Popup(7)==notices.ready && notices.Popup(9)==null,"Ready alert behind a regular file event");
+            notices.seen=8;
+            Check(notices.Popup(7)==null,"Read alert repeated");
             Check(Storage.UploadBufferSize(65536) == 65536 && Storage.UploadBufferSize(65537) == 131072 &&
                 Storage.UploadBufferSize(1 << 21) == (1 << 21), "Chunk size classes");
             Console.WriteLine("OK Ready snapshot, DPAPI, closed writers, versions, empty directories, retry and restart");

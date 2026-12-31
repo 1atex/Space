@@ -27,6 +27,7 @@ type noticeRow struct {
 }
 type noticePage struct {
 	Items  []noticeRow `json:"items"`
+	Ready  *noticeRow  `json:"ready,omitempty"`
 	Seen   int64       `json:"seen"`
 	Muted  int         `json:"muted"`
 	Unread int         `json:"unread"`
@@ -176,10 +177,10 @@ func personalNotice(user string, kind int, title, body, space string, quiet time
 	}
 }
 func loadNotices(db *sql.DB, cfg *memberConfig, user string, before int64) (noticePage, error) {
-	return readNoticePage(db, cfg, user, before, false)
+	return readNoticePage(db, cfg, user, before, false, -1)
 }
 
-func readNoticePage(db *sql.DB, cfg *memberConfig, user string, before int64, compact bool) (noticePage, error) {
+func readNoticePage(db *sql.DB, cfg *memberConfig, user string, before int64, compact bool, readyAfter int64) (noticePage, error) {
 	page := noticePage{Items: []noticeRow{}}
 	grants := cfg.users[user]
 	if len(grants) == 0 {
@@ -205,14 +206,15 @@ func readNoticePage(db *sql.DB, cfg *memberConfig, user string, before int64, co
 	if compact {
 		limit = 1
 	}
-	rows, e := db.Query("SELECT n.id,n.at,n.kind,n.title,n.detail,n.path"+filter+" AND n.id<? ORDER BY n.id DESC LIMIT ?", append(args, before, limit+1)...)
+	selectRows := "SELECT n.id,n.at,n.kind,n.title,n.detail,n.path" + filter
+	rows, e := db.Query(selectRows+" AND n.id<? ORDER BY n.id DESC LIMIT ?", append(args, before, limit+1)...)
 	if e != nil {
 		return page, e
 	}
-	defer rows.Close()
 	for rows.Next() {
 		var x noticeRow
 		if e = rows.Scan(&x.ID, &x.At, &x.Kind, &x.Title, &x.Detail, &x.Path); e != nil {
+			rows.Close()
 			return page, e
 		}
 		if len(page.Items) == limit {
@@ -221,7 +223,30 @@ func readNoticePage(db *sql.DB, cfg *memberConfig, user string, before int64, co
 		}
 		page.Items = append(page.Items, x)
 	}
-	return page, rows.Err()
+	if e = rows.Close(); e != nil {
+		return page, e
+	}
+	if e = rows.Err(); e != nil || !compact || readyAfter < 0 || len(page.Items) == 0 || page.Muted&readyNotice != 0 {
+		return page, e
+	}
+	// A later file event can hide a ready notice from the one-item tray summary.
+	top := page.Items[0]
+	after := max(page.Seen, readyAfter)
+	if top.ID > after {
+		if top.Kind == readyNotice {
+			page.Ready = &top
+		} else if page.More {
+			var x noticeRow
+			e = db.QueryRow(selectRows+" AND n.recipient=? AND n.kind=? AND n.id>? AND n.id<? ORDER BY n.id DESC LIMIT 1",
+				append(args, user, readyNotice, after, top.ID)...).Scan(&x.ID, &x.At, &x.Kind, &x.Title, &x.Detail, &x.Path)
+			if e == nil {
+				page.Ready = &x
+			} else if e != sql.ErrNoRows {
+				return page, e
+			}
+		}
+	}
+	return page, nil
 }
 func noticeAPI(w http.ResponseWriter, r *http.Request, c credentials, d map[string]any) error {
 	if noticeDB == nil {
@@ -279,7 +304,14 @@ func noticeAPI(w http.ResponseWriter, r *http.Request, c credentials, d map[stri
 		}
 	}
 	compact := r.Method == "GET" && r.Header.Get("X-Space-Compact") == "1" && r.URL.Query().Get("before") == ""
-	out, e := readNoticePage(noticeDB, cfg, c.u, before, compact)
+	readyAfter := int64(-1)
+	if h := r.Header.Values("X-Space-Ready-After"); compact && len(h) != 0 {
+		readyAfter, e = strconv.ParseInt(h[0], 10, 64)
+		if len(h) != 1 || e != nil || readyAfter < 0 {
+			return bad
+		}
+	}
+	out, e := readNoticePage(noticeDB, cfg, c.u, before, compact, readyAfter)
 	if e != nil {
 		return e
 	}
@@ -287,6 +319,9 @@ func noticeAPI(w http.ResponseWriter, r *http.Request, c credentials, d map[stri
 	if english(r) {
 		for i := range out.Items {
 			translateNotice(&out.Items[i])
+		}
+		if out.Ready != nil {
+			translateNotice(out.Ready)
 		}
 	}
 	if since := r.Header.Get("X-Space-Notice-Cursor"); compact && since != "" {

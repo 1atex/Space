@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Web.Script.Serialization;
 
 namespace SpaceDrive
@@ -46,13 +47,28 @@ namespace SpaceDrive
         }
 
         // Capture the exact upload session before its journal disappears on completion.
-        private ReadyFile CapturePending(string path)
+        private ReadyFile CapturePending(string path, Pending p)
         {
             lock (gate)
             {
                 Check();
-                Pending p;
-                if (!pending.TryGetValue(path, out p)) return null;
+                // A direct PUT for a small closed file does not have a v2 session.
+                // Wait outside the lock, then read the published ETag in the directory pass.
+                if (p.Ready && p.Uploading && p.Session == null && !p.Cancelling && !p.Delivered)
+                {
+                    var start = System.Diagnostics.Stopwatch.StartNew();
+                    while (p.Uploading && p.Session == null && start.ElapsedMilliseconds < 30000)
+                    {
+                        Monitor.Wait(gate, 100);
+                        Check();
+                    }
+                }
+                Pending current;
+                if (!pending.TryGetValue(path, out current) || p != current)
+                {
+                    if (current == null && p.Delivered && p.Conflict == null && p.Path == path) return null;
+                    throw new IOException(Lang.T("Файл изменился. Проверьте копию: ", "File changed. Check the copy: ") + path);
+                }
                 if (!p.Ready || p.Loading || p.Rebuilding || p.Problem != null || p.Cancelling ||
                     p.Legacy || (p.Uploading && p.Session == null))
                     throw new IOException(Lang.T("Закройте файл или дождитесь записи: ", "Close the file or wait for the write to finish: ") + path);
@@ -73,17 +89,19 @@ namespace SpaceDrive
             var batch = new ReadyManifest { id = Guid.NewGuid().ToString("N"), path = root, members = recipients,
                 files = new List<ReadyFile>(), dirs = new List<string>() };
             var waiting = new Dictionary<string, ReadyFile>(Names);
-            string[] pendingPaths;
+            KeyValuePair<string, Pending>[] writers;
+            var published = new HashSet<string>(Names);
             lock (gate)
             {
                 Check();
-                pendingPaths = pending.Keys.Where(x => Below(x, root)).Take(10001).ToArray();
+                writers = pending.Where(x => Below(x.Key, root)).Take(10001).ToArray();
             }
-            if (pendingPaths.Length > 10000) throw ReadyLimit();
-            foreach (string path in pendingPaths)
+            if (writers.Length > 10000) throw ReadyLimit();
+            foreach (var writer in writers)
             {
-                var item = CapturePending(path);
-                if (item != null) waiting.Add(path, item);
+                var item = CapturePending(writer.Key, writer.Value);
+                if (item != null) waiting.Add(writer.Key, item);
+                else published.Add(writer.Key);
             }
             var queue = new Queue<string>();
             queue.Enqueue(root);
@@ -93,6 +111,10 @@ namespace SpaceDrive
                 var dir = queue.Dequeue();
                 foreach (var entry in dav.List(dir))
                 {
+                    // The server publishes through a temporary DAV object before MOVE.
+                    string name = Leaf(entry.Path);
+                    if (name.StartsWith(".space-", StringComparison.Ordinal) && name.EndsWith(".part", StringComparison.Ordinal))
+                        continue;
                     if (!Names.Equals(Parent(entry.Path), dir) || !ActivitySnapshot.Valid(entry.Path))
                         throw new InvalidDataException(Lang.T("Неверный путь в папке.", "Invalid path in folder."));
                     if (entry.IsDir)
@@ -106,10 +128,13 @@ namespace SpaceDrive
                         if (batch.files.Count + waiting.Count >= 10000) throw ReadyLimit();
                         if (String.IsNullOrEmpty(entry.ETag))
                             throw new IOException(Lang.T("Нет версии файла: ", "Missing file version: ") + entry.Path);
+                        published.Remove(entry.Path);
                         batch.files.Add(new ReadyFile { path = entry.Path, size = entry.Size, etag = entry.ETag });
                     }
                 }
             }
+            if (published.Count != 0)
+                throw new IOException(Lang.T("Нет версии файла: ", "Missing file version: ") + published.First());
             batch.files.AddRange(waiting.Values);
             return batch;
         }
@@ -123,7 +148,7 @@ namespace SpaceDrive
         internal int FolderPending(string root, out long bytes, HashSet<string> sessions = null)
         {
             bytes = 0;
-            if (!System.Threading.Monitor.TryEnter(gate)) return -1;
+            if (!Monitor.TryEnter(gate)) return -1;
             try
             {
                 int count = 0;
@@ -135,7 +160,7 @@ namespace SpaceDrive
                     }
                 return count;
             }
-            finally { System.Threading.Monitor.Exit(gate); }
+            finally { Monitor.Exit(gate); }
         }
     }
 

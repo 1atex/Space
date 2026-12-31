@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -68,6 +69,104 @@ func TestNoticeCursor(t *testing.T) {
 	}
 }
 
+func TestReadyAfter(t *testing.T) {
+	memberFixtureStart(t)
+	j := historyFixture(t)
+	oldDB, oldPolicies, oldAttempts := noticeDB, policies, attempts
+	t.Cleanup(func() { noticeDB, policies, attempts = oldDB, oldPolicies, oldAttempts })
+	policies = map[string]accountInfo{"user1": {expiry: time.Now().Add(time.Hour)}}
+	attempts = map[string]counter{}
+	if err := initNotices(j.db); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := memberReadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = refreshNoticeGrants(j.db, cfg); err != nil {
+		t.Fatal(err)
+	}
+	read := func(after, cursor string, compact bool, status int) noticePage {
+		t.Helper()
+		r := httptest.NewRequest("GET", "/_space/api/notifications", nil)
+		if compact {
+			r.Header.Set("X-Space-Compact", "1")
+		}
+		if after != "" {
+			r.Header.Set("X-Space-Ready-After", after)
+		}
+		r.Header.Set("X-Space-Language", "en")
+		r.Header.Set("X-Space-Notice-Cursor", cursor)
+		w := httptest.NewRecorder()
+		if err := noticeAPI(w, r, credentials{u: "user1"}, nil); err != nil {
+			fail(w, r, err)
+		}
+		if w.Code != status {
+			t.Fatalf("status %d, wanted %d", w.Code, status)
+		}
+		var page noticePage
+		if status == 200 {
+			if err := json.Unmarshal(w.Body.Bytes(), &page); err != nil {
+				t.Fatal(err)
+			}
+		} else if status == 204 && w.Body.Len() != 0 {
+			t.Fatal("nonempty 204")
+		}
+		return page
+	}
+	initial := read("0", "0", true, 200)
+	read("0", initial.Cursor, true, 204)
+	read("-1", "0", true, 400)
+	read("bad", "0", true, 400)
+	add := func(kind int, user, scope, p string) int64 {
+		t.Helper()
+		res, err := j.db.Exec("INSERT INTO notices(at,kind,recipient,space,actor,title,detail,path) VALUES(?,?,?,?,'owner','Папка готова · owner','',?)", time.Now().UnixMilli(), kind, user, scope, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	add(readyNotice, "user1", "common", "/Общая/old")
+	id := add(readyNotice, "user1", "common", "/Общая/Монтаж")
+	top := read("0", initial.Cursor, true, 200)
+	if top.Ready == nil || top.Ready.ID != id || len(top.Items) != 1 || *top.Ready != top.Items[0] {
+		t.Fatal("missing top ready", top)
+	}
+	add(readyNotice, "user2", "common", "/Общая/other")
+	add(readyNotice, "user1", "second", "/Участник 2/private")
+	last := add(1, "", "common", "/Общая/new.txt")
+	page := read("0", top.Cursor, true, 200)
+	if page.Ready == nil || page.Ready.ID != id || page.Ready.Title != "Folder ready · owner" || page.Ready.Path != "/Общая/Монтаж" ||
+		len(page.Items) != 1 || page.Items[0].ID != last || page.Unread != 3 || !page.More {
+		t.Fatal("wrong summary", page)
+	}
+	read("0", page.Cursor, true, 204)
+	if read("", "0", true, 200).Ready != nil || read("0", "0", false, 200).Ready != nil {
+		t.Fatal("legacy or full inbox response changed")
+	}
+	next := read(strconv.FormatInt(id, 10), page.Cursor, true, 200)
+	if next.Ready != nil || next.Cursor == page.Cursor {
+		t.Fatal("reported the same ready item twice")
+	}
+	read(strconv.FormatInt(last, 10), next.Cursor, true, 204)
+	if _, err = j.db.Exec("INSERT INTO notice_prefs(login,seen,muted) VALUES('user1',0,32)"); err != nil {
+		t.Fatal(err)
+	}
+	if read("0", page.Cursor, true, 200).Ready != nil {
+		t.Fatal("muted ready item")
+	}
+	if _, err = j.db.Exec("UPDATE notice_prefs SET muted=0,seen=? WHERE login='user1'", id); err != nil {
+		t.Fatal(err)
+	}
+	if read("0", page.Cursor, true, 200).Ready != nil {
+		t.Fatal("already read ready item")
+	}
+}
+
 func TestPersistentNotices(t *testing.T) {
 	j, fs := historySetup(t)
 	_, h := updateFixture(t)
@@ -118,7 +217,7 @@ func TestPersistentNotices(t *testing.T) {
 	if page("alice").Unread != 2 {
 		t.Fatal("lost after re-init")
 	}
-	brief, e := readNoticePage(j.db, cfg, "alice", 1<<63-1, true)
+	brief, e := readNoticePage(j.db, cfg, "alice", 1<<63-1, true, -1)
 	if e != nil || len(brief.Items) != 1 || !brief.More || brief.Unread != 2 || brief.Items[0].ID != page("alice").Items[0].ID || len(page("alice").Items) != 2 {
 		t.Fatal("incorrect tray summary or full inbox", brief, e)
 	}

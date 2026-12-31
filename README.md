@@ -49,7 +49,7 @@ Requires write access and a 0.14+ server. Each request supports up to 10,000 fil
 
 ### Memory and transfer integrity
 
-Resumable uploads from the 0.14 client include a SHA-256 checksum per chunk. A 0.14 server rejects mismatched bytes before advancing the saved offset. These checks cover the upload path to the portal. They do not replace backups or an end-to-end file comparison. Earlier clients can still upload. Small writes use a 64 KiB staging buffer that grows up to 2 MiB. File copies share a reusable 64 KiB buffer when available. Eco mode drops the cached buffer after idle.
+Resumable uploads from the 0.14 client include a SHA-256 checksum per chunk. A 0.14 server rejects mismatched bytes before advancing the saved offset. These checks cover the upload path to the portal. They do not replace backups or an end-to-end file comparison. Earlier clients can still upload. Small writes use a 64 KiB staging buffer that grows up to 2 MiB. File copies share a reusable 128 KiB buffer when available. Eco mode drops the cached buffer after idle.
 
 ## Choose a language
 

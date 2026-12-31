@@ -7,7 +7,7 @@ using System.Web.Script.Serialization;
 namespace SpaceDrive {
     internal static class CollabApi {
         sealed class Failure { public string error{get;set;} }
-        internal static T Call<T>(Profile p,string op,object data=null,string noticeCursor=null) {
+        internal static T Call<T>(Profile p,string op,object data=null,string noticeCursor=null,long readyAfter=-1) {
             var request=(HttpWebRequest)WebRequest.Create("https://"+p.server+"/_space/api/"+op);
             request.Proxy=null;request.AllowAutoRedirect=false;
             request.Timeout=request.ReadWriteTimeout=op=="recover-version"||op=="ready-folder"?600000:op=="editing"?10000:45000;
@@ -16,6 +16,7 @@ namespace SpaceDrive {
             if(noticeCursor!=null){
                 request.Headers["X-Space-Compact"]="1";
                 request.Headers["X-Space-Notice-Cursor"]=noticeCursor;
+                if(readyAfter>=0)request.Headers["X-Space-Ready-After"]=readyAfter.ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
             request.Headers[HttpRequestHeader.Authorization]="Basic "+Convert.ToBase64String(
                 Encoding.UTF8.GetBytes(p.username+":"+Program.Reveal(p.secret)));

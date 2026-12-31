@@ -16,11 +16,17 @@ namespace SpaceDrive {
     }
     internal sealed class NoticePage {
         public Notice[] items {get;set;}
+        public Notice ready {get;set;}
         public long seen {get;set;}
         public int muted {get;set;}
         public int unread {get;set;}
         public bool more {get;set;}
         public string cursor {get;set;}
+        internal Notice Popup(long previous){
+            var top=ready!=null&&ready.kind==32&&ready.id>previous&&ready.id>seen
+                ?ready:items==null||items.Length==0?null:items[0];
+            return top!=null&&top.kind!=1&&top.id>seen&&top.id>previous?top:null;
+        }
         internal string Revision {
             get{return cursor!=null&&cursor.Length==64&&cursor.All(Uri.IsHexDigit)?cursor:"0";}
         }
@@ -161,19 +167,20 @@ namespace SpaceDrive {
             int gen=inboxGeneration;var account=p;var target=inbox;
             bool compact=target==null&&before==0&&data==null;
             string cursor=compact?(notices==null?"0":notices.Revision):null;
+            long previous=notices==null?-1:notices.items.Length==0?0:notices.items[0].id;
             bool reload=false;
             inboxBusy=true;if(inbox!=null)inbox.Busy(true);
             try{
                 string op="notifications"+(before>0?"?before="+before:"");
-                var value=await Task.Run(()=>CollabApi.Call<NoticePage>(account,op,data,cursor));
+                var value=await Task.Run(()=>CollabApi.Call<NoticePage>(account,op,data,cursor,previous));
                 if(gen!=inboxGeneration||exiting)return;
                 if(compact&&value==null){reload=inbox!=null;return;}
                 if(value.items==null)value.items=new Notice[0];
                 if(before==0){
                     var old=notices;notices=value.Summary();
-                    if(old!=null&&inbox==null&&!editing&&value.items.Length>0){
-                        var top=value.items[0];
-                        if(top.kind!=1&&top.id>value.seen&&(old.items.Length==0||top.id>old.items[0].id)){
+                    if(old!=null&&inbox==null&&!editing){
+                        var top=value.Popup(previous);
+                        if(top!=null){
                             Note(top.title,top.detail);
                             if(top.kind==32&&fs!=null){
                                 var shown=Shortcuts.Visible(top.path,fs.View);

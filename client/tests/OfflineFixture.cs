@@ -14,6 +14,7 @@ namespace SpaceDrive
         public volatile int Version = 1, Code = 0, Gets, Requests, GetCode = 0;
         public volatile bool ChangeDuringRead = false, Huge = false;
         public volatile bool Media=false;
+        public volatile bool Publishing=false;
         public volatile int LastOffset, LastLength;
         private const int MediaLength=6*1024*1024;
         public int Port { get { return ((IPEndPoint)server.LocalEndpoint).Port; } }
@@ -66,6 +67,8 @@ namespace SpaceDrive
                             body += Item("/Shared/play.mp4",false)+Item("/Shared/cover.jpg",false);
                         if (path == "/Shared/Album")
                             body += Item(path + "/Day", true) + Item(path + "/Empty", true);
+                        if (Publishing && path == "/Shared/Album")
+                            body += Item(path + "/.space-1234.part", false);
                         if (path == "/Shared/Album/Day") body += Item(path + "/a.jpg", false);
                         body += "</D:multistatus>";
                     }

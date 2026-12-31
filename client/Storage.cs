@@ -67,7 +67,7 @@ namespace SpaceDrive
             public bool Sparse, Legacy, NonLinear, Cancelling, Rebuilding;
             public bool Backpressure, Linked, Finalizing;
             public Meter Speed;
-            public bool Fresh, Uploading, Ready, Loading;
+            public bool Fresh, Uploading, Ready, Loading, Delivered;
             public DateTime Next, Modified;
             public int Attempts;
             public FileStream Stream;
