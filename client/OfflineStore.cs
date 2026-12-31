@@ -93,7 +93,7 @@ namespace SpaceDrive
                 {
                     state = new State();
                     Rebuild();
-                    warning = "Кеш повреждён. Закрепите папки заново.";
+                    warning = Lang.T("Кеш повреждён. Закрепите папки заново.", "Cache damaged. Pin the folders again.");
                 }
             }
             owner = state.Owner;
@@ -120,11 +120,11 @@ namespace SpaceDrive
 
         private void EnsureRoot()
         {
-            if (unavailable) throw new IOException("Подключите диск кеша и перезапустите Space.");
+            if (unavailable) throw new IOException(Lang.T("Подключите диск кеша и перезапустите Space.", "Connect the cache drive and restart Space."));
             if (!Names.Equals(root,home)) CheckLocation(root);
             Directory.CreateDirectory(root);
             if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("Недопустимый каталог кеша Space.");
+                throw new IOException(Lang.T("Недопустимый каталог кеша Space.", "Invalid Space cache folder."));
         }
 
         private static bool Regular(string path)
@@ -265,7 +265,7 @@ namespace SpaceDrive
             {
                 EnsureRoot();
                 var bytes = Encoding.UTF8.GetBytes(Serializer().Serialize(next));
-                if (bytes.Length > MaxIndex) throw new IOException("Слишком много файлов для закрепления.");
+                if (bytes.Length > MaxIndex) throw new IOException(Lang.T("Слишком много файлов для закрепления.", "Too many files to pin."));
                 string temp = index + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 try
                 {
@@ -284,7 +284,7 @@ namespace SpaceDrive
                 // Refuse stale snapshots even if persisting the revocation failed.
                 if (!revoke) throw;
                 Remove(index);
-                warning = "Не удалось сохранить изменения кеша. Проверьте свободное место.";
+                warning = Lang.T("Не удалось сохранить изменения кеша. Проверьте свободное место.", "Could not save cache changes. Check free disk space.");
             }
             var previous = state;
             state = next;
@@ -327,12 +327,12 @@ namespace SpaceDrive
                 lock (gate)
                 {
                     if (warning.Length > 0) return warning;
-                    if (moving) return "Переносим кеш…";
+                    if (moving) return Lang.T("Переносим кеш…", "Moving cache…");
                     if (progress.Length > 0) return progress;
                     if (errors.Count != 0) return errors.Values.First();
-                    if (state.Copies.Count == 0) return "Нет закреплённых папок";
-                    if (!online) return "Без сети · только чтение";
-                    return busy ? "Проверяем файлы…" : "Все папки обновлены";
+                    if (state.Copies.Count == 0) return Lang.T("Нет закреплённых папок", "No pinned folders");
+                    if (!online) return Lang.T("Без сети · только чтение", "Offline · read-only");
+                    return busy ? Lang.T("Проверяем файлы…", "Checking files…") : Lang.T("Все папки обновлены", "All folders up to date");
                 }
             }
         }
@@ -343,19 +343,19 @@ namespace SpaceDrive
             {
                 var pin = state.Copies.Find(p => Names.Equals(p.Path, path));
                 if (pin == null) return "";
-                if (Names.Equals(current, path)) return pin.Time == 0 ? "Скачивание" : "Обновление";
-                if (errors.ContainsKey(path)) return "Ошибка";
-                return pin.Time == 0 ? "Ожидание" : "Готово";
+                if (Names.Equals(current, path)) return pin.Time == 0 ? Lang.T("Скачивание", "Downloading") : Lang.T("Обновление", "Updating");
+                if (errors.ContainsKey(path)) return Lang.T("Ошибка", "Error");
+                return pin.Time == 0 ? Lang.T("Ожидание", "Waiting") : Lang.T("Готово", "Ready");
             }
         }
 
         public void SetLimit(int gib)
         {
-            if (gib < 1 || gib > 1024) throw new IOException("Выберите от 1 до 1024 ГиБ.");
+            if (gib < 1 || gib > 1024) throw new IOException(Lang.T("Выберите от 1 до 1024 ГиБ.", "Choose between 1 and 1024 GiB."));
             lock (gate)
             {
                 if (disposed) return;
-                if (used + staging + inFlight > gib * GiB) throw new IOException("Сначала открепите часть папок.");
+                if (used + staging + inFlight > gib * GiB) throw new IOException(Lang.T("Сначала открепите часть папок.", "Unpin some folders first."));
                 if (gib == state.Limit) return;
                 Commit(state.Copies, gib);
                 TrimPages(gib * GiB - used - staging - inFlight);
@@ -365,14 +365,14 @@ namespace SpaceDrive
 
         public void Pin(string path)
         {
-            if (!Valid(path)) throw new IOException("Выберите папку внутри диска Space.");
+            if (!Valid(path)) throw new IOException(Lang.T("Выберите папку внутри диска Space.", "Choose a folder inside the Space drive."));
             lock (gate)
             {
-                if (disposed || !online) throw new IOException("Для закрепления подключитесь к серверу.");
+                if (disposed || !online) throw new IOException(Lang.T("Для закрепления подключитесь к серверу.", "Connect to the server to pin folders."));
                 FolderQuota folder;
-                if (!allowed.TryGetValue(Top(path), out folder)) throw new IOException("Нет доступа к этой папке.");
+                if (!allowed.TryGetValue(Top(path), out folder)) throw new IOException(Lang.T("Нет доступа к этой папке.", "You don't have access to this folder."));
                 if (state.Copies.Any(p => Below(p.Path, path) || Below(path, p.Path)))
-                    throw new IOException("Эта папка, её родитель или подпапка уже закреплена.");
+                    throw new IOException(Lang.T("Эта папка, её родитель или подпапка уже закреплена.", "This folder, its parent or a subfolder is already pinned."));
                 warning = "";
                 Commit(new List<PinCopy>(state.Copies) {
                     new PinCopy { Path = "/" + folder.name + path.Substring(Top(path).Length), Folder = ReadOnly(folder) }
@@ -536,11 +536,11 @@ namespace SpaceDrive
         private void Space(long size)
         {
             if (size < 0 || size > state.Limit * GiB - used - staging)
-                throw new IOException("Не хватает лимита кеша для новой копии. Увеличьте лимит или открепите папку.");
+                throw new IOException(Lang.T("Не хватает лимита кеша для новой копии. Увеличьте лимит или открепите папку.", "Not enough cache space for this copy. Raise the limit or unpin a folder."));
             TrimPages(Math.Min(state.Limit * GiB - used - staging - Math.Max(inFlight,size),
                 pageBytes + volume.AvailableFreeSpace - size - Reserve));
             if (volume.AvailableFreeSpace < size + Reserve)
-                throw new IOException("Недостаточно места. После скачивания на диске должно остаться 512 МиБ.");
+                throw new IOException(Lang.T("Недостаточно места. После скачивания на диске должно остаться 512 МиБ.", "Not enough space. At least 512 MiB must remain free after the download."));
         }
 
         private int interactive;
@@ -559,7 +559,7 @@ namespace SpaceDrive
             YieldToReader();
             long nextCheck = 0;
             int previous = -1;
-            string label = "Скачивание " + Path.GetFileName(e.Path);
+            string label = Lang.T("Скачивание ", "Downloading ") + Path.GetFileName(e.Path);
             lock (gate)
             {
                 Check(pin, cycle);
@@ -613,7 +613,7 @@ namespace SpaceDrive
 
         private static IOException Changed()
         {
-            return new IOException("Файлы изменились во время скачивания. Повторите синхронизацию.");
+            return new IOException(Lang.T("Файлы изменились во время скачивания. Повторите синхронизацию.", "Files changed during download. Sync again."));
         }
 
         private void Sync(PinCopy pin, int cycle)
@@ -639,15 +639,15 @@ namespace SpaceDrive
                     {
                         lock (gate) Check(pin, cycle);
                         if (!Valid(e.Path) || Parent(e.Path) != dir || items.ContainsKey(e.Path) || e.Size < 0)
-                            throw new IOException("Проверьте имена файлов в папке " + dir);
-                        if (next.Items.Count >= MaxNodes) throw new IOException("Закрепите папку меньшего размера.");
+                            throw new IOException(Lang.T("Проверьте имена файлов в папке ", "Check the file names in ") + dir);
+                        if (next.Items.Count >= MaxNodes) throw new IOException(Lang.T("Закрепите папку меньшего размера.", "Pin a smaller folder."));
                         var item = new Item { Path = e.Path, Size = e.IsDir ? 0 : e.Size, IsDir = e.IsDir,
                             ETag = e.ETag, Modified = e.Modified.Ticks };
                         if (e.IsDir) stack.Push(e.Path);
                         else
                         {
                             if (String.IsNullOrEmpty(e.ETag) && item.Modified == 0)
-                                throw new IOException("Сервер не сообщил версию файла " + e.Path);
+                                throw new IOException(Lang.T("Сервер не сообщил версию файла ", "The server did not return a version for ") + e.Path);
                             Item old;
                             if (prior.TryGetValue(e.Path, out old) && old.Matches(e) &&
                                 File.Exists(Blob(old.Blob)) && new FileInfo(Blob(old.Blob)).Length == e.Size)
@@ -681,7 +681,7 @@ namespace SpaceDrive
                 {
                     Check(pin, cycle);
                     if (next.Items.Count + state.Copies.Where(p => p != pin).Sum(p => p.Items.Count) > MaxNodes)
-                        throw new IOException("В кеше может быть до 50 000 файлов и папок.");
+                        throw new IOException(Lang.T("В кеше может быть до 50 000 файлов и папок.", "The cache can hold up to 50,000 files and folders."));
                     next.Time = DateTime.UtcNow.Ticks;
                     // A normal heartbeat should neither rewrite the entire index
                     // nor discard the lookup tables if no files have changed.

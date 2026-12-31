@@ -33,21 +33,21 @@ namespace SpaceDrive {
         string cursor;
         int revision;
         internal DiskSearch(Profile profile,WorkspaceView projection,Action<ActivityEntry> locate):base(612){
-            account=profile;view=projection;select=locate;Text="Поиск по диску · Space";
-            LabelAt("Поиск по диску",23,99,390,40,16,true);
-            query=new TextBox{AccessibleName="Имя файла или папки",MaxLength=120,Bounds=new Rectangle(26,151,280,30),Font=Type(12)};
+            account=profile;view=projection;select=locate;Text=Lang.T("Поиск по диску · Space", "Search drive · Space");
+            LabelAt(Lang.T("Поиск по диску", "Search drive"),23,99,390,40,16,true);
+            query=new TextBox{AccessibleName=Lang.T("Имя файла или папки", "File or folder name"),MaxLength=120,Bounds=new Rectangle(26,151,280,30),Font=Type(12)};
             Controls.Add(query);
-            run=Btn("Найти",317,143,105,true);
+            run=Btn(Lang.T("Найти", "Search"),317,143,105,true);
             summary=LabelAt("",23,191,401,32,9);
             list=new ListBox{Bounds=new Rectangle(26,230,396,310),BorderStyle=BorderStyle.None,IntegralHeight=false,
-                DrawMode=DrawMode.OwnerDrawFixed,ItemHeight=51,AccessibleName="Результаты",HorizontalScrollbar=false};
+                DrawMode=DrawMode.OwnerDrawFixed,ItemHeight=51,AccessibleName=Lang.T("Результаты", "Results"),HorizontalScrollbar=false};
             list.DrawItem+=PaintItem;
             list.SelectedIndexChanged+=delegate{show.Enabled=list.SelectedIndex>=0;};
             list.DoubleClick+=delegate{OpenHit();};
             list.KeyDown+=delegate(object s,KeyEventArgs e){if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;OpenHit();}};
             Controls.Add(list);
-            show=Btn("Показать в Проводнике",26,550,234,true);
-            more=Btn("Искать дальше",270,550,152);
+            show=Btn(Lang.T("Показать в Проводнике", "Show in Explorer"),26,550,234,true);
+            more=Btn(Lang.T("Искать дальше", "Search more"),270,550,152);
             query.TextChanged+=delegate{ClearResults();};
             more.Click+=delegate{Search(true);};run.Click+=delegate{Search(false);};
             show.Click+=delegate{OpenHit();};
@@ -60,7 +60,7 @@ namespace SpaceDrive {
         void ClearResults(){
             revision++;cursor=null;incomplete=false;shown.Clear();list.Items.Clear();
             more.Enabled=show.Enabled=false;run.Enabled=!busy&&query.Text.Trim().Length>=2;
-            summary.Text=run.Enabled?"Нажмите Enter для поиска во всех доступных папках":"Введите хотя бы два символа имени";
+            summary.Text=run.Enabled?Lang.T("Нажмите Enter для поиска во всех доступных папках", "Press Enter to search all accessible folders"):Lang.T("Введите хотя бы два символа имени", "Enter at least two characters");
         }
         async void Search(bool another){
             if(busy)return;
@@ -69,7 +69,7 @@ namespace SpaceDrive {
             if(q.Length<2||another&&String.IsNullOrEmpty(cursor))return;
             int request=revision;
             busy=true;run.Enabled=more.Enabled=false;
-            summary.Text="Ищем в доступных папках…";
+            summary.Text=Lang.T("Ищем в доступных папках…", "Searching accessible folders…");
             try{
                 var op="search?q="+Uri.EscapeDataString(q)+(another?"&cursor="+Uri.EscapeDataString(cursor):"");
                 var reply=await Task.Run(()=>CollabApi.Call<Reply>(account,op));
@@ -86,7 +86,7 @@ namespace SpaceDrive {
             }
         }
         internal void AddPage(Reply reply){
-            if(reply==null||reply.items==null||reply.items.Length>64)throw new FormatException("Не удалось прочитать результаты.");
+            if(reply==null||reply.items==null||reply.items.Length>64)throw new FormatException(Lang.T("Не удалось прочитать результаты.", "Could not read results."));
             int start=list.Items.Count;
             incomplete|=reply.partial;
             list.BeginUpdate();
@@ -104,8 +104,8 @@ namespace SpaceDrive {
             cursor=reply.cursor;
             if(list.Items.Count>start){list.SelectedIndex=start;list.TopIndex=start;}
             more.Enabled=!String.IsNullOrEmpty(cursor);
-            summary.Text=(list.Items.Count==0?(more.Enabled?"Пока нет совпадений":"Ничего не найдено"):"Найдено "+list.Items.Count)
-                +(incomplete?"  ·  Часть папок пропущена":more.Enabled?"  ·  Можно продолжить поиск":"");
+            summary.Text=(list.Items.Count==0?(more.Enabled?Lang.T("Пока нет совпадений", "No matches so far"):Lang.T("Ничего не найдено", "No matches")):Lang.T("Найдено ", "Found ")+list.Items.Count)
+                +(incomplete?Lang.T("  ·  Часть папок пропущена", "  ·  Some folders skipped"):more.Enabled?Lang.T("  ·  Можно продолжить поиск", "  ·  More to search"):"");
         }
         void OpenHit(){
             var hit=list.SelectedItem as Hit;if(hit!=null)select(hit.Entry());
@@ -118,7 +118,7 @@ namespace SpaceDrive {
             int pad=Math.Max(9,r.Height/5);
             const TextFormatFlags flags=TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis;
             TextRenderer.DrawText(e.Graphics,hit.leaf,headline,new Rectangle(r.Left+pad,r.Top+1,r.Width-10*pad,r.Height/2),ink,flags);
-            TextRenderer.DrawText(e.Graphics,hit.dir?"Папка":(hit.size>=1073741824?(hit.size/1073741824d).ToString("0.#")+" ГиБ":hit.size>=1048576?(hit.size/1048576d).ToString("0.#")+" МиБ":Math.Ceiling(hit.size/1024d)+" КиБ"),
+            TextRenderer.DrawText(e.Graphics,hit.dir?Lang.T("Папка", "Folder"):(hit.size>=1073741824?(hit.size/1073741824d).ToString("0.#")+Lang.T(" ГиБ", " GiB"):hit.size>=1048576?(hit.size/1048576d).ToString("0.#")+Lang.T(" МиБ", " MiB"):Math.Ceiling(hit.size/1024d)+Lang.T(" КиБ", " KiB")),
                 details,new Rectangle(r.Right-9*pad,r.Top+1,8*pad,r.Height/2),accent,flags|TextFormatFlags.Right);
             TextRenderer.DrawText(e.Graphics,hit.where,details,new Rectangle(r.Left+pad,r.Top+r.Height/2-2,r.Width-2*pad,r.Height/2),muted,flags|TextFormatFlags.PathEllipsis);
         }

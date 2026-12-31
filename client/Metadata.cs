@@ -16,6 +16,7 @@ namespace SpaceDrive {
                 if (stopping || Busy || Volatile.Read(ref activeReads) != 0 || fetchingDirectories.Count != 0)
                     return false;
                 eco = true;
+                if (lastQueue.Length != 0) lastQueue = new string[0];
                 TrimReadCache(DateTime.MaxValue);
                 return true;
             }
@@ -68,7 +69,7 @@ namespace SpaceDrive {
         private void ValidateGrant(string path,FolderQuota original)
         {
             Check();
-            if(Offline)throw new System.IO.IOException("Откройте сохранённую копию заново.");
+            if(Offline)throw new System.IO.IOException(Lang.T("Откройте сохранённую копию заново.", "Reopen the saved copy."));
             if(original==null && policy==null)return;
             FolderQuota current;
             if(original==null || !grants.TryGetValue(original.name,out current) ||

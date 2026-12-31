@@ -259,25 +259,25 @@ func (s *dropStore) manage(op, method string, d map[string]any) (any, error) {
 func dropPublic(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" || r.Header.Get("X-Space") != "1" || r.Header.Get("Sec-Fetch-Site") == "cross-site" ||
 		(r.Header.Get("Origin") != "" && r.Header.Get("Origin") != "https://"+domain) {
-		fail(w, denied)
+		fail(w, r, denied)
 		return
 	}
 	op := strings.TrimPrefix(r.URL.Path, apiPrefix+"inbox/")
 	ip := clientIP(r)
 	if limited("drop:"+ip, 12000) || (op == "start" && limited("drop-start:"+ip, 180)) {
-		fail(w, slow)
+		fail(w, r, slow)
 		return
 	}
 	s := guestDrops
 	if _, e := s.open(false); e != nil {
-		fail(w, e)
+		fail(w, r, e)
 		return
 	}
 	select {
 	case s.parts <- struct{}{}:
 		defer func() { <-s.parts }()
 	default:
-		fail(w, slow)
+		fail(w, r, slow)
 		return
 	}
 	ctl := http.NewResponseController(w)
@@ -290,7 +290,7 @@ func dropPublic(w http.ResponseWriter, r *http.Request) {
 	}
 	data, code, e := s.handle(r, op)
 	if e != nil {
-		fail(w, e)
+		fail(w, r, e)
 		return
 	}
 	respond(w, code, data)

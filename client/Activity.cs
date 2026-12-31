@@ -37,17 +37,17 @@ namespace SpaceDrive {
         public string Text {
             get {
                 switch(Action){
-                case "upload":return "загружает";
-                case "edit":return "открыл на запись";
-                case "create":return "добавил файл";
-                case "replace":return "обновил файл";
-                case "delete":return "удалил";
-                case "move":return "переместил";
-                case "mkdir":return "создал папку";
-                case "restore":return "восстановил";
-                case "copy":return "скопировал";
-                case "online":return "в сети";
-                default:return "изменил";
+                case "upload":return Lang.T("загружает", "is uploading");
+                case "edit":return Lang.T("открыл на запись", "opened for editing");
+                case "create":return Lang.T("добавил файл", "added a file");
+                case "replace":return Lang.T("обновил файл", "updated a file");
+                case "delete":return Lang.T("удалил", "deleted");
+                case "move":return Lang.T("переместил", "moved");
+                case "mkdir":return Lang.T("создал папку", "created a folder");
+                case "restore":return Lang.T("восстановил", "restored");
+                case "copy":return Lang.T("скопировал", "copied");
+                case "online":return Lang.T("в сети", "is online");
+                default:return Lang.T("изменил", "changed");
                 }
             }
         }
@@ -135,14 +135,14 @@ namespace SpaceDrive {
             string key="/"+path.Trim('/');
             if(mute)silenced.Add(key);else silenced.Remove(key);
             try{File.WriteAllLines(muteFile,silenced.ToArray());}
-            catch(Exception){Note("Space","Не удалось сохранить уведомления на этом ПК.");}
+            catch(Exception){Note("Space",Lang.T("Не удалось сохранить уведомления на этом ПК.", "Could not save alerts on this PC."));}
         }
         internal string DownloadRate(){
             long now=Stopwatch.GetTimestamp(),total=TransferLimits.Download.Bytes;
             double seconds=(now-rateStamp)/(double)Stopwatch.Frequency;
             if(seconds>=0.65){
                 double speed=Math.Max(0,total-bytesAt)/seconds;
-                down=speed>=1048576?(speed/1048576).ToString("0.#")+" МиБ/с":(speed/1024).ToString("0")+" КиБ/с";
+                down=speed>=1048576?(speed/1048576).ToString("0.#")+Lang.T(" МиБ/с", " MiB/s"):(speed/1024).ToString("0")+Lang.T(" КиБ/с", " KiB/s");
                 bytesAt=total;rateStamp=now;
             }
             return down;
@@ -174,11 +174,11 @@ namespace SpaceDrive {
                 });
                 live=feed==null?null:feed.Latest;
                 if(exiting||fs!=origin||live==null||live.Policy!=policy||storage.Offline)return;
-                if(target==null){Note("Space","Папка перемещена или недоступна.");return;}
+                if(target==null){Note("Space",Lang.T("Папка перемещена или недоступна.", "The folder has moved or is unavailable."));return;}
                 // Never execute the file, including shortcuts and executables.
                 string args=(target==file?"/select,":"")+"\""+target+"\"";
                 Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),args){UseShellExecute=false});
-            }catch(Exception){Note("Space","Не удалось показать файл в Проводнике.");}
+            }catch(Exception){Note("Space",Lang.T("Не удалось показать файл в Проводнике.", "Could not show the file in Explorer."));}
             finally{locating=false;}
         }
         void PollActivity(){
@@ -202,7 +202,7 @@ namespace SpaceDrive {
             string shown=fs.View.Show(String.IsNullOrEmpty(first.To)?first.Path:first.To).Replace('/','\\');
             var path=p.drive+":"+shown;
             string label=first.User+" "+first.Text+" "+shown.Substring(shown.LastIndexOf('\\')+1);
-            if(hits.Length>1)label+=" · ещё "+(hits.Length-1);
+            if(hits.Length>1)label+=Lang.T(" · ещё ", " · more ")+(hits.Length-1);
             Note("Space · "+shown.TrimStart('\\').Split('\\')[0],label);
             try{activityTarget=Path.GetDirectoryName(path);}
             catch(ArgumentException){activityTarget=null;}

@@ -48,7 +48,7 @@ namespace SpaceDrive
         {
             if ((File.Exists(path) || Directory.Exists(path)) &&
                 (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("Символьные ссылки в каталоге обновлений не поддерживаются.");
+                throw new IOException(Lang.T("Символьные ссылки в каталоге обновлений не поддерживаются.", "Symbolic links in the updates folder are unsupported."));
         }
 
         private static void Prepare()
@@ -73,7 +73,7 @@ namespace SpaceDrive
             Regular(path);
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                if (stream.Length <= 0 || stream.Length > max) throw new InvalidDataException("Неверный размер файла обновления.");
+                if (stream.Length <= 0 || stream.Length > max) throw new InvalidDataException(Lang.T("Неверный размер файла обновления.", "Invalid update file size."));
                 return ReadExact(stream, (int)stream.Length);
             }
         }
@@ -128,9 +128,9 @@ namespace SpaceDrive
             var record = new JavaScriptSerializer().Deserialize<Transaction>(Utf8.GetString(bytes));
             Guid id;
             if (record == null || !Guid.TryParseExact(record.Id, "N", out id) || !ValidHash(record.OldHash))
-                throw new InvalidDataException("Ошибка журнала обновления.");
+                throw new InvalidDataException(Lang.T("Ошибка журнала обновления.", "Update journal error."));
             release = VerifyOffer(record.Offer);
-            if (ParseVersion(record.OldVersion) >= release.Number) throw new InvalidDataException("Ошибка порядка версий.");
+            if (ParseVersion(record.OldVersion) >= release.Number) throw new InvalidDataException(Lang.T("Ошибка порядка версий.", "Invalid version order."));
             return record;
         }
 
@@ -153,12 +153,12 @@ namespace SpaceDrive
             using (var file = new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 if (file.Length <= 0 || file.Length > ImageLimit || Hash(ReadExact(file, (int)file.Length)) != expected)
-                    throw new InvalidDataException("Файл приложения изменился перед запуском.");
+                    throw new InvalidDataException(Lang.T("Файл приложения изменился перед запуском.", "The app file changed before launch."));
                 var process = Process.Start(new ProcessStartInfo(exe, arguments) {
                     WorkingDirectory = Program.Root, UseShellExecute = false,
                     CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden
                 });
-                if (process == null) throw new IOException("Не удалось запустить Space.");
+                if (process == null) throw new IOException(Lang.T("Не удалось запустить Space.", "Could not start Space."));
                 return process;
             }
         }
@@ -180,16 +180,16 @@ namespace SpaceDrive
         {
             using (Acquire())
             {
-                if (Trial || File.Exists(Journal)) throw new IOException("Обновление уже выполняется.");
+                if (Trial || File.Exists(Journal)) throw new IOException(Lang.T("Обновление уже выполняется.", "Update already in progress."));
                 var release = VerifyOffer(ReadText(Manifest));
-                if (!Eligible(release)) throw new InvalidDataException("Версия не новее установленной.");
+                if (!Eligible(release)) throw new InvalidDataException(Lang.T("Версия не новее установленной.", "Version is no newer than the installed one."));
                 byte[] candidate = Read(Candidate, ImageLimit);
-                if (candidate.Length != release.Size) throw new InvalidDataException("Размер обновления изменился.");
+                if (candidate.Length != release.Size) throw new InvalidDataException(Lang.T("Размер обновления изменился.", "Update size changed."));
                 VerifyImage(candidate, release.Hash, release.Number);
                 byte[] old = Read(Program.Exe, ImageLimit);
                 string hash = Hash(old);
                 if (Hash(Read(Own.Location, ImageLimit)) != hash)
-                    throw new IOException("Установленная копия Space отличается от запущенной. Откройте Space из меню «Пуск».");
+                    throw new IOException(Lang.T("Установленная копия Space отличается от запущенной. Откройте Space из меню «Пуск».", "The installed Space app differs from the running copy. Open Space from Start."));
                 VerifyImage(old, hash, Own.GetName().Version);
                 var state = new Transaction {
                     Id = Guid.NewGuid().ToString("N"), Offer = release.Text,
@@ -231,7 +231,7 @@ namespace SpaceDrive
             for (int attempt = 0; ; ++attempt)
             {
                 if (Hash(Read(Program.Exe, ImageLimit)) != expected)
-                    throw new InvalidDataException("Установленная версия изменилась во время обновления.");
+                    throw new InvalidDataException(Lang.T("Установленная версия изменилась во время обновления.", "The installed version changed during the update."));
                 try { Atomic(Program.Exe, image); return; }
                 catch (IOException) { if (attempt >= 20) throw; }
                 catch (UnauthorizedAccessException) { if (attempt >= 20) throw; }
@@ -370,7 +370,7 @@ namespace SpaceDrive
                     ClearTransaction();
                     return false;
                 }
-                if (actual != release.Hash) throw new IOException("Файл Space изменён. Автоматический откат остановлен.");
+                if (actual != release.Hash) throw new IOException(Lang.T("Файл Space изменён. Автоматический откат остановлен.", "Space was modified. Automatic rollback stopped."));
                 if (Matches(Confirmed, record.Id))
                 {
                     ClearTransaction();

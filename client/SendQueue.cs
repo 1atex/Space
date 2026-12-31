@@ -9,6 +9,9 @@ using System.Collections.Generic;
 using System.Web.Script.Serialization;
 
 namespace SpaceDrive {
+    internal sealed class SendGoneException : IOException {
+        internal SendGoneException() : base(Lang.T("Ссылка закрыта или срок её действия истёк.", "Link revoked or expired.")) { }
+    }
     internal sealed class SendItem {
         public string id {get;set;}
         public string name {get;set;}
@@ -28,8 +31,8 @@ namespace SpaceDrive {
         }
         internal string Link(Profile p){return "https://"+p.server+"/space/send.html#"+id;}
         internal string Description(){
-            string stage=ready?"Скачиваний "+downloads+(limit>0?" из "+limit:""):"Загрузка "+(size>0?(offset*100d/size).ToString("0.#"):"0")+"%";
-            return stage+"   ·   "+(expires==0?"Без срока":"До "+DateTimeOffset.FromUnixTimeMilliseconds(expires).LocalDateTime.ToString("dd.MM HH:mm"))+(@protected?"   ·   Пароль":"");
+            string stage=ready?Lang.T("Скачиваний ", "Downloads ")+downloads+(limit>0?Lang.T(" из ", " of ")+limit:""):Lang.T("Загрузка ", "Uploading ")+(size>0?(offset*100d/size).ToString("0.#"):"0")+"%";
+            return stage+"   ·   "+(expires==0?Lang.T("Без срока", "Never"):Lang.T("До ", "Until ")+DateTimeOffset.FromUnixTimeMilliseconds(expires).LocalDateTime.ToString("dd.MM HH:mm"))+(@protected?Lang.T("   ·   Пароль", "   ·   Password"):"");
         }
     }
 
@@ -58,7 +61,7 @@ namespace SpaceDrive {
         internal static string Display{get{return progress;}}
         internal bool Busy{get{lock(gate)return jobs.Any(j=>!j.Blocked);}}
         internal string Status(string id){
-            lock(gate){var j=jobs.FirstOrDefault(x=>x.Id==id);return j==null?"":j.State??"В очереди";}
+            lock(gate){var j=jobs.FirstOrDefault(x=>x.Id==id);return j==null?"":j.State??Lang.T("В очереди", "Queued");}
         }
         internal string PathFor(string id){return Path.Combine(dir,id+".job");}
         internal SendQueue(Profile p){
@@ -69,7 +72,7 @@ namespace SpaceDrive {
                 try{
                     var j=new JavaScriptSerializer().Deserialize<Job>(Program.Reveal(File.ReadAllText(path)));
                     if(j.Scope==dir&&SendItem.ValidId(j.Id)&&path==PathFor(j.Id)&&Local(p,j.Path)){
-                        j.State="Ожидание сети";jobs.Add(j);
+                        j.State=Lang.T("Ожидание сети", "Waiting for network");jobs.Add(j);
                     }
                 }catch(Exception){}
             }
@@ -85,23 +88,23 @@ namespace SpaceDrive {
             }catch(Exception){return false;}
         }
         internal static FileInfo Inspect(Profile p,string file){
-            if(!Local(p,file))throw new IOException("Выберите файл на локальном диске вне Space.");
+            if(!Local(p,file))throw new IOException(Lang.T("Выберите файл на локальном диске вне Space.", "Choose a local file outside Space."));
             var info=new FileInfo(file);
             if(!info.Exists||(info.Attributes&(FileAttributes.Directory|FileAttributes.ReparsePoint))!=0)
-                throw new IOException("Нужен обычный локальный файл, доступный для чтения.");
+                throw new IOException(Lang.T("Нужен обычный локальный файл, доступный для чтения.", "Choose a regular local file with read access."));
             return info;
         }
         internal SendItem Create(FileInfo original,int hours,int limit,bool once,string password){
-            lock(gate){if(stopped||jobs.Count>=128)throw new IOException("Очередь недоступна или заполнена.");}
+            lock(gate){if(stopped||jobs.Count>=128)throw new IOException(Lang.T("Очередь недоступна или заполнена.", "Queue unavailable or full."));}
             var f=Inspect(Owner,original.FullName);
-            if(original.Length!=f.Length||original.LastWriteTimeUtc!=f.LastWriteTimeUtc)throw new IOException("Файл изменился. Откройте его заново.");
+            if(original.Length!=f.Length||original.LastWriteTimeUtc!=f.LastWriteTimeUtc)throw new IOException(Lang.T("Файл изменился. Откройте его заново.", "File changed. Reopen it."));
             using(File.OpenRead(f.FullName)){}
             var item=CollabApi.Call<SendItem>(Owner,"send/create",new{name=f.Name,size=f.Length,hours=hours,limit=limit,deleteFirst=once,password=password});
-            if(item==null||!item.Valid()||item.size!=f.Length||item.name!=f.Name)throw new IOException("Сервер не подтвердил ссылку.");
+            if(item==null||!item.Valid()||item.size!=f.Length||item.name!=f.Name)throw new IOException(Lang.T("Сервер не подтвердил ссылку.", "The server did not confirm the link."));
             var job=new Job{Id=item.id,Path=f.FullName,Size=f.Length,Stamp=f.LastWriteTimeUtc.Ticks,Scope=dir};
             try{
                 lock(gate){
-                    if(stopped)throw new IOException("Диск отключён.");
+                    if(stopped)throw new IOException(Lang.T("Диск отключён.", "Drive disconnected."));
                     Directory.CreateDirectory(dir);
                     string temp=PathFor(job.Id)+".new";
                     try{
@@ -119,7 +122,7 @@ namespace SpaceDrive {
         internal SendItem[] List(){
             var result=CollabApi.Call<Page>(Owner,"send/list",new{});
             if(result==null||result.items==null||result.items.Length>128||result.items.Any(x=>x==null||!x.Valid()))
-                throw new IOException("Не удалось прочитать список ссылок.");
+                throw new IOException(Lang.T("Не удалось прочитать список ссылок.", "Could not load links."));
             lock(gate){
                 foreach(var j in jobs.ToArray()){
                     if(j.Attempt!=DateTime.MinValue&&!result.items.Any(x=>x.id==j.Id)){
@@ -139,7 +142,7 @@ namespace SpaceDrive {
         }
         internal void Revoke(string id){
             try{CollabApi.Call<SendItem>(Owner,"send/revoke",new{id=id});}
-            catch(IOException e){if(e.InnerException==null&&e.Message.StartsWith("Ссылка закрыта")){}else throw;}
+            catch(SendGoneException){}
             lock(gate){
                 var j=jobs.FirstOrDefault(x=>x.Id==id);
                 if(j!=null)Forget(j);
@@ -176,12 +179,12 @@ namespace SpaceDrive {
                 try{Upload(job);if(!stopped)Forget(job);}
                 catch(Exception e){
                     if(stopped||job.Revoked)continue;
-                    if(e is IOException&&e.Message.StartsWith("Ссылка закрыта")){Forget(job);continue;}
+                    if(e is SendGoneException){Forget(job);continue;}
                     bool local=e is FileNotFoundException||e is DirectoryNotFoundException||e is InvalidDataException||e is UnauthorizedAccessException;
                     lock(gate){
                         job.Blocked=local;
                         job.Attempt=DateTime.UtcNow.AddSeconds(25);
-                        job.State=local?"Исходник изменился или недоступен": "Повтор через 25 с";
+                        job.State=local?Lang.T("Исходник изменился или недоступен", "Original changed or unavailable"): Lang.T("Повтор через 25 с", "Retry in 25 s");
                         progress=job.State+" · "+Path.GetFileName(job.Path);
                     }
                 }
@@ -199,7 +202,7 @@ namespace SpaceDrive {
                 src.Position=item.offset;
                 while(item.offset<item.size){
                     if(stopped||job.Revoked)return;
-                    job.State="Загрузка "+(item.offset*100.0/job.Size).ToString("0.#")+"%";
+                    job.State=Lang.T("Загрузка ", "Uploading ")+(item.offset*100.0/job.Size).ToString("0.#")+"%";
                     progress=job.State+" · "+f.Name;
                     long take=Math.Min(Chunk,item.size-item.offset);
                     var req=(HttpWebRequest)WebRequest.Create("https://"+Owner.server+"/_space/api/send/part");
@@ -230,7 +233,11 @@ namespace SpaceDrive {
                             if(next==null||!next.Valid()||next.id!=job.Id||next.offset!=item.offset+take||next.size!=job.Size)throw new IOException();
                             item=next;
                         }
-                    }catch(WebException e){if(e.Response!=null)e.Response.Close();throw;}
+                    }catch(WebException e){
+                        using(var response=e.Response as HttpWebResponse)
+                            if(response!=null&&response.StatusCode==HttpStatusCode.Gone)throw new SendGoneException();
+                        throw;
+                    }
                     finally{request=null;}
                 }
                 if(stopped||job.Revoked)return;

@@ -17,14 +17,14 @@ namespace SpaceDrive
         internal string State
         {
             get {
-                if(History)return Incoming?"Чтение":"Отправлено";
-                if(Failed)return "Проверить файл";
-                if(Error!=null)return "Ошибка";
-                if(Cancel)return "Отмена";
-                if(Held)return "Пауза";
-                if(Final)return "Публикация";
-                if(Active)return "Отправка";
-                return Writing?"Запись на ПК":"В очереди";
+                if(History)return Incoming?Lang.T("Чтение", "Reading"):Lang.T("Отправлено", "Uploaded");
+                if(Failed)return Lang.T("Проверить файл", "Check file");
+                if(Error!=null)return Lang.T("Ошибка", "Error");
+                if(Cancel)return Lang.T("Отмена", "Cancel");
+                if(Held)return Lang.T("Пауза", "Paused");
+                if(Final)return Lang.T("Публикация", "Publishing");
+                if(Active)return Lang.T("Отправка", "Uploading");
+                return Writing?Lang.T("Запись на ПК", "Writing to PC"):Lang.T("В очереди", "Queued");
             }
         }
         internal TransferItem Copy(){return (TransferItem)MemberwiseClone();}
@@ -83,13 +83,13 @@ namespace SpaceDrive
 
         internal void PlanUpload(string path,bool? hold,int? priority,bool retry){
             if(priority.HasValue&&(priority.Value< -1||priority.Value>1))throw new ArgumentOutOfRangeException();
-            if(!Monitor.TryEnter(gate,125))throw new IOException("Повторите через несколько секунд.");
+            if(!Monitor.TryEnter(gate,125))throw new IOException(Lang.T("Повторите через несколько секунд.", "Try again in a few seconds."));
             try{
                 Check();
                 Pending p;
-                if(!pending.TryGetValue(path,out p))throw new IOException("Файл уже отправлен.");
-                if(p.Loading||p.Rebuilding||p.Problem!=null)throw new IOException(p.Problem??"Идёт подготовка файла.");
-                if((p.Finalizing||p.Cancelling)&&!retry)throw new IOException("Дождитесь ответа сервера.");
+                if(!pending.TryGetValue(path,out p))throw new IOException(Lang.T("Файл уже отправлен.", "File already uploaded."));
+                if(p.Loading||p.Rebuilding||p.Problem!=null)throw new IOException(p.Problem??Lang.T("Идёт подготовка файла.", "Preparing file."));
+                if((p.Finalizing||p.Cancelling)&&!retry)throw new IOException(Lang.T("Дождитесь ответа сервера.", "Wait for the server to respond."));
                 bool old=p.Held;
                 int before=p.Priority;
                 if(hold.HasValue)p.Held=hold.Value;
@@ -187,7 +187,7 @@ namespace SpaceDrive
                     }
                     NewDay();
                 }
-            }catch(Exception){records.Clear();delivered=received=0;RecordError="Не удалось прочитать локальную историю.";}
+            }catch(Exception){records.Clear();delivered=received=0;RecordError=Lang.T("Не удалось прочитать локальную историю.", "Could not read local history.");}
         }
         // Only the upload worker writes the snapshot. No disk I/O under gate.
         private int FlushRecords(bool final){
@@ -209,7 +209,7 @@ namespace SpaceDrive
                 if(File.Exists(RecordFile))File.Replace(temp,RecordFile,null);else File.Move(temp,RecordFile);
                 RecordError="";
             }catch(Exception){
-                RecordError="Не удалось сохранить историю передач.";
+                RecordError=Lang.T("Не удалось сохранить историю передач.", "Could not save transfer history.");
                 lock(recordGate){dirty=true;saveAt=DateTime.UtcNow.AddSeconds(30);}
                 return 30000;
             }

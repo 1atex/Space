@@ -108,7 +108,7 @@ namespace SpaceDrive
             try
             {
                 file.Flush(true);
-                if (end > file.Length) throw new IOException("Изменился размер локальной копии.");
+                if (end > file.Length) throw new IOException(Lang.T("Изменился размер локальной копии.", "Local copy size changed."));
                 p.Released = end;
                 try { Mark(p, p.Path, p.Fresh); }
                 catch { p.Released = before; throw; }
@@ -186,7 +186,7 @@ namespace SpaceDrive
                 DateTime until = DateTime.UtcNow.AddSeconds(6);
                 while (p.Uploading)
                 {
-                    if (DateTime.UtcNow >= until) throw new IOException("Дождитесь окончания передачи блока.");
+                    if (DateTime.UtcNow >= until) throw new IOException(Lang.T("Дождитесь окончания передачи блока.", "Wait for the current block to finish."));
                     Monitor.Wait(gate, 200);
                     Check();
                 }
@@ -200,7 +200,7 @@ namespace SpaceDrive
         {
             lock (gate)
             {
-                if (p.Stream != null || p.Loading) throw new IOException("Закройте записываемый файл.");
+                if (p.Stream != null || p.Loading) throw new IOException(Lang.T("Закройте записываемый файл.", "Close the file being written."));
                 p.Rebuilding = true;
                 try
                 {
@@ -213,7 +213,7 @@ namespace SpaceDrive
                         p.Cancelling = false;
                         p.Linked = false;
                         Mark(p, p.Path, p.Fresh);
-                        recovery = "Сервер уже начал публиковать файл. Проверьте его на диске.";
+                        recovery = Lang.T("Сервер уже начал публиковать файл. Проверьте его на диске.", "Publishing has started. Check the file on the drive.");
                         return;
                     }
                     string dir = Path.Combine(cache, "Cancelled", Path.GetFileName(p.Id));

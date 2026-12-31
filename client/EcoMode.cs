@@ -67,14 +67,14 @@ namespace SpaceDrive
 
         private void AddEcoOption()
         {
-            var option = new ToolStripMenuItem("Экономичный режим") {
+            var option = new ToolStripMenuItem(Lang.T("Экономичный режим", "Eco mode")) {
                 Checked = eco.Enabled,
-                ToolTipText = "Через минуту простоя Space освобождает память. Диск остаётся подключённым."
+                ToolTipText = Lang.T("Через минуту простоя Space освобождает память. Диск остаётся подключённым.", "Space releases memory after a minute of inactivity. The drive stays connected.")
             };
             option.Click += delegate {
                 WakeEco();
                 if (eco.SetEnabled(!eco.Enabled)) option.Checked = eco.Enabled;
-                else Note("Space", "Не удалось сохранить настройку экономичного режима.");
+                else Note("Space", Lang.T("Не удалось сохранить настройку экономичного режима.", "Could not save your Eco mode setting."));
             };
             menu.Items.Add(option);
         }
@@ -83,6 +83,7 @@ namespace SpaceDrive
         {
             if (!storage.EnterEco()) return false;
             fs.Buffers.Trim();
+            Dav.TrimCopyBuffer();
             if (!fs.RecentAccess) return true;
             storage.LeaveEco();
             return false;
@@ -91,7 +92,7 @@ namespace SpaceDrive
         private void PollEco(bool visible)
         {
             if (!eco.Enabled) return;
-            if (visible || editing || (menu != null && menu.Visible) ||
+            if (visible || editing || sendingReady || (menu != null && menu.Visible) ||
                 (transfers != null && !transfers.IsDisposed && transfers.Visible) ||
                 readyVersion != null || SwitchBusy())
             {

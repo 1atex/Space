@@ -101,13 +101,13 @@ namespace SpaceDrive
             {
                 lock (gate)
                 {
-                    if (active == null) return "Локальный обмен выключен";
+                    if (active == null) return Lang.T("Локальный обмен выключен", "Local sharing off");
                     bool host = active.Listener != null;
                     if (host && !String.IsNullOrEmpty(active.Code))
-                        return Code == "" ? "Код истёк или уже использован" : "Ожидание подключения";
-                    string state = host ? "Раздача в локальной сети" : "Получение в локальной сети";
+                        return Code == "" ? Lang.T("Код истёк или уже использован", "Code expired or already used") : Lang.T("Ожидание подключения", "Waiting for connection");
+                    string state = host ? Lang.T("Раздача в локальной сети", "Sharing on the local network") : Lang.T("Получение в локальной сети", "Receiving on the local network");
                     long bytes = Interlocked.Read(ref active.Bytes);
-                    return bytes == 0 ? state : state + " · " + (bytes / 1048576.0).ToString("0.#") + " МиБ";
+                    return bytes == 0 ? state : state + " · " + (bytes / 1048576.0).ToString("0.#") + Lang.T(" МиБ", " MiB");
                 }
             }
         }
@@ -154,7 +154,7 @@ namespace SpaceDrive
         internal string Host(string ipv4)
         {
             if (Array.IndexOf(Addresses(), ipv4) < 0)
-                throw new InvalidOperationException("Выберите локальный адрес этого компьютера.");
+                throw new InvalidOperationException(Lang.T("Выберите локальный адрес этого компьютера.", "Choose this PC's local address."));
             return StartHost(IPAddress.Parse(ipv4));
         }
 
@@ -206,14 +206,14 @@ namespace SpaceDrive
             catch (Exception)
             {
                 session.Dispose();
-                throw new InvalidOperationException("Не удалось начать раздачу. Проверьте сеть и версию сервера Space.");
+                throw new InvalidOperationException(Lang.T("Не удалось начать раздачу. Проверьте сеть и версию сервера Space.", "Could not start sharing. Check your network and Space server version."));
             }
         }
 
         internal void Join(string code)
         {
             code = (code ?? "").Replace(" ", "").Replace("-", "");
-            if (!IsCode(code)) throw new InvalidOperationException("Введите 10 цифр с другого компьютера.");
+            if (!IsCode(code)) throw new InvalidOperationException(Lang.T("Введите 10 цифр с другого компьютера.", "Enter the 10 digits from the other PC."));
             int current = Reset(false);
             var session = new Session();
             try
@@ -239,8 +239,8 @@ namespace SpaceDrive
             {
                 session.Dispose();
                 throw new InvalidOperationException(session.Address == null
-                    ? "Проверьте код и сервер Space. Код действует 10 минут и используется один раз."
-                    : "Второй ПК недоступен. Проверьте, что оба ПК в одной локальной сети, и создайте новый код.");
+                    ? Lang.T("Проверьте код и сервер Space. Код действует 10 минут и используется один раз.", "Check the code and Space server. Codes are single-use and expire in 10 minutes.")
+                    : Lang.T("Второй ПК недоступен. Проверьте, что оба ПК в одной локальной сети, и создайте новый код.", "Can't reach the other PC. Make sure both PCs are on the same local network and get a new code."));
             }
         }
     }

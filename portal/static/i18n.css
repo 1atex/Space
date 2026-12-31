@@ -1,0 +1,17 @@
+button.language-switch{
+ display:inline-flex;align-items:center;justify-content:center;flex:none;
+ width:42px;height:36px;margin:0;padding:0;border-radius:11px;
+ border:1px solid var(--line,var(--l));background:transparent;
+ color:inherit;font:750 12px/1 Manrope,Segoe UI,sans-serif;letter-spacing:.04em;
+ cursor:pointer;transition:background .15s;
+}
+button.language-switch:hover{background:var(--hover,var(--tint,#9992));color:inherit;filter:none}
+button.language-switch:focus-visible{outline:2px solid var(--accent,var(--blue));outline-offset:3px}
+.auth header .language-switch,#top .language-switch,#mast .language-switch,body>header .language-switch{margin-left:auto;margin-right:6px}
+#device-page>.language-switch{float:right}
+@media(max-width:370px){
+ .top button.language-switch{width:34px;height:34px}
+ .top .brand{gap:5px;font-size:20px}
+ .top .brand img{width:28px;height:28px}
+ .top{gap:3px}
+}

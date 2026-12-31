@@ -30,9 +30,9 @@ namespace SpaceDrive {
                 Pending p;
                 if(!pending.TryGetValue(path,out p))return "";
                 if(p.Legacy||p.Loading||p.Cancelling||p.Rebuilding||p.Problem!=null)
-                    throw new InvalidOperationException("Проверьте файл в очереди передач и повторите попытку.");
+                    throw new InvalidOperationException(Lang.T("Проверьте файл в очереди передач и повторите попытку.", "Check the file in the transfer queue and try again."));
                 if(p.Session==null){
-                    if(p.Uploading && p.Size<Early)throw new InvalidOperationException("Файл почти готов. Повторите после окончания отправки.");
+                    if(p.Uploading && p.Size<Early)throw new InvalidOperationException(Lang.T("Файл почти готов. Повторите после окончания отправки.", "File almost ready. Try again after the upload finishes."));
                     p.Session=NewSession();
                     try{Mark(p,p.Path,p.Fresh);}
                     catch{p.Session=null;throw;}
@@ -73,9 +73,9 @@ namespace SpaceDrive {
             }catch(WebException e){
                 using(var r=e.Response as HttpWebResponse){
                     int code=r==null?0:(int)r.StatusCode;
-                    if(code==401||code==403)throw new InvalidOperationException("Проверьте права на эту папку и подключение диска.");
-                    if(code==404||code==409||code==410)throw new InvalidOperationException("Файл изменился или недоступен. Обновите папку и попробуйте ещё раз.");
-                    throw new IOException("Сервис ссылок недоступен.");
+                    if(code==401||code==403)throw new InvalidOperationException(Lang.T("Проверьте права на эту папку и подключение диска.", "Check folder permissions and drive connection."));
+                    if(code==404||code==409||code==410)throw new InvalidOperationException(Lang.T("Файл изменился или недоступен. Обновите папку и попробуйте ещё раз.", "File changed or unavailable. Refresh the folder and try again."));
+                    throw new IOException(Lang.T("Сервис ссылок недоступен.", "Link service unavailable."));
                 }
             }
         }
@@ -94,10 +94,10 @@ namespace SpaceDrive {
                 });
                 if(exiting||files!=storage)return;
                 try{Clipboard.SetDataObject(link,true,5,80);}
-                catch{throw new InvalidOperationException("Буфер обмена занят. Откройте раздел «Ссылки» на сайте.");}
-                Note("Ссылка скопирована","На 7 дней для участников с доступом к папке. До конца загрузки виден прогресс.");
+                catch{throw new InvalidOperationException(Lang.T("Буфер обмена занят. Откройте раздел «Ссылки» на сайте.", "Clipboard busy. Open Links on the website."));}
+                Note(Lang.T("Ссылка скопирована", "Link copied"),Lang.T("На 7 дней для участников с доступом к папке. До конца загрузки виден прогресс.", "Valid for 7 days for people with folder access. They can see upload progress."));
             }catch(Exception e){
-                if(!exiting)Note("Не удалось скопировать ссылку",e is InvalidOperationException?e.Message:"Проверьте подключение и повторите попытку.");
+                if(!exiting)Note(Lang.T("Не удалось скопировать ссылку", "Could not copy link"),e is InvalidOperationException?e.Message:Lang.T("Проверьте подключение и повторите попытку.", "Check your connection and try again."));
             }finally{sharing=false;}
         }
     }

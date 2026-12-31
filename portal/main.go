@@ -53,10 +53,13 @@ type problem struct {
 }
 
 func (p problem) Error() string { return p.msg }
-func fail(w http.ResponseWriter, e error) {
+func fail(w http.ResponseWriter, r *http.Request, e error) {
 	p := problem{503, "Нет ответа от хранилища. Повторите позже."}
 	if specific, ok := e.(problem); ok {
 		p = specific
+	}
+	if english(r) {
+		p.msg = messageEN(p.msg)
 	}
 	respond(w, p.code, map[string]string{"error": p.msg})
 }
@@ -327,14 +330,17 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 	if method != "GET" && r.Header.Get("X-Space") != "1" {
 		return denied
 	}
+	ready := method == "POST" && (op == "ready-folder" || op == "ready-people")
 	d := map[string]any{}
 	if method == "POST" {
 		if strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0])) != "application/json" {
 			return bad
 		}
-		data, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 32768))
-		if e != nil || json.Unmarshal(data, &d) != nil || d == nil {
-			return bad
+		if !ready {
+			data, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 32768))
+			if e != nil || json.Unmarshal(data, &d) != nil || d == nil {
+				return bad
+			}
 		}
 	} else if method != "GET" && (method != "PUT" || op != "upload") {
 		return bad
@@ -399,7 +405,7 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 	c, ok := sessions[sid(r)]
 	authMu.Unlock()
 	basic := false
-	collab := method == "GET" && (op == "search" || op == "versions" || op == "notifications") || method == "POST" && (op == "recover-version" || op == "editing" || op == "notifications")
+	collab := ready || method == "GET" && (op == "search" || op == "versions" || op == "notifications") || method == "POST" && (op == "recover-version" || op == "editing" || op == "notifications")
 	if collab || method == "GET" && (op == "profile" || op == "events") {
 		if u, p, yes := r.BasicAuth(); yes {
 			c = credentials{u: u, p: p}
@@ -424,6 +430,8 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 			return e
 		}
 		switch op {
+		case "ready-people", "ready-folder":
+			return readyAPI(w, r, c, op)
 		case "notifications":
 			return noticeAPI(w, r, c, d)
 		case "search":
@@ -633,11 +641,11 @@ func handler() http.Handler {
 		}
 		isDevice, err := devices.resolve(r)
 		if err != nil {
-			fail(w, err)
+			fail(w, r, err)
 			return
 		}
 		if err := mfaGate(w, r, isDevice); err != nil {
-			fail(w, err)
+			fail(w, r, err)
 			return
 		}
 		switch {
@@ -645,7 +653,7 @@ func handler() http.Handler {
 			p := strings.TrimPrefix(r.URL.Path, apiPrefix+"dav")
 			if !isDevice || (r.Method != "PROPFIND" && r.Method != "GET" && r.Method != "HEAD") ||
 				!validPath(strings.TrimSuffix(p, "/"), false) && p != "/" || strings.HasPrefix(p, "/_space/") {
-				fail(w, denied)
+				fail(w, r, denied)
 				return
 			}
 			r.URL.Path = p
@@ -662,12 +670,12 @@ func handler() http.Handler {
 				case slots <- struct{}{}:
 					defer func() { <-slots }()
 				default:
-					fail(w, slow)
+					fail(w, r, slow)
 					return
 				}
 			}
 			if e := handleAPI(w, r); e != nil {
-				fail(w, e)
+				fail(w, r, e)
 			}
 		case r.Method == "PUT" || r.Method == "MKCOL" || r.Method == "MOVE" || r.Method == "DELETE" || r.Method == "COPY":
 			historyDAV(w, r, proxy)
@@ -678,7 +686,8 @@ func handler() http.Handler {
 		}
 	})
 }
-const serverVersion = "0.13.0"
+
+const serverVersion = "0.14.0"
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--health" {

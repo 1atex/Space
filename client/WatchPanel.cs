@@ -49,36 +49,36 @@ namespace SpaceDrive {
         readonly TextBox mask;
         internal WatchPanel(Shortcuts data,WorkspaceView current,string path,bool directory):base(path==null?532:624){
             store=data;view=current;
-            Text="Подписки на файлы · Space";
-            LabelAt(path==null?"Подписки на файлы":"Уведомлять о файлах",24,101,400,40,16,true);
+            Text=Lang.T("Подписки на файлы · Space", "File alerts · Space");
+            LabelAt(path==null?Lang.T("Подписки на файлы", "File alerts"):Lang.T("Уведомлять о файлах", "Notify about files"),24,101,400,40,16,true);
             if(path!=null){
                 int slash=path.LastIndexOf('/');
                 folder=directory?path:path.Substring(0,slash);
                 LabelAt(Shortcuts.Visible(folder,view),26,141,396,25);
-                mask=new TextBox{AccessibleName="Имя или маска файла",MaxLength=255,Font=Type(12),Bounds=new Rectangle(27,178,392,30),
+                mask=new TextBox{AccessibleName=Lang.T("Имя или маска файла", "File name or pattern"),MaxLength=255,Font=Type(12),Bounds=new Rectangle(27,178,392,30),
                     Text=directory?"*.zip":path.Substring(slash+1)};
                 Controls.Add(mask);
-                LabelAt("Например, Итог.pdf или *.zip. Знак ? заменяет один символ.",25,210,397,24,9);
-                nested=new CheckBox{Bounds=new Rectangle(27,244,218,40),Text="Включая подпапки",ForeColor=ink};
+                LabelAt(Lang.T("Например, Итог.pdf или *.zip. Знак ? заменяет один символ.", "For example, Final.pdf or *.zip. Use ? for one character."),25,210,397,24,9);
+                nested=new CheckBox{Bounds=new Rectangle(27,244,218,40),Text=Lang.T("Включая подпапки", "Include subfolders"),ForeColor=ink};
                 Controls.Add(nested);
-                var add=Btn("Подписаться",252,244,170,true);
+                var add=Btn(Lang.T("Подписаться", "Subscribe"),252,244,170,true);
                 add.Click+=delegate{Subscribe();};AcceptButton=add;
-                LabelAt("Подписки на этом ПК",25,298,396,26,10,true);
+                LabelAt(Lang.T("Подписки на этом ПК", "Alerts on this PC"),25,298,396,26,10,true);
                 Shown+=delegate{mask.Select();mask.SelectAll();};
             }else{
-                LabelAt("Чтобы добавить подписку, нажмите правой кнопкой на файл или папку в Проводнике и выберите Space → Уведомлять о файлах.",26,140,396,68);
+                LabelAt(Lang.T("Чтобы добавить подписку, нажмите правой кнопкой на файл или папку в Проводнике и выберите Space → Уведомлять о файлах.", "To add an alert, right-click a file or folder in Explorer and choose Space → Notify about files."),26,140,396,68);
             }
             int y=path==null?218:332;
             int height=path==null?216:162;
-            list=new ExplorerList("Подписки",y,height,
-                value=>{var r=(WatchRule)value;return Shortcuts.Visible(r.Folder,view)==null?"Папка без доступа":r.Mask+(r.Recursive?"  ·  с подпапками":"");},
-                value=>Shortcuts.Visible(((WatchRule)value).Folder,view)??"Можно удалить подписку");
+            list=new ExplorerList(Lang.T("Подписки", "File alerts"),y,height,
+                value=>{var r=(WatchRule)value;return Shortcuts.Visible(r.Folder,view)==null?Lang.T("Папка без доступа", "Folder access denied"):r.Mask+(r.Recursive?Lang.T("  ·  с подпапками", "  ·  including subfolders"):"");},
+                value=>Shortcuts.Visible(((WatchRule)value).Folder,view)??Lang.T("Можно удалить подписку", "You can remove this alert"));
             Controls.Add(list);
             state=LabelAt("",26,y+height+6,396,path==null?27:50,9);
-            remove=Btn("Отписаться",26,path==null?475:560,192);
+            remove=Btn(Lang.T("Отписаться", "Unsubscribe"),26,path==null?475:560,192);
             remove.Click+=delegate{Unsubscribe();};
             list.SelectedIndexChanged+=delegate{remove.Enabled=list.SelectedItem!=null;};
-            var close=Btn("Готово",230,path==null?475:560,192,path==null);
+            var close=Btn(Lang.T("Готово", "Ready"),230,path==null?475:560,192,path==null);
             close.DialogResult=DialogResult.OK;CancelButton=close;
             Reload(null);
         }
@@ -91,22 +91,22 @@ namespace SpaceDrive {
             }finally{list.EndUpdate();}
             remove.Enabled=list.SelectedItem!=null;
             state.ForeColor=muted;
-            state.Text=text??(list.Items.Count==0?"Пока нет подписок.":folder==null?"Для новых и изменённых файлов от других людей.":
-                "При подключённом диске вы узнаете о новых файлах и изменениях от других людей даже в тихой папке.");
+            state.Text=text??(list.Items.Count==0?Lang.T("Пока нет подписок.", "No alerts yet."):folder==null?Lang.T("Для новых и изменённых файлов от других людей.", "For new and changed files from other people."):
+                Lang.T("При подключённом диске вы узнаете о новых файлах и изменениях от других людей даже в тихой папке.", "While connected, get alerts about other people's files and changes even in a muted folder."));
         }
         void Failed(Exception e){
-            state.ForeColor=error;state.Text=e is IOException?e.Message:"Не удалось сохранить подписки на этом ПК.";
+            state.ForeColor=error;state.Text=e is IOException?e.Message:Lang.T("Не удалось сохранить подписки на этом ПК.", "Could not save alerts on this PC.");
         }
         void Subscribe(){
             try{
                 store.Add(new WatchRule{Folder=folder,Mask=mask.Text,Recursive=nested.Checked});
-                Reload("Готово. Уведомления от других людей включены на этом ПК.");
+                Reload(Lang.T("Готово. Уведомления от других людей включены на этом ПК.", "Done. Alerts for other people's changes enabled on this PC."));
             }catch(Exception e){Failed(e);}
         }
         void Unsubscribe(){
             var rule=list.SelectedItem as WatchRule;
             if(rule==null)return;
-            try{store.Remove(rule);Reload("Подписка удалена.");}catch(Exception e){Failed(e);}
+            try{store.Remove(rule);Reload(Lang.T("Подписка удалена.", "Alert removed."));}catch(Exception e){Failed(e);}
         }
     }
 }

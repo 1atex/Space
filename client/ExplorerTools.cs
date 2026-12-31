@@ -11,29 +11,29 @@ namespace SpaceDrive {
         void LoadShortcuts(){
             shortcuts=null;
             try{shortcuts=Shortcuts.Load(p.Cache()+".shortcuts");}
-            catch(Exception){Note("Space","Не удалось прочитать избранное и подписки на этом ПК. Сохранённые данные оставлены без изменений.");}
+            catch(Exception){Note("Space",Lang.T("Не удалось прочитать избранное и подписки на этом ПК. Сохранённые данные оставлены без изменений.", "Could not read favorites and alerts on this PC. Saved data is unchanged."));}
         }
         bool IsFavorite(string path){return shortcuts!=null&&shortcuts.Has(path);}
         void ToggleFavorite(string path){
-            if(shortcuts==null){Note("Space","Избранное недоступно.");return;}
+            if(shortcuts==null){Note("Space",Lang.T("Избранное недоступно.", "Favorites unavailable."));return;}
             string label=Shortcuts.Visible(path,fs.View);
             if(label==null&&!shortcuts.Has(path))return;
             try{
                 bool added=shortcuts.Toggle(path);
-                Note(added?"Добавлено в избранное":"Убрано из избранного",label??"Папка без доступа");
-            }catch(Exception e){MessageBox.Show(e.Message,"Избранное",MessageBoxButtons.OK,MessageBoxIcon.Information);}
+                Note(added?Lang.T("Добавлено в избранное", "Added to favorites"):Lang.T("Убрано из избранного", "Removed from favorites"),label??Lang.T("Папка без доступа", "Folder access denied"));
+            }catch(Exception e){MessageBox.Show(e.Message,Lang.T("Избранное", "Favorites"),MessageBoxButtons.OK,MessageBoxIcon.Information);}
         }
         static string MenuPath(string label){
-            if(label==null)return "Папка без доступа";
+            if(label==null)return Lang.T("Папка без доступа", "Folder access denied");
             if(label.Length>58)label=label.Substring(0,20)+"…"+label.Substring(label.Length-34);
             return label.Replace("&","&&");
         }
         void AddFavoriteMenu(ContextMenuStrip target){
             bool enabled=host!=null&&fs!=null&&shortcuts!=null;
-            var favorites=new ToolStripMenuItem("Избранное"){Enabled=enabled};
+            var favorites=new ToolStripMenuItem(Lang.T("Избранное", "Favorites")){Enabled=enabled};
             target.Items.Add(favorites);
             if(enabled){
-                var remove=new ToolStripMenuItem("Убрать из избранного");
+                var remove=new ToolStripMenuItem(Lang.T("Убрать из избранного", "Remove from favorites"));
                 foreach(var path in shortcuts.Favorites){
                     var key=path;
                     var name=Shortcuts.Visible(key,fs.View);
@@ -44,31 +44,32 @@ namespace SpaceDrive {
                     });
                 }
                 if(favorites.DropDownItems.Count==0)
-                    favorites.DropDownItems.Add("ПКМ по папке → Space → В избранное").Enabled=false;
+                    favorites.DropDownItems.Add(Lang.T("ПКМ по папке → Space → В избранное", "Right-click a folder → Space → Add to favorites")).Enabled=false;
                 if(remove.DropDownItems.Count>0){
                     favorites.DropDownItems.Add(new ToolStripSeparator());
                     favorites.DropDownItems.Add(remove);
                 }else remove.Dispose();
             }
-            target.Items.Add("Подписки на файлы",null,delegate{ShowWatches(null,true);}).Enabled=enabled;
+            target.Items.Add(Lang.T("Подписки на файлы", "File alerts"),null,delegate{ShowWatches(null,true);}).Enabled=enabled;
         }
-        async void OpenFavorite(string path){
-            if(fs==null||host==null||!IsFavorite(path))return;
+        void OpenFavorite(string path){OpenReady(path,true);}
+        async void OpenReady(string path,bool favorite=false){
+            if(fs==null||host==null||(favorite&&!IsFavorite(path)))return;
             var current=fs;
             var visible=Shortcuts.Visible(path,current.View);
             if(visible==null)return;
             string folder=p.drive+@":\"+visible;
             try{
                 bool found=await Task.Run(()=>Directory.Exists(folder));
-                if(exiting||fs!=current||!IsFavorite(path)||visible!=Shortcuts.Visible(path,current.View))return;
-                if(!found){Note("Папка недоступна","Проверьте связь или путь в избранном.");return;}
+                if(exiting||fs!=current||(favorite&&!IsFavorite(path))||visible!=Shortcuts.Visible(path,current.View))return;
+                if(!found){Note(Lang.T("Папка недоступна", "Folder unavailable"),Lang.T("Проверьте связь или путь в избранном.", "Check your connection or the saved folder path."));return;}
                 Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
                     "explorer.exe"),"\""+folder+"\""){UseShellExecute=false});
-            }catch(Exception){Note("Space","Проводник не открыл папку.");}
+            }catch(Exception){Note("Space",Lang.T("Проводник не открыл папку.", "Could not open the folder in Explorer."));}
         }
         void ShowWatches(string path,bool folder){
             if(editing||exiting||host==null||fs==null)return;
-            if(shortcuts==null){Note("Space","Подписки недоступны.");return;}
+            if(shortcuts==null){Note("Space",Lang.T("Подписки недоступны.", "Alerts unavailable."));return;}
             if(path!=null&&Shortcuts.Visible(path,fs.View)==null)return;
             editing=true;
             try{
@@ -89,7 +90,7 @@ namespace SpaceDrive {
             }
             if(first==null)return false;
             string label=first.Substring(first.LastIndexOf('\\')+1);
-            Note("Space · По подписке",label+(count>1?"  ·  ещё "+(count-1):""));
+            Note(Lang.T("Space · По подписке", "Space · File alert"),label+(count>1?Lang.T("  ·  ещё ", "  ·  more ")+(count-1):""));
             activityTarget=p.drive+@":\"+first.Substring(0,first.LastIndexOf('\\'));
             toastAfter=DateTime.UtcNow.AddSeconds(4);
             return true;

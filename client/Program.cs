@@ -16,7 +16,7 @@ using Microsoft.Win32;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("Space")]
 [assembly: AssemblyProduct("Space Drive")]
-[assembly: AssemblyVersion("0.13.0.0")]
+[assembly: AssemblyVersion("0.14.0.0")]
 
 namespace SpaceDrive {
     internal class Profile {
@@ -36,9 +36,9 @@ namespace SpaceDrive {
         public void Validate() {
             AccountApi.Validate(server,username);
             if(capacityBytes<=0 || String.IsNullOrWhiteSpace(secret))
-                throw new InvalidDataException("Не удалось прочитать сохранённый профиль Space.");
+                throw new InvalidDataException(Lang.T("Не удалось прочитать сохранённый профиль Space.", "Could not read the saved Space profile."));
             drive=(drive??"").Trim().ToUpperInvariant();
-            if(drive!="" && (drive.Length!=1 || drive[0]<'D' || drive[0]>'Z')) throw new InvalidDataException("Буква диска должна быть от D до Z.");
+            if(drive!="" && (drive.Length!=1 || drive[0]<'D' || drive[0]>'Z')) throw new InvalidDataException(Lang.T("Буква диска должна быть от D до Z.", "Choose a drive letter from D to Z."));
         }
         public string Cache() {
             using(var sha=SHA256.Create()) return Path.Combine(Program.Root,"cache", BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(server+"\n"+username))).Replace("-","").Substring(0,32));
@@ -89,7 +89,7 @@ namespace SpaceDrive {
                     link=t.InvokeMember("CreateShortcut",BindingFlags.InvokeMethod,null,shell,new object[]{Link});
                     Action<string,string> set=(name,value)=>link.GetType().InvokeMember(name,BindingFlags.SetProperty,null,link,new object[]{value});
                     set("TargetPath",Exe);set("IconLocation",Exe+",0");set("WorkingDirectory",Root);
-                    set("Description","Открыть панель диска Space");
+                    set("Description",Lang.T("Открыть панель диска Space", "Open Space drive panel"));
                     link.GetType().InvokeMember("Save",BindingFlags.InvokeMethod,null,link,null);
                 }finally{
                     if(link!=null)System.Runtime.InteropServices.Marshal.ReleaseComObject(link);
@@ -106,13 +106,13 @@ namespace SpaceDrive {
             using(var sha=SHA256.Create())
             using(var f=File.OpenRead(file))
                 if(BitConverter.ToString(sha.ComputeHash(f)).Replace("-","").ToLowerInvariant()!="36ce01f9eedbbe6842b7fb4bedc79d7d4f71983e8aceb6877b46a07b331c7e19")
-                    throw new InvalidDataException("Повреждён установщик WinFsp.");
+                    throw new InvalidDataException(Lang.T("Повреждён установщик WinFsp.", "WinFsp installer damaged."));
             var psi=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"msiexec.exe"),"/i \""+file+"\" /qn /norestart"){
                 Verb="runas",UseShellExecute=true,WindowStyle=ProcessWindowStyle.Hidden};
             using(var child=Process.Start(psi)){
                 child.WaitForExit();
-                if(child.ExitCode==3010) throw new Exception("Перезагрузите Windows для завершения установки WinFsp.");
-                if(child.ExitCode!=0 || !File.Exists(Driver))throw new Exception("Установка WinFsp не завершена. Код "+child.ExitCode);
+                if(child.ExitCode==3010) throw new Exception(Lang.T("Перезагрузите Windows для завершения установки WinFsp.", "Restart Windows to finish installing WinFsp."));
+                if(child.ExitCode!=0 || !File.Exists(Driver))throw new Exception(Lang.T("Установка WinFsp не завершена. Код ", "WinFsp installation incomplete. Code ")+child.ExitCode);
             }
             File.Delete(file);
         }
@@ -121,6 +121,7 @@ namespace SpaceDrive {
             catch(Exception e){ MessageBox.Show(e.Message,"Space"); }
         }
         [STAThread] static void Main(string[] args) {
+            Lang.Load(Root);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if(OverlaySetup.Handle(args))return;
@@ -150,7 +151,7 @@ namespace SpaceDrive {
                         Version current=null;
                         try {current=AssemblyName.GetAssemblyName(Exe).Version;}catch(BadImageFormatException){}
                         if(current!=null && current>Assembly.GetExecutingAssembly().GetName().Version)
-                            throw new IOException("На компьютере уже установлена более новая версия Space. Откройте её из меню «Пуск».");
+                            throw new IOException(Lang.T("На компьютере уже установлена более новая версия Space. Откройте её из меню «Пуск».", "A newer Space version is already installed. Open it from the Start menu."));
                     }
                     bool installed=File.Exists(State);
                     if(Updater.Trial && (!installed || !File.Exists(Driver)))return;
@@ -160,7 +161,14 @@ namespace SpaceDrive {
                     bool setup=!installed || !File.Exists(Driver) || args.Contains("--login");
                     if(setup) {
                         if(!installed&&!String.IsNullOrEmpty(p.server)&&!args.Contains("--login"))BrowserRequested=true;
-                        using(var login=new Welcome(p,installed)){if(login.ShowDialog()!=DialogResult.OK)return;}
+                        for(;;){
+                            using(var login=new Welcome(p,installed,false,true)){
+                                var result=login.ShowDialog();
+                                if(result==DialogResult.Retry)continue;
+                                if(result!=DialogResult.OK)return;
+                                break;
+                            }
+                        }
                         p.Validate();
                         Save(p);
                     }

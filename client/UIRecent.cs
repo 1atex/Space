@@ -48,8 +48,8 @@ namespace SpaceDrive {
                 row.Visible=offset+i<end;
             }
             noMatch.Visible=end==0;
-            noMatch.Text=source.Length==0?"Пока нет событий":"Ничего не найдено";
-            range.Text=end==0?"":(offset+1)+"–"+end+" из "+filtered.Length;
+            noMatch.Text=source.Length==0?Lang.T("Пока нет событий", "No activity yet"):Lang.T("Ничего не найдено", "No matches");
+            range.Text=end==0?"":(offset+1)+"–"+end+Lang.T(" из ", " of ")+filtered.Length;
             prev.Enabled=offset>0;next.Enabled=end<filtered.Length;
         }
         void HideRecent(){
@@ -89,14 +89,14 @@ namespace SpaceDrive {
                     Font=text,Text=label,AccessibleName=label};
                 recent.Controls.Add(b);return b;
             };
-            var back=btn("‹  Назад",12,12,83);
+            var back=btn(Lang.T("‹  Назад", "‹  Back"),12,12,83);
             back.Subtle=true;back.ForeColor=Surface.accent;
             back.Click+=delegate{HideRecent();};
-            recent.Controls.Add(new Label{Text="Активность",ForeColor=ink,Font=Face(13,true),
+            recent.Controls.Add(new Label{Text=Lang.T("Активность", "Activity"),ForeColor=ink,Font=Face(13,true),
                 TextAlign=ContentAlignment.MiddleCenter,Bounds=new Rectangle(110,9,175,38)});
-            var close=btn("",346,12,34);close.Subtle=true;close.Glyph="close";close.AccessibleName="Закрыть";
+            var close=btn("",346,12,34);close.Subtle=true;close.Glyph="close";close.AccessibleName=Lang.T("Закрыть", "Close");
             close.Click+=delegate{Close();};
-            recent.Controls.Add(new Label{Text="Файл, папка или участник",ForeColor=muted,Font=fine,
+            recent.Controls.Add(new Label{Text=Lang.T("Файл, папка или участник", "File, folder or member"),ForeColor=muted,Font=fine,
                 Bounds=new Rectangle(17,54,300,19)});
             var box=new Panel{BackColor=bg,Bounds=new Rectangle(19,77,221,33)};
             box.Paint+=delegate(object sender,PaintEventArgs e){
@@ -108,7 +108,7 @@ namespace SpaceDrive {
                     g.DrawLine(pen,19.5f*s,18.5f*s,24*s,23*s);
                 }
             };
-            find=new TextBox{AccessibleName="Поиск по активности",MaxLength=255,Font=Face(10),BackColor=Surface.secondary,
+            find=new TextBox{AccessibleName=Lang.T("Поиск по активности", "Search activity"),MaxLength=255,Font=Face(10),BackColor=Surface.secondary,
                 ForeColor=ink,BorderStyle=BorderStyle.None,Bounds=new Rectangle(33,7,180,20)};
             box.Click+=delegate{find.Focus();};
             find.Enter+=delegate{box.Invalidate();};
@@ -121,10 +121,10 @@ namespace SpaceDrive {
             };
             find.TextChanged+=delegate{Filter(true);};
             box.Controls.Add(find);recent.Controls.Add(box);
-            others=btn("Только другие",248,77,129);
+            others=btn(Lang.T("Только другие", "Others only"),248,77,129);
             others.Click+=delegate{
                 skipSelf=!skipSelf;
-                others.Text=skipSelf?"✓  Без меня":"Только другие";
+                others.Text=skipSelf?Lang.T("✓  Без меня", "✓  Exclude me"):Lang.T("Только другие", "Others only");
                 others.BackColor=skipSelf?Surface.blue:Surface.secondary;
                 Filter(true);
             };
@@ -138,8 +138,8 @@ namespace SpaceDrive {
             recent.Controls.Add(noMatch);
             range=new Label{Bounds=new Rectangle(17,498,159,32),ForeColor=muted,Font=fine,TextAlign=ContentAlignment.MiddleLeft};
             recent.Controls.Add(range);
-            prev=btn("‹  Новее",188,498,91);
-            next=btn("Старее  ›",286,498,91);
+            prev=btn(Lang.T("‹  Новее", "‹  Newer"),188,498,91);
+            next=btn(Lang.T("Старее  ›", "Older  ›"),286,498,91);
             prev.Click+=delegate{offset=Math.Max(0,offset-Page);PaintResults();};
             next.Click+=delegate{if(offset+Page<filtered.Length)offset+=Page;PaintResults();};
             recent.ResumeLayout();

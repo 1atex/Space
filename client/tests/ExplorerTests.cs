@@ -87,12 +87,15 @@ namespace SpaceDrive {
                 Check(Query(b,Verb.Favorite,dir+"а",true)==1,"add favorite");
                 Check(Query(b,Verb.Favorite,file,false)==0&&Query(b,Verb.Versions,dir,true)==0,"file/folder");
                 Check(Query(b,Verb.Watch,dir,true)==1&&Query(b,Verb.Watch,file,false)==1,"subscriptions");
+                Check(Query(b,Verb.NotifyReady,dir,true)==1&&Query(b,Verb.NotifyReady,file,false)==0,"ready folders only");
+                Check(Query(b,Verb.NotifyReady,@"X:\Архив",true)==0,"ready denies readers");
                 Check(Query(b,Verb.Versions,file,false)==1&&Query(b,Verb.History,file,false)==0,"editor");
                 Check(Query(b,Verb.Versions,@"X:\Архив\Отчёт.docx",false)==0,"reader");
                 Check(Query(b,Verb.Watch,@"X:\Чужая",true)==0&&Query(b,Verb.Favorite,@"X:\WS",true)==0,"mount");
                 Check(Query(b,Verb.Watch,@"X:\Команда\..\foo.zip",false)==0&&Query(b,Verb.Watch,@"C:\local",true)==0,"invalid path");
                 storage.Offline=true;
                 Check(Query(b,Verb.Versions,file,false)==0,"offline");
+                Check(Query(b,Verb.NotifyReady,dir,true)==0,"ready offline");
             }
         }
         static void Capture(Form form,string output,string filename,bool wait){

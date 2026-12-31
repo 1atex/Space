@@ -36,7 +36,7 @@ namespace SpaceDrive {
             bool on=count>0;
             if(on==unread)return;
             unread=on;
-            Alerts.AccessibleName=on?"Есть новые уведомления":"Центр уведомлений";
+            Alerts.AccessibleName=on?Lang.T("Есть новые уведомления", "New notifications"):Lang.T("Центр уведомлений", "Notification center");
             hints.SetToolTip(Alerts,Alerts.AccessibleName);Alerts.Invalidate();
         }
         void DrawBadge(object sender,PaintEventArgs e){
@@ -47,18 +47,18 @@ namespace SpaceDrive {
         }
     }
     internal sealed class NoticeOptions:Surface {
-        readonly CheckBox[] options=new CheckBox[5];
-        internal int Mask {get{int n=0;for(int i=0;i<5;i++)if(!options[i].Checked)n|=1<<i;return n;}}
-        internal NoticeOptions(int mask):base(440){
-            LabelAt("Что показывать",26,108,390,36,16,true);
-            string[] labels={"Изменения файлов и папок","Участники и доступ","Ошибки передачи","Скачивания по ссылке","Мало места в папке"};
-            for(int i=0;i<5;i++){
+        readonly CheckBox[] options=new CheckBox[6];
+        internal int Mask {get{int n=0;for(int i=0;i<options.Length;i++)if(!options[i].Checked)n|=1<<i;return n;}}
+        internal NoticeOptions(int mask):base(476){
+            LabelAt(Lang.T("Что показывать", "What to show"),26,108,390,36,16,true);
+            string[] labels={Lang.T("Изменения файлов и папок", "File and folder changes"),Lang.T("Участники и доступ", "Members and access"),Lang.T("Ошибки передачи", "Transfer errors"),Lang.T("Скачивания по ссылке", "Link downloads"),Lang.T("Мало места в папке", "Low folder space"),Lang.T("Готовность папок","Folder ready")};
+            for(int i=0;i<options.Length;i++){
                 options[i]=new CheckBox{Checked=(mask&(1<<i))==0,Bounds=new Rectangle(28,153+i*36,392,32),Text=labels[i]};
                 Controls.Add(options[i]);
             }
-            LabelAt("Для этого аккаунта на всех устройствах",26,334,398,27,9).ForeColor=muted;
-            Btn("Отмена",26,378,185).DialogResult=DialogResult.Cancel;
-            Btn("Сохранить",221,378,201,true).DialogResult=DialogResult.OK;
+            LabelAt(Lang.T("Для этого аккаунта на всех устройствах", "Applies to this account on all devices"),26,370,398,27,9).ForeColor=muted;
+            Btn(Lang.T("Отмена", "Cancel"),26,414,185).DialogResult=DialogResult.Cancel;
+            Btn(Lang.T("Сохранить", "Save"),221,414,201,true).DialogResult=DialogResult.OK;
         }
     }
     internal sealed class NotificationCenter:Surface {
@@ -70,16 +70,16 @@ namespace SpaceDrive {
         internal Action<Notice> Open;
         internal bool Archive;
         internal NotificationCenter():base(624){
-            LabelAt("Уведомления",25,105,390,36,16,true);
-            summary=LabelAt("Загрузка…",26,142,398,26,10);
-            rows=new ExplorerList("События",178,324,o=>{
+            LabelAt(Lang.T("Уведомления", "Notifications"),25,105,390,36,16,true);
+            summary=LabelAt(Lang.T("Загрузка…", "Loading…"),26,142,398,26,10);
+            rows=new ExplorerList(Lang.T("События", "Activity"),178,324,o=>{
                 var n=(Notice)o;return (n.id>page.seen?"●  ":"")+n.title;
             },o=>{var n=(Notice)o;return n.Time+"   "+(String.IsNullOrEmpty(n.detail)?n.path:n.detail);});
             Controls.Add(rows);
             rows.DoubleClick+=delegate{ShowItem();};
             rows.KeyDown+=delegate(object s,KeyEventArgs e){if(e.KeyCode==Keys.Enter){e.Handled=true;ShowItem();}};
-            latest=Btn("Свежие",26,514,106);older=Btn("Раньше",140,514,105);options=Btn("Настроить",253,514,169);
-            read=Btn("Прочитать все",26,566,396,true);
+            latest=Btn(Lang.T("Свежие", "Latest"),26,514,106);older=Btn(Lang.T("Раньше", "Older"),140,514,105);options=Btn(Lang.T("Настроить", "Settings"),253,514,169);
+            read=Btn(Lang.T("Прочитать все", "Mark all as read"),26,566,396,true);
             latest.Click+=delegate{Request(0,null);};
             older.Click+=delegate{Request(page.items.Last().id,null);};
             read.Click+=delegate{Request(0,new{action="read",through=page.items[0].id.ToString()});};
@@ -102,13 +102,13 @@ namespace SpaceDrive {
                 options.Enabled=true;read.Enabled=!Archive&&page.unread>0&&rows.Items.Count>0;
             }
         }
-        internal void Error(){summary.Text="Нет связи с сервером. Нажмите «Свежие».";Busy(false);}
+        internal void Error(){summary.Text=Lang.T("Нет связи с сервером. Нажмите «Свежие».", "Server unavailable. Select “Latest” to retry.");Busy(false);}
         internal void Render(NoticePage value,bool archive){
             var selected=rows.SelectedItem as Notice;
             int top=rows.TopIndex;
             bool same=page!=null&&archive==Archive&&page.items.Length>0&&value.items.Length>0&&page.items[0].id==value.items[0].id;
             page=value;Archive=archive;
-            summary.Text=archive?"Архив за последние 30 дней":page.items.Length==0?"Здесь пока нет событий":page.unread==0?"Всё прочитано":"Новых событий · "+(page.unread>=100?"99+":page.unread.ToString());
+            summary.Text=archive?Lang.T("Архив за последние 30 дней", "Last 30 days"):page.items.Length==0?Lang.T("Здесь пока нет событий", "No activity yet"):page.unread==0?Lang.T("Всё прочитано", "All caught up"):Lang.T("Новых событий · ", "New events · ")+(page.unread>=100?"99+":page.unread.ToString());
             rows.BeginUpdate();
             try{
                 rows.Items.Clear();rows.Items.AddRange(page.items);
@@ -136,7 +136,8 @@ namespace SpaceDrive {
                 using(var form=new NotificationCenter()){
                     inbox=form;
                     form.Open=n=>{
-                        if(!String.IsNullOrEmpty(n.path)&&ActivitySnapshot.Valid(n.path))
+                        if(n.kind==32&&fs!=null&&Shortcuts.Visible(n.path,fs.View)!=null)OpenReady(n.path);
+                        else if(!String.IsNullOrEmpty(n.path)&&ActivitySnapshot.Valid(n.path))
                             Locate(new ActivityEntry{Path=n.path,Action="create"},true);
                         else MessageBox.Show(form,n.detail+"\n"+n.Time,n.title,MessageBoxButtons.OK,MessageBoxIcon.Information);
                     };
@@ -172,7 +173,13 @@ namespace SpaceDrive {
                     var old=notices;notices=value.Summary();
                     if(old!=null&&inbox==null&&!editing&&value.items.Length>0){
                         var top=value.items[0];
-                        if(top.kind!=1&&top.id>value.seen&&(old.items.Length==0||top.id>old.items[0].id))Note(top.title,top.detail);
+                        if(top.kind!=1&&top.id>value.seen&&(old.items.Length==0||top.id>old.items[0].id)){
+                            Note(top.title,top.detail);
+                            if(top.kind==32&&fs!=null){
+                                var shown=Shortcuts.Visible(top.path,fs.View);
+                                if(shown!=null)activityTarget=p.drive+@":\"+shown;
+                            }
+                        }
                     }
                 }
                 if(inbox!=null){

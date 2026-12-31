@@ -10,12 +10,15 @@
 #include <new>
 static HMODULE instance;
 static LONG objects;
-static const CLSID cls={0x4fde6d7e,0x9587,0x4acc,{0xba,0x72,0xe2,0xbf,0xcf,0x9b,0x43,0x79}};
-static const CLSID pinCls={0xd8f80ff4,0x1927,0x4750,{0x93,0xea,0x79,0xa7,0x17,0xcc,0x3b,0x1f}};
-static const CLSID driveCls={0x2698b95c,0x9861,0x46aa,{0x90,0x75,0x60,0x14,0x99,0xe9,0xc0,0x75}};
-static const CLSID sendCls={0xa6bfa1b0,0xe9d2,0x44c7,{0xb0,0x63,0x32,0x0b,0x94,0xe9,0x41,0x34}};
-enum Action : DWORD {Root=0, Invite, Link, Access, Request, Pin, Auto, Cloud, Free, History, Create, Favorite, Watch, Versions, Send, Web, Share, Properties, Badge};
-static constexpr Action folders[]={Favorite,Watch,Invite,Link,Access,Request,Web,Pin,Auto,Cloud,Free,History,Properties};
+// Matches ExplorerBridge.MenuId. The command DLL can change without restarting Explorer.
+#define MENU_VERSION HIBYTE(SPACE_MAJOR),LOBYTE(SPACE_MAJOR),HIBYTE(SPACE_MINOR),LOBYTE(SPACE_MINOR),HIBYTE(SPACE_BUILD),LOBYTE(SPACE_BUILD)
+static const CLSID cls={0x4fde6d7e,0x9587,0x4acc,{0xba,0x72,MENU_VERSION}};
+static const CLSID pinCls={0xd8f80ff4,0x1927,0x4750,{0x93,0xea,MENU_VERSION}};
+static const CLSID driveCls={0x2698b95c,0x9861,0x46aa,{0x90,0x75,MENU_VERSION}};
+static const CLSID sendCls={0xa6bfa1b0,0xe9d2,0x44c7,{0xb0,0x63,MENU_VERSION}};
+static const CLSID overlayBase={0xa6bfa1b0,0xe9d2,0x44c7,{0xb0,0x63,0x32,0x0b,0x94,0xe9,0x41,0x34}};
+enum Action : DWORD {Root=0, Invite, Link, Access, Request, Pin, Auto, Cloud, Free, History, Create, Favorite, Watch, Versions, Send, Web, Share, Properties, Badge, NotifyReady};
+static constexpr Action folders[]={Favorite,Watch,NotifyReady,Invite,Link,Access,Request,Web,Pin,Auto,Cloud,Free,History,Properties};
 static constexpr Action files[]={Link,Share,Web,Versions,Watch,History,Properties};
 BOOL WINAPI DllMain(HMODULE h,DWORD reason,LPVOID) {
     if(reason==DLL_PROCESS_ATTACH)instance=h;
@@ -82,18 +85,24 @@ struct Command final : IExplorerCommand {
     ULONG STDMETHODCALLTYPE Release() override{LONG r=InterlockedDecrement(&refs);if(!r)delete this;return r;}
     STDMETHODIMP GetTitle(IShellItemArray* items, PWSTR* text) override{
         if(!text)return E_POINTER;
+        const bool en=setting(L"English")==1;
         if(op==Root){
-            static const PCWSTR names[]={L"Space",L"Space · Облако",L"Space · Отправка",L"Space · Пауза",L"Space · Ошибка",L"Space · В очереди",L"Space · На этом ПК",L"Space · Редактируется",L"Space · Часть в кеше"};
-            return SHStrDupW(names[query(items,pin,op)],text);
+            static const PCWSTR ru[]={L"Space",L"Space · Облако",L"Space · Отправка",L"Space · Пауза",L"Space · Ошибка",L"Space · В очереди",L"Space · На этом ПК",L"Space · Редактируется",L"Space · Часть в кеше"};
+            static const PCWSTR eng[]={L"Space",L"Space · Online only",L"Space · Uploading",L"Space · Paused",L"Space · Error",L"Space · Queued",L"Space · On this PC",L"Space · Editing",L"Space · Partially cached"};
+            return SHStrDupW((en?eng:ru)[query(items,pin,op)],text);
         }
-        if(op==Link&&pin)return SHStrDupW(L"Поделиться…",text);
-        if(op==Favorite&&query(items,pin,op)==2)return SHStrDupW(L"Убрать из избранного",text);
-        if(op==Watch&&!pin)return SHStrDupW(L"Уведомлять о файле",text);
-        static const PCWSTR names[]={L"Space",L"Пригласить людей",L"Скопировать ссылку",
+        if(op==Link&&pin)return SHStrDupW(en?L"Share…":L"Поделиться…",text);
+        if(op==Favorite&&query(items,pin,op)==2)return SHStrDupW(en?L"Remove from favorites":L"Убрать из избранного",text);
+        if(op==Watch&&!pin)return SHStrDupW(en?L"Notify about this file":L"Уведомлять о файле",text);
+        static const PCWSTR ru[]={L"Space",L"Пригласить людей",L"Скопировать ссылку",
             L"Управление доступом",L"Запросить файлы",L"Всегда на этом ПК",L"Автоматически",
             L"Только в облаке",L"Освободить место",L"История изменений",L"Создать общую папку",
-            L"В избранное",L"Уведомлять о файлах",L"Предыдущие версии",L"Отправить через Space Drop",L"Открыть в браузере",L"Поделиться…",L"Свойства Space"};
-        return SHStrDupW(names[op],text);
+            L"В избранное",L"Уведомлять о файлах",L"Предыдущие версии",L"Отправить через Space Drop",L"Открыть в браузере",L"Поделиться…",L"Свойства Space",L"Space",L"Сообщить о готовности"};
+        static const PCWSTR eng[]={L"Space",L"Invite people",L"Copy link",L"Manage access",L"Request files",
+            L"Always on this PC",L"Automatic",L"Online only",L"Free up space",L"History",L"Create shared folder",
+            L"Add to favorites",L"Notify about files",L"Previous versions",L"Send via Space Drop",L"Open in browser",L"Share…",L"Space properties",L"Space",L"Notify when ready"};
+        static_assert(ARRAYSIZE(eng)==NotifyReady+1 && ARRAYSIZE(ru)==ARRAYSIZE(eng));
+        return SHStrDupW((en?eng:ru)[op],text);
     }
     STDMETHODIMP GetIcon(IShellItemArray* items,PWSTR* out) override{
         if(!out)return E_POINTER;
@@ -106,11 +115,13 @@ struct Command final : IExplorerCommand {
     }
     STDMETHODIMP GetToolTip(IShellItemArray*,PWSTR* text) override{
         if(!text)return E_POINTER;
-        if(op==Pin)return SHStrDupW(L"Сохранить папку для чтения без интернета",text);
-        if(op==Favorite)return SHStrDupW(L"Быстрый доступ через значок Space у часов",text);
-        if(op==Watch)return SHStrDupW(L"Уведомления о появлении или изменении файла",text);
-        if(op==Versions)return SHStrDupW(L"Восстановить предыдущую версию отдельной копией",text);
-        if(op==Link&&!pin)return SHStrDupW(L"Ссылка на 7 дней для участников с доступом к папке",text);
+        const bool en=setting(L"English")==1;
+        if(op==Pin)return SHStrDupW(en?L"Keep a read-only copy of this folder offline":L"Сохранить папку для чтения без интернета",text);
+        if(op==Favorite)return SHStrDupW(en?L"Open quickly from the Space tray icon":L"Быстрый доступ через значок Space у часов",text);
+        if(op==Watch)return SHStrDupW(en?L"Get alerts for new or changed files":L"Уведомления о появлении или изменении файла",text);
+        if(op==Versions)return SHStrDupW(en?L"Restore a previous version as a separate copy":L"Восстановить предыдущую версию отдельной копией",text);
+        if(op==Link&&!pin)return SHStrDupW(en?L"A 7-day link for people with folder access":L"Ссылка на 7 дней для участников с доступом к папке",text);
+        if(op==NotifyReady)return SHStrDupW(en?L"Notify people when files finish uploading":L"Уведомить участников, когда все файлы загрузятся",text);
         *text=nullptr;return E_NOTIMPL;
     }
     STDMETHODIMP GetCanonicalName(GUID* id) override{
@@ -268,9 +279,9 @@ STDAPI DllGetClassObject(REFCLSID id,REFIID iid,void** p){
     *p=nullptr;
     if(id==sendCls)return send.QueryInterface(iid,p);
     CLSID base=id;
-    base.Data1=sendCls.Data1;
-    DWORD delta=id.Data1-sendCls.Data1;
-    if(base==sendCls&&delta>=1&&delta<=ARRAYSIZE(badges))return badges[delta-1].QueryInterface(iid,p);
+    base.Data1=overlayBase.Data1;
+    DWORD delta=id.Data1-overlayBase.Data1;
+    if(base==overlayBase&&delta>=1&&delta<=ARRAYSIZE(badges))return badges[delta-1].QueryInterface(iid,p);
     if(id==driveCls)return drives.QueryInterface(iid,p);
     if(id==pinCls)return folders.QueryInterface(iid,p);
     return id==cls?files.QueryInterface(iid,p):CLASS_E_CLASSNOTAVAILABLE;

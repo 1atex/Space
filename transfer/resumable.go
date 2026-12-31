@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"hash"
 	"io"
 	"net/http"
 	"os"
@@ -296,6 +298,21 @@ func (g *gateway) appendChunk(r *http.Request, j *job, off int64) int {
 	}
 	v := j.state
 	n := r.ContentLength
+	body := io.Reader(r.Body)
+	var checksum hash.Hash
+	var expected []byte
+	if values := r.Header.Values("X-Space-Chunk-SHA256"); len(values) != 0 {
+		if len(values) != 1 || len(values[0]) != base64.StdEncoding.EncodedLen(sha256.Size) {
+			return 400
+		}
+		var err error
+		expected, err = base64.StdEncoding.Strict().DecodeString(values[0])
+		if err != nil || len(expected) != sha256.Size {
+			return 400
+		}
+		checksum = sha256.New()
+		body = io.TeeReader(body, checksum)
+	}
 	f, err := os.OpenFile(s.file(v.ID, ".part"), os.O_RDWR, 0600)
 	if err != nil {
 		return 500
@@ -309,7 +326,7 @@ func (g *gateway) appendChunk(r *http.Request, j *job, off int64) int {
 			if _, err = f.ReadAt(disk[:k], off); err != nil {
 				return 500
 			}
-			if _, err = io.ReadFull(r.Body, wire[:k]); err != nil {
+			if _, err = io.ReadFull(body, wire[:k]); err != nil {
 				return 400
 			}
 			if !bytes.Equal(disk[:k], wire[:k]) {
@@ -317,6 +334,9 @@ func (g *gateway) appendChunk(r *http.Request, j *job, off int64) int {
 			}
 			off += k
 			n -= k
+		}
+		if checksum != nil && !bytes.Equal(checksum.Sum(nil), expected) {
+			return 422
 		}
 		return 200
 	}
@@ -332,12 +352,16 @@ func (g *gateway) appendChunk(r *http.Request, j *job, off int64) int {
 	if _, err = f.Seek(off, io.SeekStart); err != nil {
 		return 500
 	}
-	if _, err = io.CopyN(f, r.Body, n); err != nil {
+	if _, err = io.CopyN(f, body, n); err != nil {
 		_ = f.Truncate(off)
 		if _, ok := err.(*os.PathError); ok {
 			return 507
 		}
 		return 400
+	}
+	if checksum != nil && !bytes.Equal(checksum.Sum(nil), expected) {
+		_ = f.Truncate(off)
+		return 422
 	}
 	if f.Truncate(off+n) != nil || f.Sync() != nil {
 		_ = f.Truncate(off)

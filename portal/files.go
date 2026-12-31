@@ -88,11 +88,20 @@ func findFiles(r *http.Request, c credentials, p string, one bool) ([]fileItem, 
 	return davItems(r, c, p, one, false)
 }
 func davItems(r *http.Request, c credentials, p string, one, strict bool) ([]fileItem, error) {
+	return readDAVItems(r, c, p, one, strict, nil)
+}
+
+// Batch verification consumes version tags as they arrive, without retaining or
+// sorting an entire second copy of the directory.
+func readDAVItems(r *http.Request, c credentials, p string, one, strict bool, visit func(string, fileItem, string)) ([]fileItem, error) {
 	depth := "1"
 	if one {
 		depth = "0"
 	}
 	prop := "<D:propfind xmlns:D=\"DAV:\"><D:prop><D:resourcetype/><D:getcontentlength/><D:getlastmodified/></D:prop></D:propfind>"
+	if visit != nil {
+		prop = `<D:propfind xmlns:D="DAV:"><D:prop><D:resourcetype/><D:getcontentlength/><D:getetag/></D:prop></D:propfind>`
+	}
 	res, e := davRequest(r, c, "PROPFIND", p, strings.NewReader(prop), map[string]string{"Depth": depth, "Content-Type": "application/xml; charset=utf-8"})
 	if e != nil {
 		return nil, e
@@ -128,6 +137,7 @@ func davItems(r *http.Request, c credentials, p string, one, strict bool) ([]fil
 				Folder   *struct{} `xml:"prop>resourcetype>collection"`
 				Size     string    `xml:"prop>getcontentlength"`
 				Modified string    `xml:"prop>getlastmodified"`
+				ETag     string    `xml:"prop>getetag"`
 			} `xml:"propstat"`
 		}
 		if e = dec.DecodeElement(&entry, &node); e != nil {
@@ -167,6 +177,10 @@ func davItems(r *http.Request, c credentials, p string, one, strict bool) ([]fil
 			if strict {
 				seen[fp] = true
 			}
+			if visit != nil {
+				visit(fp, f, s.ETag)
+				break
+			}
 			if tm, e := http.ParseTime(s.Modified); e == nil {
 				f.Modified = tm.UnixMilli()
 			}
@@ -180,7 +194,7 @@ func davItems(r *http.Request, c credentials, p string, one, strict bool) ([]fil
 	if strict && !self {
 		return nil, upstreamError(502)
 	}
-	if !root || one && len(entries) != 1 {
+	if !root || one && visit == nil && len(entries) != 1 {
 		return nil, upstreamError(502)
 	}
 	sort.Slice(entries, func(i, j int) bool {

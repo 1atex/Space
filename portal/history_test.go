@@ -132,7 +132,7 @@ func historyCall(t *testing.T, op, id string, want int) map[string]any {
 	w := httptest.NewRecorder()
 	e := historyAPI(w, r, credentials{u: "fixture", p: "test"}, op, map[string]any{"id": id})
 	if e != nil {
-		fail(w, e)
+		fail(w, r, e)
 	}
 	if w.Code != want {
 		t.Fatalf("%s got %d want %d %v", op, w.Code, want, w.Body.String())
@@ -148,7 +148,7 @@ func delBrowser(t *testing.T, p string, expect int) {
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("POST", "/_space/api/delete", nil)
 	if e := files(w, r, "delete", credentials{u: "fixture", p: "test"}, map[string]any{"path": p}); e != nil {
-		fail(w, e)
+		fail(w, r, e)
 	}
 	if w.Code != expect {
 		t.Fatalf("delete: %d != %d (%s)", w.Code, expect, w.Body.String())

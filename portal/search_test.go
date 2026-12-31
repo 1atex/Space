@@ -33,7 +33,7 @@ func runSearch(t *testing.T, who, q, cursor string, want int) searchReply {
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", apiPrefix+"search?q="+url.QueryEscape(q)+"&cursor="+url.QueryEscape(cursor), nil)
 	if e := searchAPI(w, r, credentials{u: who, p: "mock"}); e != nil {
-		fail(w, e)
+		fail(w, r, e)
 	}
 	if w.Code != want {
 		t.Fatalf("status %d expected %d, %s", w.Code, want, w.Body.String())
@@ -183,7 +183,7 @@ func TestSearchAPIAuthentication(t *testing.T) {
 		}
 		w := httptest.NewRecorder()
 		if e := handleAPI(w, r); e != nil {
-			fail(w, e)
+			fail(w, r, e)
 		}
 		if w.Code != tc.want || strings.Contains(w.Body.String(), "voice.flac") != (tc.want == 200) {
 			t.Fatalf("expected %d, got %d %s", tc.want, w.Code, w.Body.String())

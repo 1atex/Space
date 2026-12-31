@@ -46,7 +46,7 @@ namespace SpaceDrive {
                         using(var dst=await request.GetRequestStreamAsync())await dst.WriteAsync(body,0,body.Length,cancel);
                         using(var response=(HttpWebResponse)await request.GetResponseAsync())
                         using(var src=new StreamReader(response.GetResponseStream(),Encoding.UTF8)){
-                            if(response.StatusCode!=HttpStatusCode.OK||response.ContentLength>8192)throw new IOException("Сервер не подтвердил подключение.");
+                            if(response.StatusCode!=HttpStatusCode.OK||response.ContentLength>8192)throw new IOException(Lang.T("Сервер не подтвердил подключение.", "The server did not confirm the connection."));
                             char[] chars=new char[8193];
                             int n=await src.ReadBlockAsync(chars,0,chars.Length);
                             if(n>8192)throw new InvalidDataException();
@@ -55,7 +55,7 @@ namespace SpaceDrive {
                     }catch(WebException ex){
                         if(ex.Response!=null)ex.Response.Close();
                         cancel.ThrowIfCancellationRequested();
-                        throw new IOException("Не удалось подключиться. Проверьте сеть и повторите вход.");
+                        throw new IOException(Lang.T("Не удалось подключиться. Проверьте сеть и повторите вход.", "Could not connect. Check the network and sign in again."));
                     }
                 }
             }
@@ -68,7 +68,7 @@ namespace SpaceDrive {
                 !System.Text.RegularExpressions.Regex.IsMatch(start.code,@"\A[0-9]{6}\z"))throw new InvalidDataException();
             cancel.ThrowIfCancellationRequested();
             code(start.code);
-            Program.Open("https://"+server+"/space/connect.html#"+start.id);
+            Program.Open("https://"+server+"/space/connect.html"+Lang.WebQuery+"#"+start.id);
             var end=DateTime.UtcNow.AddMinutes(5);
             while(DateTime.UtcNow<end){
                 await Task.Delay(1700,cancel);
@@ -77,7 +77,7 @@ namespace SpaceDrive {
                 if(String.IsNullOrWhiteSpace(result.username)||String.IsNullOrEmpty(result.credential)||
                    !result.credential.StartsWith(Prefix,StringComparison.Ordinal))throw new InvalidDataException();
                 if(!String.IsNullOrEmpty(p.username)&&result.username!=p.username)
-                    throw new IOException("В браузере выполнен вход под другим логином. Выберите "+p.username+".");
+                    throw new IOException(Lang.T("В браузере выполнен вход под другим логином. Выберите ", "A different account is signed in to the browser. Choose ")+p.username+".");
                 var account=await Task.Run(delegate{
                     var profile=AccountApi.Fetch(server,result.username,result.credential,false);
                     new Dav(server,result.username,result.credential).List("/");
@@ -87,7 +87,7 @@ namespace SpaceDrive {
                 p.server=server;p.username=result.username;p.secret=Program.Protect(result.credential);
                 return account;
             }
-            throw new IOException("Время подключения истекло. Повторите вход.");
+            throw new IOException(Lang.T("Время подключения истекло. Повторите вход.", "Connection timed out. Sign in again."));
         }
     }
 }

@@ -20,7 +20,7 @@ function New-TestImage([string]$Directory, [string]$Resource, [bool]$Next, [stri
         '/r:System.Web.Extensions.dll','/r:System.Security.dll', '/codepage:65001')
     if ($Next) { $options += '/define:NEXT' }
     if ($Resource) { $options += "/resource:$Resource,update-key.xml" }
-    $options += (Join-Path $client 'Updater.cs'), (Join-Path $client 'UpdateVerification.cs'),
+    $options += (Join-Path $client 'Lang.cs'), (Join-Path $client 'Updater.cs'), (Join-Path $client 'UpdateVerification.cs'),
         (Join-Path $PSScriptRoot 'UpdateFixture.cs')
     & $compiler @options | Out-Host
     if ($LASTEXITCODE) { throw "Compiler failed for $Directory." }

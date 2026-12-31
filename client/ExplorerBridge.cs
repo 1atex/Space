@@ -11,20 +11,28 @@ namespace SpaceDrive {
     // The native menu only asks this message-only window about one selected item.
     // No password, link, path list or upload session is written to the registry.
     internal sealed class ExplorerBridge : NativeWindow,IDisposable {
-        const string ClassId="{4FDE6D7E-9587-4ACC-BA72-E2BFCF9B4379}";
-        const string PinId="{D8F80FF4-1927-4750-93EA-79A717CC3B1F}";
-        const string DriveId="{2698B95C-9861-46AA-9075-601499E9C075}";
+        // Explorer can cache class factories until sign-out. Give each release its
+        // own menu classes, while keeping machine-wide overlay identifiers stable.
+        internal static string MenuId(string prefix){
+            var version=Assembly.GetExecutingAssembly().GetName().Version;
+            return prefix+version.Major.ToString("X4")+version.Minor.ToString("X4")+version.Build.ToString("X4")+"}";
+        }
+        static readonly string ClassId=MenuId("{4FDE6D7E-9587-4ACC-BA72-");
+        static readonly string PinId=MenuId("{D8F80FF4-1927-4750-93EA-");
+        static readonly string DriveId=MenuId("{2698B95C-9861-46AA-9075-");
+        static readonly string SendId=MenuId("{A6BFA1B0-E9D2-44C7-B063-");
         const string DriveCommand=@"Software\Classes\Drive\shell\SpaceDrive.Create";
-        const string DriveServer=@"Software\Classes\CLSID\"+DriveId+@"\InprocServer32";
+        static readonly string DriveServer=@"Software\Classes\CLSID\"+DriveId+@"\InprocServer32";
+        static readonly string SendServer=@"Software\Classes\CLSID\"+SendId+@"\InprocServer32";
         const string Settings=@"Software\SpaceDrive\Explorer";
         const string Command=@"Software\Classes\*\shell\SpaceDrive.Share";
-        const string Server=@"Software\Classes\CLSID\"+ClassId+@"\InprocServer32";
+        static readonly string Server=@"Software\Classes\CLSID\"+ClassId+@"\InprocServer32";
         const string PinCommand=@"Software\Classes\Directory\shell\SpaceDrive.Pin";
-        const string PinServer=@"Software\Classes\CLSID\"+PinId+@"\InprocServer32";
+        static readonly string PinServer=@"Software\Classes\CLSID\"+PinId+@"\InprocServer32";
         readonly Storage storage;
         readonly SpaceFs volume;
         readonly string drive;
-        internal enum Verb { Root, Invite, Link, Access, Request, Pin, Auto, Cloud, Free, History, Create, Favorite, Watch, Versions, Send, Web, Share, Properties, Badge }
+        internal enum Verb { Root, Invite, Link, Access, Request, Pin, Auto, Cloud, Free, History, Create, Favorite, Watch, Versions, Send, Web, Share, Properties, Badge, NotifyReady }
         const string SendCommand=@"Software\Classes\*\shell\SpaceDrive.Send";
         readonly Func<string,string> editor;
         readonly Func<string,bool> favorite;
@@ -99,15 +107,22 @@ namespace SpaceDrive {
                         key.SetValue("Window",Handle.ToInt32());
                         key.SetValue("Process",System.Diagnostics.Process.GetCurrentProcess().Id);
                         key.SetValue("Letter",(int)letter[0]);
+                        key.SetValue("English",Lang.English?1:0);
                     }
                     Register(root,dll,Server,Command,ClassId);
                     Register(root,dll,PinServer,PinCommand,PinId);
                     Register(root,dll,DriveServer,DriveCommand,DriveId);
-                    Register(root,dll,OverlaySetup.Server(0),SendCommand,OverlaySetup.Id(0));
+                    Register(root,dll,SendServer,SendCommand,SendId);
                     for(int i=1;i<=6;i++)Register(root,dll,OverlaySetup.Server(i),null,OverlaySetup.Id(i));
                 }
                 SHChangeNotify(0x08000000,0,IntPtr.Zero,IntPtr.Zero);
             }catch{Dispose();throw;}
+        }
+        internal void RefreshLanguage(){
+            using(var root=RegistryKey.OpenBaseKey(RegistryHive.CurrentUser,RegistryView.Registry64))
+            using(var key=root.CreateSubKey(Settings))
+                key.SetValue("English",Lang.English?1:0);
+            SHChangeNotify(0x08000000,0,IntPtr.Zero,IntPtr.Zero);
         }
         internal int State(string path,bool folder){
             int transfer=folder?1:storage.LinkState(path);
@@ -134,7 +149,7 @@ namespace SpaceDrive {
                 bool create=op==Verb.Create;
                 bool send=op==Verb.Send;
                 if(d.Bytes==IntPtr.Zero || d.Length<(create?6:folder||send?8:12) || d.Length>16384 || (d.Length&1)!=0)return;
-                if((int)op>(int)Verb.Badge||invoke&&(op==Verb.Root||op==Verb.Badge))return;
+                if((int)op>(int)Verb.NotifyReady||invoke&&(op==Verb.Root||op==Verb.Badge))return;
                 if(!folder&&op!=Verb.Root&&op!=Verb.Link&&op!=Verb.History&&op!=Verb.Watch&&op!=Verb.Versions&&!send&&op!=Verb.Properties&&op!=Verb.Web&&op!=Verb.Badge&&op!=Verb.Share)return;
                 if(folder&&(op==Verb.Versions||send||op==Verb.Share))return;
                 if(!owner&&(op==Verb.History||op==Verb.Request))return;
@@ -155,7 +170,7 @@ namespace SpaceDrive {
                     // subfolder selection to its parent for an invite or ACL.
                     if((op==Verb.Invite||op==Verb.Access)&&relative.LastIndexOf('/')>0)return;
                 }
-                if(op==Verb.Versions&&(storage.Offline||!storage.CanWrite(relative)))return;
+                if((op==Verb.Versions||op==Verb.NotifyReady)&&(storage.Offline||!storage.CanWrite(relative)))return;
                 int state=op==Verb.Root||op==Verb.Badge?State(relative,folder):folder||send?1:storage.LinkState(relative);
                 if(op==Verb.Favorite&&favorite!=null&&favorite(relative))state=2;
                 if(invoke && state>0){
@@ -176,7 +191,8 @@ namespace SpaceDrive {
                 using(var root=RegistryKey.OpenBaseKey(RegistryHive.CurrentUser,RegistryView.Registry64)){
                     root.DeleteSubKey(Command,false);
                     root.DeleteSubKey(SendCommand,false);
-                    for(int i=0;i<=6;i++)root.DeleteSubKey(OverlaySetup.Server(i),false);
+                    root.DeleteSubKey(SendServer,false);
+                    for(int i=1;i<=6;i++)root.DeleteSubKey(OverlaySetup.Server(i),false);
                     root.DeleteSubKey(DriveCommand,false);
                     root.DeleteSubKey(DriveServer,false);
                     root.DeleteSubKey(PinCommand,false);

@@ -31,7 +31,7 @@ namespace SpaceDrive {
             var conflict=Interlocked.Exchange(ref conflictNotice,null);
             if(conflict!=null){
                 string shown=fs.View.Show(conflict).TrimStart('/').Replace('/','\\');
-                Note("Сохранены обе версии",shown);
+                Note(Lang.T("Сохранены обе версии", "Both versions saved"),shown);
                 try{activityTarget=Path.GetDirectoryName(p.drive+@":\"+shown);}catch(Exception){activityTarget=null;}
             }
             if(announcing||now<retryAfter)return;
@@ -56,7 +56,7 @@ namespace SpaceDrive {
         void SearchDisk(){
             if(search!=null&&!search.IsDisposed){search.Activate();return;}
             var live=feed==null?null:feed.Latest;
-            if(host==null||storage==null||storage.Offline||live==null){Note("Space","Для поиска дождитесь подключения к диску.");return;}
+            if(host==null||storage==null||storage.Offline||live==null){Note("Space",Lang.T("Для поиска дождитесь подключения к диску.", "Wait for the drive to connect before searching."));return;}
             searchPolicy=live.Policy;
             var window=search=new DiskSearch(p,fs.View,delegate(ActivityEntry hit){
                 var current=feed==null?null:feed.Latest;

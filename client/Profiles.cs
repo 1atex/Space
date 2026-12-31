@@ -33,7 +33,7 @@ namespace SpaceDrive {
         }
         internal static void Save(string file,List<Profile> profiles,Profile next){
             var all=new[]{next}.Concat(profiles.Where(x=>!Same(x,next))).ToArray();
-            if(all.Length>Limit)throw new IOException("Сохранено 16 подключений. Уберите один аккаунт из списка.");
+            if(all.Length>Limit)throw new IOException(Lang.T("Сохранено 16 подключений. Уберите один аккаунт из списка.", "16 connections saved. Remove an account first."));
             foreach(var p in all)p.Validate();
             var raw=Encoding.UTF8.GetBytes(Program.Json.Serialize(all));
             string temp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
@@ -58,15 +58,15 @@ namespace SpaceDrive {
         readonly Button use,forget;
         internal Profile Selected;
         internal ServerChooser(string file,List<Profile> saved):base(552){
-            LabelAt("Серверы и аккаунты",25,106,400,40,16,true);
-            LabelAt("Одновременно работает один диск. У каждого аккаунта своя очередь и свой кеш.",26,147,394,48);
-            rows=new ExplorerList("Сохранённые подключения",201,216,
-                x=>((Profile)x).server,x=>((Profile)x).username+(x==saved[0]?"    ·    Текущий диск":""));
+            LabelAt(Lang.T("Серверы и аккаунты", "Servers and accounts"),25,106,400,40,16,true);
+            LabelAt(Lang.T("Одновременно работает один диск. У каждого аккаунта своя очередь и свой кеш.", "One drive can be active at a time. Each account has its own queue and cache."),26,147,394,48);
+            rows=new ExplorerList(Lang.T("Сохранённые подключения", "Saved connections"),201,216,
+                x=>((Profile)x).server,x=>((Profile)x).username+(x==saved[0]?Lang.T("    ·    Текущий диск", "    ·    Current drive"):""));
             Controls.Add(rows);
             rows.Items.AddRange(saved.Cast<object>().ToArray());
-            forget=Btn("Забыть",26,432,124);
-            use=Btn("Подключить",160,432,262,true);
-            Btn("Добавить сервер или аккаунт",26,488,396).Click+=delegate{
+            forget=Btn(Lang.T("Забыть", "Forget"),26,432,124);
+            use=Btn(Lang.T("Подключить", "Connect"),160,432,262,true);
+            Btn(Lang.T("Добавить сервер или аккаунт", "Add server or account"),26,488,396).Click+=delegate{
                 Selected=null;DialogResult=DialogResult.OK;
             };
             rows.SelectedIndexChanged+=delegate{use.Enabled=forget.Enabled=rows.SelectedIndex>0;};
@@ -77,14 +77,14 @@ namespace SpaceDrive {
             forget.Click+=delegate{
                 var old=rows.SelectedItem as Profile;
                 if(old==null||old==saved[0])return;
-                if(MessageBox.Show(this,"Забыть вход "+old.username+" на "+old.server+"?\nКеш и очередь на ПК останутся. Для отзыва устройства откройте его настройки на сайте.",
+                if(MessageBox.Show(this,Lang.T("Забыть вход ", "Forget account ")+old.username+Lang.T(" на ", " on ")+old.server+Lang.T("?\nКеш и очередь на ПК останутся. Для отзыва устройства откройте его настройки на сайте.", "?\nThis PC will keep the cache and queue. Revoke the device in the web settings."),
                     "Space",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
                 try{
                     int n=rows.SelectedIndex;
                     ProfileList.Save(file,saved.Where(x=>x!=old).ToList(),saved[0]);
                     saved.Remove(old);rows.Items.RemoveAt(n);
                     rows.SelectedIndex=Math.Min(n,saved.Count-1);
-                }catch(Exception){MessageBox.Show(this,"Не удалось обновить список подключений.","Space");}
+                }catch(Exception){MessageBox.Show(this,Lang.T("Не удалось обновить список подключений.", "Could not update the connection list."),"Space");}
             };
         }
     }
@@ -97,7 +97,7 @@ namespace SpaceDrive {
         }
         async void Profiles(){
             if(editing||exiting)return;
-            if(SwitchBusy()){Note("Подключения","Дождитесь окончания передачи или обновления и отмените выключение ПК, если оно запланировано.");return;}
+            if(SwitchBusy()){Note(Lang.T("Подключения", "Connections"),Lang.T("Дождитесь окончания передачи или обновления и отмените выключение ПК, если оно запланировано.", "Wait for transfers or updates to finish and cancel any scheduled shutdown."));return;}
             editing=true;
             try{
                 var file=Path.Combine(Program.Root,"accounts.bin");
@@ -128,7 +128,7 @@ namespace SpaceDrive {
                 if(exiting)return;
                 next.drive=p.drive;next.Validate();
                 if(SwitchBusy()||(fs!=null&&!fs.ReserveUpdate())){
-                    MessageBox.Show("Закройте файлы на диске и дождитесь завершения всех передач. Текущий диск подключён.","Space");
+                    MessageBox.Show(Lang.T("Закройте файлы на диске и дождитесь завершения всех передач. Текущий диск подключён.", "Close files on the drive and wait for all transfers to finish. Your current drive is still connected."),"Space");
                     return;
                 }
                 try{
@@ -141,11 +141,11 @@ namespace SpaceDrive {
                 readyVersion=null;requested=false;
                 nextCheck=retry=DateTime.MinValue;
                 Installation.UpdateState=Updater.ForServer(p.server)?"idle":"manual";
-                updateStatus="Автообновление включено";
+                updateStatus=Lang.T("Автообновление включено", "Auto-update on");
                 firstOpen=true;
                 Mount();
             }catch(Exception e){
-                if(!exiting)MessageBox.Show(e is IOException||e is UnauthorizedAccessException?e.Message:"Не удалось переключить подключение. Проверьте соединение и список аккаунтов.","Space");
+                if(!exiting)MessageBox.Show(e is IOException||e is UnauthorizedAccessException?e.Message:Lang.T("Не удалось переключить подключение. Проверьте соединение и список аккаунтов.", "Could not switch connections. Check your connection and account list."),"Space");
             }finally{editing=false;}
         }
     }

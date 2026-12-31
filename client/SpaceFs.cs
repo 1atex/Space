@@ -159,6 +159,7 @@ namespace SpaceDrive
 
         public override int ExceptionHandler(Exception ex)
         {
+            if (Storage.LocalDiskFull(ex)) return STATUS_DISK_FULL;
             var dav = ex as DavException;
             if (dav != null)
             {
@@ -602,8 +603,8 @@ namespace SpaceDrive
                 catch (Exception ex)
                 {
                     // Cleanup has no NTSTATUS return. Preserve the staged data and surface the error.
-                    lastError = ((flags & CleanupDelete) != 0 ? "Не удалось удалить объект" :
-                        "Не удалось поставить файл в очередь отправки") +
+                    lastError = ((flags & CleanupDelete) != 0 ? Lang.T("Не удалось удалить объект", "Could not delete item") :
+                        Lang.T("Не удалось поставить файл в очередь отправки", "Could not queue upload")) +
                         " (0x" + ExceptionHandler(ex).ToString("X8") + ").";
                 }
             }
@@ -621,7 +622,7 @@ namespace SpaceDrive
                 if (n.Writers == 0 && n.Dirty)
                 {
                     try { Commit(n); }
-                    catch (Exception) { lastError = "Не удалось завершить отправку. Сохраните локальный кэш."; }
+                    catch (Exception) { lastError = Lang.T("Не удалось завершить отправку. Сохраните локальный кэш.", "Could not finish upload. Keep the local cache."); }
                 }
                 Node current;
                 if (--n.Handles == 0 && nodes.TryGetValue(n.Path, out current) && current == n)

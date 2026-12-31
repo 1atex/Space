@@ -114,10 +114,10 @@ namespace SpaceDrive
         {
             get
             {
-                if (paused && countPending > 0) return "Отправка приостановлена · " + countPending;
+                if (paused && countPending > 0) return Lang.T("Отправка приостановлена · ", "Uploads paused · ") + countPending;
                 if (sending.Length != 0) return sending;
                 if (fetching.Length != 0) return fetching;
-                return countPending == 0 ? "Подключено" : "Локальных изменений: " + countPending;
+                return countPending == 0 ? Lang.T("Подключено", "Connected") : Lang.T("Локальных изменений: ", "Local changes: ") + countPending;
             }
         }
 
@@ -155,10 +155,10 @@ namespace SpaceDrive
             if (String.IsNullOrEmpty(path) || path[0] != '/' || Parent(path) == "/" ||
                 path.EndsWith("/", StringComparison.Ordinal) || path.Contains("//") ||
                 path.IndexOfAny(new char[] { '\\', '\r', '\n', '\0' }) >= 0)
-                throw new UnauthorizedAccessException("Создавайте файлы внутри доступной папки.");
+                throw new UnauthorizedAccessException(Lang.T("Создавайте файлы внутри доступной папки.", "Create files inside an accessible folder."));
             foreach (string part in path.Split('/'))
                 if (part == "." || part == "..") throw new UnauthorizedAccessException();
-            if (!CanWrite(path)) throw new UnauthorizedAccessException("Доступно только чтение.");
+            if (!CanWrite(path)) throw new UnauthorizedAccessException(Lang.T("Доступно только чтение.", "Read-only access."));
         }
         private void Check()
         {
@@ -193,12 +193,12 @@ namespace SpaceDrive
                     p.Confirmed = p.Submitted = p.Released;
                     p.NonLinear = !ready;
                     p.Modified = data.LastWriteTimeUtc;
-                    if (!ready) p.Problem = "Запись прервалась. Проверьте и сохраните файл заново: " + p.Path;
+                    if (!ready) p.Problem = Lang.T("Запись прервалась. Проверьте и сохраните файл заново: ", "Write interrupted. Check and save the file again: ") + p.Path;
                     pending.Add(path, p);
                 }
                 catch (Exception)
                 {
-                    recovery = "Не удалось восстановить часть очереди. Проверьте каталог " + cache;
+                    recovery = Lang.T("Не удалось восстановить часть очереди. Проверьте каталог ", "Some queued files could not be restored. Check ") + cache;
                 }
             }
         }
@@ -346,7 +346,7 @@ namespace SpaceDrive
         private void Unoccupied(string path, Pending except)
         {
             foreach (Pending p in pending.Values)
-                if (p != except && Below(p.Path, path)) throw new IOException("Файл ещё синхронизируется: " + p.Path);
+                if (p != except && Below(p.Path, path)) throw new IOException(Lang.T("Файл ещё синхронизируется: ", "File still syncing: ") + p.Path);
         }
 
         public void Mkdir(string path)
@@ -355,7 +355,7 @@ namespace SpaceDrive
             lock (gate)
             {
                 Check();
-                if (Find(path) != null) throw new IOException("Папка уже существует");
+                if (Find(path) != null) throw new IOException(Lang.T("Папка уже существует", "Folder already exists"));
                 string target = Child(Folder(Parent(path)), Leaf(path));
                 dav.Mkdir(target);
                 Invalidate(target);
@@ -418,7 +418,7 @@ namespace SpaceDrive
             string ext=Path.GetExtension(leaf);
             if(Utf8.GetByteCount(ext)>32||ext==leaf)ext="";
             string stem=leaf.Substring(0,leaf.Length-ext.Length);
-            string suffix=" (конфликт "+Guid.NewGuid().ToString("N").Substring(0,12)+")"+ext;
+            string suffix=Lang.T(" (конфликт ", " (conflict ")+Guid.NewGuid().ToString("N").Substring(0,12)+")"+ext;
             while(stem.Length>0&&Utf8.GetByteCount(stem+suffix)>255){
                 int n=stem.Length-1;
                 if(n>0&&Char.IsLowSurrogate(stem[n]))n--;
@@ -437,7 +437,7 @@ namespace SpaceDrive
                 Pending queued;
                 pending.TryGetValue(path, out queued);
                 if (queued != null && (!queued.Ready || queued.Uploading || queued.Rebuilding || queued.Cancelling))
-                    throw new IOException("Файл используется: " + path);
+                    throw new IOException(Lang.T("Файл используется: ", "File in use: ") + path);
                 Unoccupied(path, queued);
                 Unoccupied(newPath, queued);
                 Entry src = Find(path);
@@ -447,7 +447,7 @@ namespace SpaceDrive
                 Entry dst = Names.Equals(path, newPath) ? null : Find(target);
                 if (dst != null)
                 {
-                    if (!replace || dst.IsDir || src.IsDir) throw new IOException("Имя уже занято: " + target);
+                    if (!replace || dst.IsDir || src.IsDir) throw new IOException(Lang.T("Имя уже занято: ", "Name already in use: ") + target);
                     target = dst.Path;
                 }
                 bool localOnly = queued != null && queued.Fresh;
@@ -497,7 +497,7 @@ namespace SpaceDrive
             if (pending.TryGetValue(path, out p))
             {
                 if (create || p.Loading || p.Rebuilding || p.Cancelling || (p.Uploading && p.Stream == null))
-                    throw new IOException("Файл используется: " + path);
+                    throw new IOException(Lang.T("Файл используется: ", "File in use: ") + path);
                 if (p.Stream != null) return p;
                 if (p.Session != null) ResetStage(p);
                 if (p.Ready)
@@ -510,7 +510,7 @@ namespace SpaceDrive
             else
             {
                 Entry e = Find(path);
-                if (create && e != null) throw new IOException("Файл уже существует");
+                if (create && e != null) throw new IOException(Lang.T("Файл уже существует", "File already exists"));
                 if (!create && e == null && !(discard&&openedTag!=null)) throw new FileNotFoundException(path);
                 if (e != null && e.IsDir) throw new UnauthorizedAccessException(path);
                 string target = e == null ? Child(Folder(Parent(path)), Leaf(path)) : e.Path;
@@ -533,7 +533,7 @@ namespace SpaceDrive
                             dav.Download(target, p.Data, delegate(long n, long total)
                             {
                                 if (stopping) throw new OperationCanceledException();
-                                fetching = Progress("Загрузка", target, n, total);
+                                fetching = Progress(Lang.T("Загрузка", "Loading"), target, n, total);
                             });
                             RecordIncoming(target,e.Size);
                         }
@@ -571,6 +571,18 @@ namespace SpaceDrive
             lock (gate) { Edit(path, true, true); }
         }
 
+        internal static bool LocalDiskFull(Exception ex)
+        {
+            return ex is IOException && (ex.HResult == unchecked((int)0x80070070) ||
+                ex.HResult == unchecked((int)0x80070027));
+        }
+
+        private string DiskFullMessage()
+        {
+            return Lang.T("Нет места на ПК. Освободите место на ", "PC storage is full. Free up space on ") +
+                Path.GetPathRoot(cache) + Lang.T(" и повторите копирование.", " and copy the file again.");
+        }
+
         private void Change(Pending p, long offset, byte[] buffer, int count)
         {
             long before = p.Size;
@@ -598,9 +610,9 @@ namespace SpaceDrive
                 if (Local!=null && (p.Size>>28)>(before>>28)) Local.CheckVolume();
                 if (Streamable(p) && !p.Uploading) wake.Set();
             }
-            catch
+            catch (Exception ex)
             {
-                p.Problem = "Ошибка локальной записи. Файл не отправлен: " + p.Path;
+                p.Problem = LocalDiskFull(ex) ? DiskFullMessage() : Lang.T("Ошибка локальной записи. Файл не отправлен: ", "Local write failed. File not uploaded: ") + p.Path;
                 UpdateStatus();
                 throw;
             }
@@ -630,9 +642,9 @@ namespace SpaceDrive
                 Pending p;
                 if (!pending.TryGetValue(path, out p) || p.Stream == null) return;
                 try { p.Stream.Flush(true); }
-                catch
+                catch (Exception ex)
                 {
-                    p.Problem = "Не удалось записать файл на локальный диск: " + p.Path;
+                    p.Problem = LocalDiskFull(ex) ? DiskFullMessage() : Lang.T("Не удалось записать файл на локальный диск: ", "Could not write to local disk: ") + p.Path;
                     UpdateStatus();
                     throw;
                 }
@@ -653,16 +665,16 @@ namespace SpaceDrive
                     p.Stream = null;
                     if (p.Problem != null) throw new IOException(p.Problem);
                     if (p.Fresh && !p.NonLinear && p.Covered > 0 && p.Covered < p.Size)
-                        throw new IOException("Копирование не завершено.");
+                        throw new IOException(Lang.T("Копирование не завершено.", "Copy incomplete."));
                     File.Move(p.Marker, p.Id + ".queue");
                     p.Ready = true;
                     p.Attempts = 0;
                     p.Next = DateTime.UtcNow.AddMilliseconds(p.Session == null ? 1200 : 0);
                     wake.Set();
                 }
-                catch
+                catch (Exception ex)
                 {
-                    p.Problem = "Изменения не попали в очередь. Проверьте копию: " + p.Data;
+                    p.Problem = LocalDiskFull(ex) ? DiskFullMessage() : Lang.T("Изменения не попали в очередь. Проверьте копию: ", "Changes could not be queued. Check the copy: ") + p.Data;
                     UpdateStatus();
                     throw;
                 }
@@ -938,7 +950,7 @@ namespace SpaceDrive
                         Local.KeepPage(e,start,fresh.Bytes,length,false,grant);
                     fresh.CanPromote = !compact && Local != null && verified && !admit && pos == start;
                 }
-                if(fresh.Count!=length)throw new IOException("Размер файла изменился, откройте его заново.");
+                if(fresh.Count!=length)throw new IOException(Lang.T("Размер файла изменился, откройте его заново.", "File size changed. Reopen it."));
                 int copied=CopyPage(fresh,pos,buffer,at,remaining);
                 lock(gate)
                 {
@@ -1018,7 +1030,7 @@ namespace SpaceDrive
                         return saved;
                     }
                 }
-                if (Offline) throw new IOException("Откройте сохранённую копию заново.");
+                if (Offline) throw new IOException(Lang.T("Откройте сохранённую копию заново.", "Reopen the saved copy."));
                 while (done < needed)
                     done += ReadPage(e,offset+done,buffer,done,needed-done,grant);
             }

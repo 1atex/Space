@@ -11,8 +11,8 @@ namespace SpaceDrive
     {
         private readonly TcpListener server = new TcpListener(IPAddress.Loopback, 0);
         private readonly Thread worker;
-        public volatile int Version = 1, Code, Gets, Requests, GetCode;
-        public volatile bool ChangeDuringRead, Huge;
+        public volatile int Version = 1, Code = 0, Gets, Requests, GetCode = 0;
+        public volatile bool ChangeDuringRead = false, Huge = false;
         public volatile bool Media=false;
         public volatile int LastOffset, LastLength;
         private const int MediaLength=6*1024*1024;

@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.13.0 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
+  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.14.0 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
@@ -25,45 +25,68 @@
 
 <p align="center">
   <picture>
-    <source media="(max-width: 600px)" srcset="assets/readme/mobile.png">
-    <img src="assets/readme/web.png" width="100%" alt="Space finds a folder and three files across two shared locations">
+    <source media="(max-width: 600px)" srcset="assets/readme/mobile-en.png">
+    <img src="assets/readme/web-en.png" width="100%" alt="Shared folders and workspaces in Space">
   </picture>
 </p>
 
-<sub>Search in the web app with sample data. The current Windows and web interfaces are in Russian.</sub>
+<sub>My drive in the web app, with demo data.</sub>
 
-## Eco mode in 0.13.0
+## Notify people when a folder is ready
+
+Explorer can finish copying before the last file reaches the server. With Space 0.14.0, you can ask for one notification after the server verifies the versions of the files you selected.
+
+1. Copy your files to a shared folder and let Explorer finish. Close files you are editing.
+2. Right-click the folder and choose **Space → Notify when ready**. You can also select a folder in **Transfers → More**.
+3. Choose people who already have access. Keep Space running until delivery. Check progress under **Folder notifications** in the tray.
+4. Recipients can open the folder from **Notification center** in Windows or **Account → Notifications → Open folder** on the web.
+
+Space records the files and subfolders present when you start the check. Later additions are outside that batch. The notification confirms availability on the server. It cannot detect files Explorer skipped before the check, or tell you who downloaded them.
+
+If the connection drops, Space keeps the request on this PC and retries. In **Transfers**, select a folder and choose **More → Retry failed uploads**. Manual pauses are preserved. If a version changed or someone lost access, review the details in **Folder notifications**, cancel the old notification and create a new one. Cancelling it leaves the files intact.
+
+Requires write access and a 0.14+ server. Each request supports up to 10,000 files, 1,024 subfolders, 200 recipients and an 8 MiB file list. The server keeps a delivery receipt for 30 days to prevent duplicate alerts. Other people can still see each file as it arrives.
+
+### Memory and transfer integrity
+
+Resumable uploads from the 0.14 client include a SHA-256 checksum per chunk. A 0.14 server rejects mismatched bytes before advancing the saved offset. These checks cover the upload path to the portal. They do not replace backups or an end-to-end file comparison. Earlier clients can still upload. Small writes use a 64 KiB staging buffer that grows up to 2 MiB. File copies share a reusable 64 KiB buffer when available. Eco mode drops the cached buffer after idle.
+
+## Choose a language
+
+The Windows app and website support English and Russian. On first use, Russian system or browser settings select Russian. Other languages default to English. Choose **Language** in the tray or use the language button on the website. Each device and browser saves its own preference. Reopen existing windows to apply changes. Virtual workspace labels change on the next mount to keep open paths valid. File and folder names stay as entered.
+
+## Eco mode
 
 After a minute without drive or window activity, Space releases read buffers, thumbnails and in-memory directory indexes. The drive stays mounted. Open a folder or file from Explorer or any other app to resume. Checking volume properties alone leaves the drive idle.
 
 Transfers and client updates postpone idle mode. The client still receives file and permission changes. With a 0.13 server it skips intermediate progress reports for other people's uploads. After clearing its caches, Space asks Windows once to trim its working set. The first access may take a little longer. Memory usage depends on the workload and has no hard cap.
 
-Eco mode is on by default. For faster first access, right-click the Space tray icon and clear **Экономичный режим**. The setting persists on this PC. Offline files and the upload queue stay on disk.
+Eco mode is on by default. For faster first access, right-click the Space tray icon and clear **Eco mode**. The setting persists on this PC. Offline files and the upload queue stay on disk.
 
 ## Updates and access
 
-The server owner can open **Участники** to check which installations are up to date. **Есть обновление** filters by available version. **Требуют внимания** shows failed updates and outdated installations that require a manual update. A person with multiple PCs appears once, with the most urgent issue first. Counts refer to installations per account seen in the last 30 days.
+The server owner can open **Members** to check which installations are up to date. **Update available** filters by available version. **Needs attention** shows failed updates and outdated installations that require a manual update. A person with multiple PCs appears once, with the most urgent issue first. Counts refer to installations per account seen in the last 30 days.
 
 Starting with 0.12, the client reports a short status code alongside its version. This field contains no paths, PC names or error messages. The portal hides the status after ten minutes without a report. Older clients still show their version and last contact.
 
 | Task | Where to go |
 | --- | --- |
-| Give the team access | In **Участники → Группы → Создать группу**, select people, folders and roles. A group can include up to 200 people and 64 folders. Workspace folders have separate membership. |
+| Give the team access | In **Members → Groups → Create group**, select people, folders and roles. A group can include up to 200 people and 64 folders. Workspace folders have separate membership. |
 | Remove access | Remove the person from the group and check their individual permissions and other groups. The highest granted role applies. |
-| Disconnect a PC | Open **Участники → Устройства** to revoke a browser-paired device. This stops new requests from that device. Local copies remain on the PC. |
-| Check server health | Open **Участники → Сервер**. Every five seconds the view refreshes free space on the spool disk, folder quotas, transfers, portal memory and CPU, requests and HTTP 5xx errors. File storage may use another disk. |
+| Disconnect a PC | Open **Members → Devices** to revoke a browser-paired device. This stops new requests from that device. Local copies remain on the PC. |
+| Check server health | Open **Members → Server**. Every five seconds the view refreshes free space on the spool disk, folder quotas, transfers, portal memory and CPU, requests and HTTP 5xx errors. File storage may use another disk. |
 
 ### Protect your account
 
-Open **Двухфакторная защита** in the account menu. Confirm your password, scan the QR code with a TOTP authenticator and enter the six digits. Keep the eight single-use recovery codes somewhere safe, separate from your phone. After signing in with a recovery code, you have five minutes to issue fresh codes or disable two-factor authentication by confirming your password.
+Open **Two-factor authentication** in the account menu. Confirm your password, scan the QR code with a TOTP authenticator and enter the six digits. Keep the eight single-use recovery codes somewhere safe, separate from your phone. After signing in with a recovery code, you have five minutes to issue fresh codes or disable two-factor authentication by confirming your password.
 
 Previously approved devices keep their access. If you connected using a password, pair the PC in the browser. Password-only WebDAV stops working for protected accounts.
 
 ### Switch servers
 
-Right-click the tray icon and choose **Серверы и аккаунты → Добавить сервер или аккаунт**. Enter a domain, an address with a port or an HTTPS Space link. Accept the invitation in the browser first. The client takes only the server address from the link.
+Right-click the tray icon and choose **Servers and accounts → Add server or account**. Enter a domain, an address with a port or an HTTPS Space link. Accept the invitation in the browser first. The client takes only the server address from the link.
 
-<p align="center"><img src="assets/readme/profiles.png" width="360" alt="Switching Space profiles"></p>
+<p align="center"><img src="assets/readme/welcome-en.png" width="360" alt="Connect to a Space server"></p>
 
 Space stores up to 16 encrypted profiles on Windows. One drive is active at a time. Each profile has its own cache and queue. Close open files and wait for transfers to finish before switching. Automatic updates require the built-in publisher domain and a valid signature. Update manually when using other servers.
 
@@ -75,8 +98,8 @@ For the standard Linux Docker Compose installation, run `sudo python3 backup.py 
 
 ## Connect a Windows PC
 
-1. Open the invitation from your host. Sign up or choose **У меня уже есть аккаунт** to add the folder to an existing account.
-2. Download **Space.exe** from that host's `/space/` page. Everyone on the same server uses the same build. Windows may ask to install the bundled WinFsp driver on first use.
+1. Open the invitation from your host. Sign up or choose **I already have an account** to add the folder to an existing account.
+2. Download **Space.exe** from that host's `/space/` page for signed automatic updates. Everyone on the same server uses the same build. The [generic GitHub build](https://github.com/1atex/Space/releases/tag/v0.14.0) lets you enter a server address and requires manual updates. Windows may ask to install the bundled WinFsp driver on first use.
 3. Enter the six digits shown by Space on **your own PC** in the browser. Confirm the account name and server. You can revoke a browser-paired device at `/space/connect.html`.
 4. Open **This PC → Space**. Windows assigns the first available letter starting at D. Copy a file into a shared folder. Other members see it after the server finishes publishing it.
 
@@ -86,7 +109,7 @@ You can also use the website without installing a client. Each installation has 
 
 ## One folder for the group
 
-Right-click the Space drive, choose **Создать общую папку**, give the folder a name and a quota, then select **Пригласить людей**. Set an expiry date, role and number of seats before sending the link. Anyone with the link can claim an unused seat.
+Right-click the Space drive, choose **Create shared folder**, give the folder a name and a quota, then select **Invite people**. Set an expiry date, role and number of seats before sending the link. Anyone with the link can claim an unused seat.
 
 | Access | What it allows |
 | --- | --- |
@@ -98,12 +121,12 @@ Right-click the Space drive, choose **Создать общую папку**, gi
 A nested folder inherits its parent's access. Create separate shared folders for separate audiences. Closing a link prevents new joins. Remove a member to revoke their existing access. Copies already downloaded can remain on their PC.
 
 <p align="center">
-  <img src="assets/readme/panel.png" width="30.1%" alt="Space tray panel">
-  <img src="assets/readme/versions.png" width="33.5%" alt="Previous versions · Предыдущие версии">
-  <img src="assets/readme/watch.png" width="33.5%" alt="Notifications · Подписки">
+  <img src="assets/readme/panel-en.png" width="30.1%" alt="Space tray panel">
+  <img src="assets/readme/ready-en.png" width="33.5%" alt="Choose recipients">
+  <img src="assets/readme/alerts-en.png" width="33.5%" alt="Notification preferences">
 </p>
 
-<sub>Windows tray, file versions and a ZIP notification rule with demo data.</sub>
+<sub>Windows tray, folder recipients and notification preferences with sample data.</sub>
 
 <a id="drop"></a>
 
@@ -111,37 +134,37 @@ A nested folder inherits its parent's access. Create separate shared folders for
 
 You need write access to at least one folder to send files. Links expire in an hour, a day or a week, or stay open until revoked. [Server configuration](selfhost/README.md) controls storage limits.
 
-1. Right-click a local file in Explorer or choose **Space Drop · Отправить файл** from the Space tray menu. The recipient only needs a browser.
+1. Right-click a local file in Explorer or choose **Space Drop · Send file** from the Space tray menu. The recipient only needs a browser.
 2. Pick an expiry and a download limit. You can set a password or have the server delete its copy after the first download.
-3. Choose **Создать и скопировать**. Send the link straight away. The recipient can watch the upload progress and download the file once it is ready. Keep Space running and leave the source file in place until the upload finishes.
+3. Choose **Create and copy**. Send the link straight away. The recipient can watch the upload progress and download the file once it is ready. Keep Space running and leave the source file in place until the upload finishes.
 
-Anyone with the link and its password, if set, can download that file. A password also hides the name, size and upload progress. Recipients can select **Уведомить о готовности** and keep the tab open for a notification. They get no access to the rest of the drive. Closing the link in Space Drop removes the server copy and leaves your original on the PC.
+Anyone with the link and its password, if set, can download that file. A password also hides the name, size and upload progress. Recipients can select **Notify me when ready** and keep the tab open for a notification. They get no access to the rest of the drive. Closing the link in Space Drop removes the server copy and leaves your original on the PC.
 
 <a id="transfers"></a>
 
 ## Move a large folder and send one file first
 
-Space can start uploading while Explorer is still copying files. Open **Передачи** in the tray, expand a folder and raise the priority of the file someone is waiting for. You can pause an individual upload at the next block boundary, retry a failed transfer or cancel it under **Ещё** and keep a local copy. Pauses and priorities survive a restart.
+Space can start uploading while Explorer is still copying files. Open **Transfers** in the tray, expand a folder and raise the priority of the file someone is waiting for. You can pause an individual upload at the next block boundary, retry a failed transfer or cancel it under **More** and keep a local copy. Pauses and priorities survive a restart.
 
 <p align="center">
-  <img src="assets/readme/transfers.png" width="360" alt="Space transfer queue with per-file controls and folder groups">
+  <img src="assets/readme/transfers-en.png" width="360" alt="Space transfer queue with per-file controls and folder groups">
 </p>
 
 | What you need | Where to find it |
 | --- | --- |
-| Check today's activity | **Передачи → История** shows uploads and reads. Windows protects up to 200 local records with DPAPI. The counters measure file activity and can differ from network usage. |
-| Limit traffic during work hours | **Скорость и кеш → Другие лимиты по расписанию** sets one daily time window on this PC. It can cross midnight. |
-| Shut down after an overnight upload | Confirm **Выключить ПК после отправки** for the current queue. A successful finish starts a 60-second countdown. Uncheck the box or close the Transfers window to cancel. |
+| Check today's activity | **Transfers → History** shows uploads and reads. Windows protects up to 200 local records with DPAPI. The counters measure file activity and can differ from network usage. |
+| Limit traffic during work hours | **Speed and cache → Schedule different limits** sets one daily time window on this PC. It can cross midnight. |
+| Shut down after an overnight upload | Confirm **Shut down PC after upload** for the current queue. A successful finish starts a 60-second countdown. Uncheck the box or close the Transfers window to cancel. |
 
 ## Read from the drive on a mobile connection
 
-In the tray, turn on **Кеш на диске → Экономия трафика**. Small reads use 64 KiB blocks and Space stops fetching video ahead of playback. Pinned folders still sync. With the switch off, sustained playback can fetch one or two 512 KiB blocks ahead. Interactive reads get priority over background copies. Explorer image previews have a separate in-memory cache for file headers.
+In the tray, turn on **Disk cache → Data saver**. Small reads use 64 KiB blocks and Space stops fetching video ahead of playback. Pinned folders still sync. With the switch off, sustained playback can fetch one or two 512 KiB blocks ahead. Interactive reads get priority over background copies. Explorer image previews have a separate in-memory cache for file headers.
 
 Pinned folders and frequently read blocks share a 5 GiB default disk budget. When free space drops below 512 MiB, Space discards the least recently used automatic blocks first. Pins and pending uploads are preserved. The upload queue needs additional space.
 
 ## Check a file in Explorer
 
-Right-click a Space file and open **Space** to share it, open it in a browser or inspect its properties and status. For icons next to file names, choose **Значки статуса в Проводнике** in the tray and approve the Windows administrator prompt. Icons can indicate cloud storage, a local copy, an upload, a queued or paused file, an error or someone editing.
+Right-click a Space file and open **Space** to share it, open it in a browser or inspect its properties and status. For icons next to file names, choose **File status icons in Explorer** in the tray and approve the Windows administrator prompt. Icons can indicate cloud storage, a local copy, an upload, a queued or paused file, an error or someone editing.
 
 Windows limits the number of icon overlays and may require signing out and back in. The context menu works even if no icons appear.
 
@@ -149,9 +172,9 @@ Windows limits the number of icon overlays and may require signing out and back 
 
 Space shows who has a file open for writing. Some editors only open a write handle while saving. The indicator is advisory and does not lock the file.
 
-The Windows client sends the file version it saw. If that version has changed by the time the server publishes the upload, Space saves the second edit alongside the first with **конфликт** in its name. Compare both copies before removing one. This requires a compatible client and portal, plus room for both files. Other WebDAV clients and older builds may overwrite a file without checking its version.
+The Windows client sends the file version it saw. If that version has changed by the time the server publishes the upload, Space saves the second edit alongside the first with **conflict or конфликт** in its name. Compare both copies before removing one. This requires a compatible client and portal, plus room for both files. Other WebDAV clients and older builds may overwrite a file without checking its version.
 
-Right-click a file and choose **Space → Предыдущие версии** to restore a separate copy. Editors can access up to 100 archived versions for that path, including versions from before they joined. The default retention window is 30 days, subject to the server's 32 GiB archive budget.
+Right-click a file and choose **Space → Previous versions** to restore a separate copy. Editors can access up to 100 archived versions for that path, including versions from before they joined. The default retention window is 30 days, subject to the server's 32 GiB archive budget.
 
 ## Find a file or wait for it
 
@@ -159,11 +182,11 @@ Right-click a file and choose **Space → Предыдущие версии** to
 | --- | --- |
 | Search filenames across accessible folders | **Ctrl+Shift+F** in the tray panel or **Ctrl+K** on the website. Continue the search to scan more folders. |
 | Filter recent events by person or path | **Ctrl+F** in the panel. Select an event to locate the file in Explorer. |
-| Favorite a folder | Right-click → **Space → В избранное**. Right-click the tray icon to open favorites. |
-| Get notified when a file arrives | Choose **Уведомлять о файлах** on a folder. Enter a name such as `final.mp4` or a mask like `*.zip`. Include subfolders if needed. |
-| Keep files offline | Choose **Всегда на этом ПК** and wait for **Готово**. Offline copies are read-only. |
+| Favorite a folder | Right-click → **Space → Add to favorites**. Right-click the tray icon to open favorites. |
+| Get notified when a file arrives | Choose **Notify about files** on a folder. Enter a name such as `final.mp4` or a mask like `*.zip`. Include subfolders if needed. |
+| Keep files offline | Choose **Always on this PC** and wait for **Ready**. Offline copies are read-only. |
 
-Open **Центр уведомлений** in the tray to review up to 30 days of alerts or choose **Прочитать все** to mark them as read. You can toggle file activity, access changes, failed transfers, link downloads and the 90% quota warning individually. Favorites and file rules stay on this PC. Long disconnections or large bursts can leave gaps in the event feed.
+Open **Notification center** in the tray to review up to 30 days of alerts or choose **Mark all as read** to mark them as read. You can toggle file activity, access changes, failed transfers, link downloads, folder readiness and the 90% quota warning individually. Favorites and file rules stay on this PC. Long disconnections or large bursts can leave gaps in the event feed.
 
 <a id="server"></a>
 
@@ -191,7 +214,7 @@ In a private terminal, read the initial owner's entry in `selfhost/secrets/users
 Use Windows x64, .NET Framework 4.8, [WinFsp 2.2](https://winfsp.dev/rel/) and Visual Studio Build Tools with MSVC x64 and the Windows SDK. The first release creates the publisher key on the build PC.
 
 ~~~powershell
-.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.13.0 -InitializeKey
+.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.14.0 -InitializeKey
 ~~~
 
 For future releases, omit `-InitializeKey`, keep the same publisher profile and choose a fresh output directory. Copy **Space.exe** and **update.json** from one build into `selfhost/downloads/` on the server. Publish the executable first and the manifest last. Never upload the signing key. The update signature verifies the release for installed clients. Windows Authenticode signing is separate.
@@ -204,6 +227,8 @@ Close Space windows and let transfers finish. After two minutes without drive ac
 
 | Test | Result | Scope |
 | --- | --- | --- |
+| Folder readiness, 0.14.0 | 10,000 files in one directory listing request | Local portal test with a WebDAV fixture. Subfolders need separate requests. |
+| Notifications, 0.14.0 | 40 recipients, no duplicates after retry | Local API test with separate accounts. Client polling and rendering excluded. |
 | Tray idle, 0.13.0 | Mean working set 6.66 MiB, private working set 2.71 MiB, private commit 26.04 MiB | One Windows PC, 15 samples from 86 to 147 seconds after startup. Idle averages on 0.12.0 on the same PC were 59.62, 13.84 and 26.79 MiB respectively. |
 | First access, 0.13.0 | 257 ms to list a directory after idle | One Windows directory read on a connected drive. Explorer rendering excluded. |
 | Large folder, 0.13.0 | 1,394 KiB allocated, down from 7,422 KiB on 0.12.0 | Local WinFsp fixture, first 64 entries from a warm directory of 25,000 files. |

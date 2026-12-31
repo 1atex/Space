@@ -11,7 +11,7 @@ namespace SpaceDrive
     {
         private HttpWebRequest Stage(string action, string id)
         {
-            if (!Regex.IsMatch(id ?? "", @"\A[0-9a-f]{48}\z")) throw new InvalidDataException("Неверная сессия.");
+            if (!Regex.IsMatch(id ?? "", @"\A[0-9a-f]{48}\z")) throw new InvalidDataException(Lang.T("Неверная сессия.", "Invalid session."));
             var req = Request("POST", "/_space/upload/v2/" + action);
             req.Headers["X-Space-Session"] = id;
             req.ContentLength = 0;
@@ -22,7 +22,7 @@ namespace SpaceDrive
         private static void ConfirmV2(HttpWebResponse response)
         {
             if (response.Headers["X-Space-Upload"] != "2")
-                throw new InvalidDataException("Сервер не подтвердил протокол докачки.");
+                throw new InvalidDataException(Lang.T("Сервер не подтвердил протокол докачки.", "The server did not confirm resumable upload support."));
         }
 
         private static long Confirmed(HttpWebResponse response, out bool done)
@@ -33,7 +33,7 @@ namespace SpaceDrive
             if ((state != "1" && state != "0") ||
                 !Int64.TryParse(response.Headers["X-Space-Offset"], NumberStyles.None,
                                 CultureInfo.InvariantCulture, out offset))
-                throw new InvalidDataException("Сервер вернул неверную позицию передачи.");
+                throw new InvalidDataException(Lang.T("Сервер вернул неверную позицию передачи.", "Invalid transfer offset from server."));
             done = state == "1";
             return offset;
         }
@@ -46,7 +46,7 @@ namespace SpaceDrive
             int slash=path.LastIndexOf('/');
             if(slash<1||decoded.LastIndexOf('/')!=slash||decoded==path||
                 !decoded.StartsWith(path.Substring(0,slash+1),StringComparison.Ordinal)||
-                Normalize(decoded,false)!=decoded)throw new InvalidDataException("Сервер вернул неверное имя копии.");
+                Normalize(decoded,false)!=decoded)throw new InvalidDataException(Lang.T("Сервер вернул неверное имя копии.", "Invalid copy name from server."));
             return decoded;
         }
         public long BeginStage(string id, string path, bool replace, out bool done,string baseTag,out string conflict)
@@ -62,7 +62,7 @@ namespace SpaceDrive
             using (var response = Send(req, null, 200, 404, 405))
             {
                 if(baseTag!=null&&response.Headers["X-Space-Guard"]!="1")
-                    throw new IOException("Для безопасного сохранения обновите сервер Space до 0.10. Файл остаётся в очереди.");
+                    throw new IOException(Lang.T("Для безопасного сохранения обновите сервер Space до 0.10. Файл остаётся в очереди.", "Update the server to Space 0.10 to save safely. The file stays queued."));
                 if ((int)response.StatusCode != 200)
                 {
                     if (response.Headers["X-Space-Upload"] == "2")
@@ -82,12 +82,14 @@ namespace SpaceDrive
             req.ContentType = "application/octet-stream";
             req.ContentLength = count;
             req.Headers["X-Space-Offset"] = offset.ToString(CultureInfo.InvariantCulture);
+            using (var hash = System.Security.Cryptography.SHA256.Create())
+                req.Headers["X-Space-Chunk-SHA256"] = Convert.ToBase64String(hash.ComputeHash(bytes, 0, count));
             using (var response = Send(req, body => TransferLimits.Upload.Write(body, bytes, count), 200))
             {
                 bool done;
                 long end = Confirmed(response, out done);
                 if (done || end != offset + count)
-                    throw new InvalidDataException("Сервер не подтвердил запись всей части файла.");
+                    throw new InvalidDataException(Lang.T("Сервер не подтвердил запись всей части файла.", "The server did not confirm the entire chunk."));
                 return end;
             }
         }
@@ -123,22 +125,22 @@ namespace SpaceDrive
                     // The server can finish publishing while a local reader is active.
                     if (response.Headers["X-Space-Done"] != "1") throw Error(409, null);
                     if (Read(ConflictPath(response,path)??path, offset, bytes, count) != count)
-                        throw new EndOfStreamException("Не удалось прочитать опубликованный файл.");
+                        throw new EndOfStreamException(Lang.T("Не удалось прочитать опубликованный файл.", "Could not read the published file."));
                     return;
                 }
                 bool done;
                 long end = Confirmed(response, out done);
                 if (done || end < offset + count)
-                    throw new InvalidDataException("Сервер не подтвердил запрошенный диапазон.");
+                    throw new InvalidDataException(Lang.T("Сервер не подтвердил запрошенный диапазон.", "The server did not confirm the requested range."));
                 if (response.ContentLength >= 0 && response.ContentLength != count)
-                    throw new InvalidDataException("Сервер вернул неверный размер части.");
+                    throw new InvalidDataException(Lang.T("Сервер вернул неверный размер части.", "Invalid chunk size from server."));
                 using (var input = response.GetResponseStream())
                 {
                     int received = 0;
                     while (received < count)
                     {
                         int n = TransferLimits.Download.Read(input, bytes, received, count - received);
-                        if (n == 0) throw new EndOfStreamException("Чтение части прервалось.");
+                        if (n == 0) throw new EndOfStreamException(Lang.T("Чтение части прервалось.", "Chunk read interrupted."));
                         received += n;
                     }
                 }

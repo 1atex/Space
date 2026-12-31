@@ -41,6 +41,7 @@ namespace SpaceDrive {
         internal static void Identify(HttpWebRequest req,string username){
             req.UserAgent="SpaceDrive/"+Version;
             req.Headers["X-Space-Version"]=Version;
+            req.Headers["X-Space-Language"]=Lang.English?"en":"ru";
             // A login probe may run while the old drive is still mounted.
             req.Headers["X-Space-Update-State"]=Updater.ForServer(req.RequestUri.Authority)?UpdateState:"manual";
             try{

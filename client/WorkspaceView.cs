@@ -20,12 +20,12 @@ namespace SpaceDrive {
         static void Validate(string name){
             if(String.IsNullOrEmpty(name)||name=="."||name==".."||name.Length>255||
                name.IndexOfAny(Path.GetInvalidFileNameChars())>=0||name.TrimEnd(' ','.')!=name)
-                throw new InvalidDataException("Проверьте имя пространства.");
+                throw new InvalidDataException(Lang.T("Проверьте имя пространства.", "Check the workspace name."));
         }
         void Add(string parent,string branch,string key){
             Validate(branch);
             string label=parent+"/"+branch;
-            if(mount.ContainsKey(label))throw new InvalidDataException("Повторяется имя папки пространства.");
+            if(mount.ContainsKey(label))throw new InvalidDataException(Lang.T("Повторяется имя папки пространства.", "Duplicate workspace folder name."));
             if(key==null){
                 key=":"+label;
                 children.Add(key,new List<string>());
@@ -40,7 +40,7 @@ namespace SpaceDrive {
             allowed=new HashSet<string>(Names);
             foreach(var f in folders){
                 Validate(f.name);
-                if(!allowed.Add("/"+f.name))throw new InvalidDataException("Повторяется имя раздела диска.");
+                if(!allowed.Add("/"+f.name))throw new InvalidDataException(Lang.T("Повторяется имя раздела диска.", "Duplicate drive section name."));
             }
             var roots=new Dictionary<string,string>(StringComparer.Ordinal);
             foreach(var f in folders){
@@ -50,21 +50,21 @@ namespace SpaceDrive {
                 if(!roots.TryGetValue(f.workspaceId,out root)){
                     string label=f.workspaceName;
                     for(int i=1;allowed.Contains("/"+label)||mount.ContainsKey("/"+label);i++)
-                        label=f.workspaceName+" (пространство"+(i==1?"":" "+i)+")";
+                        label=f.workspaceName+Lang.DriveText(" (пространство", " (workspace")+(i==1?"":" "+i)+")";
                     Add("",label,null);
                     root="/"+label;
                     roots.Add(f.workspaceId,root);
                 }
                 string key="/"+f.name;
-                if(f.kind=="ready")Add(root,"Готовое",key);
-                else if(f.kind=="inbox"&&owner)Add(root,"Входящие",key);
+                if(f.kind=="ready")Add(root,Lang.DriveText("Готовое", "Ready"),key);
+                else if(f.kind=="inbox"&&owner)Add(root,Lang.DriveText("Входящие", "Inbox"),key);
                 else if(f.kind=="personal"){
-                    if(!owner){Add(root,"Мои исходники",key);continue;}
-                    string team=root+"/Участники";
-                    if(!mount.ContainsKey(team))Add(root,"Участники",null);
+                    if(!owner){Add(root,Lang.DriveText("Мои исходники", "My files"),key);continue;}
+                    string team=root+Lang.DriveText("/Участники", "/Members");
+                    if(!mount.ContainsKey(team))Add(root,Lang.DriveText("Участники", "Members"),null);
                     Validate(f.personalUser);
                     Add(team,"@"+f.personalUser,key);
-                }else throw new InvalidDataException("Неизвестный тип папки пространства.");
+                }else throw new InvalidDataException(Lang.T("Неизвестный тип папки пространства.", "Unknown workspace folder type."));
             }
         }
         public string Show(string key){

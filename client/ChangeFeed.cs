@@ -141,7 +141,7 @@ namespace SpaceDrive {
                             fs.View=new WorkspaceView(new FolderQuota[0],false);
                             storage.ChangedFolders(new FolderQuota[0]);
                             storage.Local.RevokeAll();
-                            Error=mfa?AccountApi.BrowserRequired:"Проверьте доступ к диску и пароль.";
+                            Error=mfa?AccountApi.BrowserRequired:Lang.T("Проверьте доступ к диску и пароль.", "Check drive access and your password.");
                         }else if(ex!=null && (status==0||status==502||status==503||status==504)
                             && ex.Status!=WebExceptionStatus.TrustFailure && ex.Status!=WebExceptionStatus.SecureChannelFailure
                             && storage.LoseConnection()){

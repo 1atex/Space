@@ -57,12 +57,12 @@ namespace SpaceDrive
             using (Stream stream = assembly.GetManifestResourceStream("update-key.xml"))
             {
                 if (stream == null) return null;
-                if (stream.Length > ManifestLimit) throw new InvalidDataException("Некорректный ключ обновлений.");
+                if (stream.Length > ManifestLimit) throw new InvalidDataException(Lang.T("Некорректный ключ обновлений.", "Invalid update key."));
                 using (var rsa = Rsa())
                 using (var reader = new StreamReader(stream, Utf8))
                 {
                     rsa.FromXmlString(reader.ReadToEnd());
-                    if (!rsa.PublicOnly || rsa.KeySize < 2048) throw new InvalidDataException("Некорректный ключ обновлений.");
+                    if (!rsa.PublicOnly || rsa.KeySize < 2048) throw new InvalidDataException(Lang.T("Некорректный ключ обновлений.", "Invalid update key."));
                     return rsa.ToXmlString(false);
                 }
             }
@@ -73,7 +73,7 @@ namespace SpaceDrive
             Version v;
             if (value == null || !Regex.IsMatch(value, @"\A(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}\z")
                 || !Version.TryParse(value, out v) || v.Major >= 65535 || v.Minor >= 65535 || v.Build >= 65535)
-                throw new InvalidDataException("Некорректный номер версии Space.");
+                throw new InvalidDataException(Lang.T("Некорректный номер версии Space.", "Invalid Space version number."));
             return new Version(v.Major, v.Minor, v.Build, 0);
         }
 
@@ -90,18 +90,18 @@ namespace SpaceDrive
 
         private static Release VerifyOffer(string text)
         {
-            if (!Enabled) throw new InvalidOperationException("В сборке отсутствует ключ обновлений.");
+            if (!Enabled) throw new InvalidOperationException(Lang.T("В сборке отсутствует ключ обновлений.", "This build has no update key."));
             var parser = new JavaScriptSerializer { MaxJsonLength = ManifestLimit, RecursionLimit = 4 };
             var fields = parser.DeserializeObject(text) as Dictionary<string, object>;
             if (fields == null || fields.Count != 4 || !fields.ContainsKey("version") ||
                 !fields.ContainsKey("size") || !fields.ContainsKey("sha256") || !fields.ContainsKey("signature") ||
                 !(fields["size"] is int) || !(fields["signature"] is string))
-                throw new InvalidDataException("Некорректный ответ службы обновлений.");
+                throw new InvalidDataException(Lang.T("Некорректный ответ службы обновлений.", "Invalid update service response."));
             var r = new Release { Text = text, Version = fields["version"] as string,
                 Hash = fields["sha256"] as string, Size = (int)fields["size"] };
             r.Number = ParseVersion(r.Version);
             if (r.Size <= 0 || r.Size > ImageLimit || !ValidHash(r.Hash))
-                throw new InvalidDataException("Некорректный размер или контрольная сумма обновления.");
+                throw new InvalidDataException(Lang.T("Некорректный размер или контрольная сумма обновления.", "Invalid update size or checksum."));
             byte[] statement = Utf8.GetBytes("SpaceDrive/update/v1\n" + r.Version + "\n" +
                 r.Size.ToString(Numeric) + "\n" + r.Hash + "\n");
             byte[] signature = Convert.FromBase64String((string)fields["signature"]);
@@ -110,7 +110,7 @@ namespace SpaceDrive
                 rsa.FromXmlString(Key.Value);
                 if (signature.Length != rsa.KeySize / 8 ||
                     !rsa.VerifyData(statement, CryptoConfig.MapNameToOID("SHA256"), signature))
-                    throw new InvalidDataException("Подпись обновления не прошла проверку.");
+                    throw new InvalidDataException(Lang.T("Подпись обновления не прошла проверку.", "Update signature check failed."));
             }
             return r;
         }
@@ -122,10 +122,10 @@ namespace SpaceDrive
             while (pos < size)
             {
                 int n = stream.Read(data, pos, size - pos);
-                if (n == 0) throw new EndOfStreamException("Загрузка обновления прервалась.");
+                if (n == 0) throw new EndOfStreamException(Lang.T("Загрузка обновления прервалась.", "Update download interrupted."));
                 pos += n;
             }
-            if (stream.ReadByte() != -1) throw new InvalidDataException("Неверный размер обновления.");
+            if (stream.ReadByte() != -1) throw new InvalidDataException(Lang.T("Неверный размер обновления.", "Invalid update size."));
             return data;
         }
 
@@ -134,7 +134,7 @@ namespace SpaceDrive
         private static void VerifyImage(byte[] bytes, string digest, Version version)
         {
             if (bytes.Length == 0 || bytes.Length > ImageLimit || Hash(bytes) != digest)
-                throw new InvalidDataException("Контрольная сумма Space.exe не совпала.");
+                throw new InvalidDataException(Lang.T("Контрольная сумма Space.exe не совпала.", "Space.exe checksum mismatch."));
             // Reflection-only loads of the same assembly identity from two byte arrays
             // conflict in the default AppDomain. Use a short-lived domain per inspection.
             var settings = new AppDomainSetup {
@@ -146,7 +146,7 @@ namespace SpaceDrive
             {
                 var reader = (Inspector)domain.CreateInstanceFromAndUnwrap(Own.Location, typeof(Inspector).FullName);
                 if (!reader.Valid(bytes, version, Key.Value))
-                    throw new InvalidDataException("Не совпадают имя, версия, архитектура или ключ обновления.");
+                    throw new InvalidDataException(Lang.T("Не совпадают имя, версия, архитектура или ключ обновления.", "Name, version, architecture or update key mismatch."));
             }
             finally { AppDomain.Unload(domain); }
         }
@@ -164,7 +164,7 @@ namespace SpaceDrive
 
         private static byte[] Get(string server, string route, int length)
         {
-            if (!ForServer(server)) throw new InvalidOperationException("Сервер не совпадает с издателем этой сборки.");
+            if (!ForServer(server)) throw new InvalidOperationException(Lang.T("Сервер не совпадает с издателем этой сборки.", "The server does not match this build's publisher."));
             AccountApi.Validate(server, "update");
             var url = new Uri("https://" + server + route);
             var request = (HttpWebRequest)WebRequest.Create(url);
@@ -181,13 +181,13 @@ namespace SpaceDrive
                 using (var response = (HttpWebResponse)request.GetResponse())
                 {
                     if (response.StatusCode != HttpStatusCode.OK || response.ResponseUri != url)
-                        throw new InvalidDataException("Неожиданный адрес ответа службы обновлений.");
+                        throw new InvalidDataException(Lang.T("Неожиданный адрес ответа службы обновлений.", "Unexpected update response address."));
                     using (var body = response.GetResponseStream())
                     {
                         if (length > 0)
                         {
                             if (response.ContentLength >= 0 && response.ContentLength != length)
-                                throw new InvalidDataException("Размер обновления не совпал.");
+                                throw new InvalidDataException(Lang.T("Размер обновления не совпал.", "Update size mismatch."));
                             return ReadExact(body, length);
                         }
                         byte[] data = new byte[ManifestLimit + 1];
@@ -195,7 +195,7 @@ namespace SpaceDrive
                         while ((n = body.Read(data, count, data.Length - count)) != 0)
                         {
                             count += n;
-                            if (count > ManifestLimit) throw new InvalidDataException("Ответ службы обновлений слишком велик.");
+                            if (count > ManifestLimit) throw new InvalidDataException(Lang.T("Ответ службы обновлений слишком велик.", "Update service response too large."));
                         }
                         Array.Resize(ref data, count);
                         return data;
@@ -207,7 +207,7 @@ namespace SpaceDrive
                 using (var response = e.Response as HttpWebResponse)
                 {
                     if (length == 0 && response != null && response.StatusCode == HttpStatusCode.NotFound) return null;
-                    throw new IOException("Служба обновлений недоступна.", e);
+                    throw new IOException(Lang.T("Служба обновлений недоступна.", "Update service unavailable."), e);
                 }
             }
         }
@@ -225,8 +225,8 @@ namespace SpaceDrive
         {
             if (release.Number <= Own.GetName().Version) return false;
             if (File.Exists(Rejected) && ParseVersion(ReadText(Rejected)) >= release.Number)
-                throw new InvalidOperationException("Обновление " + release.Version +
-                    " заблокировано после неудачной установки. Дождитесь следующего выпуска.");
+                throw new InvalidOperationException(Lang.T("Обновление ", "Update ") + release.Version +
+                    Lang.T(" заблокировано после неудачной установки. Дождитесь следующего выпуска.", " blocked after a failed installation. Wait for the next release."));
             return true;
         }
 
@@ -240,7 +240,7 @@ namespace SpaceDrive
         {
             var offer = Offer(server);
             if (offer == null || offer.Version != version)
-                throw new InvalidOperationException("Версия изменилась. Проверьте обновления ещё раз.");
+                throw new InvalidOperationException(Lang.T("Версия изменилась. Проверьте обновления ещё раз.", "Version changed. Check for updates again."));
             byte[] bytes = Get(server, "/space/Space.exe?sha256=" + offer.Hash, offer.Size);
             SaveCandidate(offer, bytes);
         }
@@ -248,11 +248,11 @@ namespace SpaceDrive
         private static void SaveCandidate(Release release, byte[] bytes)
         {
             if (!Eligible(release) || bytes.Length != release.Size)
-                throw new InvalidDataException("Эта сборка недоступна для обновления.");
+                throw new InvalidDataException(Lang.T("Эта сборка недоступна для обновления.", "This build is unavailable for updates."));
             VerifyImage(bytes, release.Hash, release.Number);
             using (Acquire())
             {
-                if (File.Exists(Journal)) throw new IOException("Обновление уже выполняется.");
+                if (File.Exists(Journal)) throw new IOException(Lang.T("Обновление уже выполняется.", "Update already in progress."));
                 Atomic(Candidate, bytes);
                 Atomic(Manifest, Utf8.GetBytes(release.Text));
             }

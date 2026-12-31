@@ -10,8 +10,12 @@ if(!$ver){throw 'Windows SDK required'}
 $out=[IO.Path]::GetFullPath($Destination)
 $obj="$out.obj"
 $lib="$out.lib"
+$versionSource=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Program.cs') -Raw
+if($versionSource -notmatch 'AssemblyVersion\("(\d+\.\d+\.\d+\.\d+)"\)'){throw 'Missing Space assembly version'}
+$version=[version]$Matches[1]
 try {
   $options=@('/nologo','/std:c++17','/W3','/O1','/MT','/LD','/utf-8','/guard:cf','/GS','/Brepro',"/Fo$obj","/I$vc\include")
+  $options+=@("/DSPACE_MAJOR=$($version.Major)","/DSPACE_MINOR=$($version.Minor)","/DSPACE_BUILD=$($version.Build)")
   foreach($d in @('um','ucrt','shared','winrt')){$options+="/I$sdk\Include\$ver\$d"}
   $options+=@("$PSScriptRoot\Explorer.cpp",'/link','/DYNAMICBASE','/NXCOMPAT','/GUARD:CF','/Brepro',"/OUT:$out","/IMPLIB:$lib","/LIBPATH:$vc\lib\x64","/LIBPATH:$sdk\Lib\$ver\um\x64","/LIBPATH:$sdk\Lib\$ver\ucrt\x64",'user32.lib','kernel32.lib','advapi32.lib','shlwapi.lib','ole32.lib','uuid.lib')
   & "$vc\bin\Hostx64\x64\cl.exe" @options

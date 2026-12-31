@@ -57,40 +57,41 @@ namespace SpaceDrive {
         HashSet<string> expected;
         string notice="";
         bool history,paused;
+        internal Action<string> NotifyReady;
         internal bool PowerArmed {get{return plan.Armed;}}
 
         internal Transfers(Storage s,SpaceFs fs,Action<string> shareFile,Action settings,
             Func<bool> safe,Action showSend,Func<string> status):base(704){
             storage=s;volume=fs;share=shareFile;canShutdown=safe;dropStatus=status;
-            Text="Space · Передачи";
-            LabelAt("Передачи",21,99,151,35,16,true);
+            Text=Lang.T("Space · Передачи", "Space · Transfers");
+            LabelAt(Lang.T("Передачи", "Transfers"),21,99,151,35,16,true);
             rates=LabelAt("",171,103,253,29,9,true);rates.ForeColor=accent;rates.TextAlign=ContentAlignment.MiddleRight;
             totals=LabelAt("",23,135,401,24,10);
-            toggle=Btn("История",24,169,98);
-            all=Btn("Пауза всем",130,169,131,true);
-            group=new CheckBox{Bounds=new Rectangle(283,174,145,32),Text="По папкам",Checked=true};
+            toggle=Btn(Lang.T("История", "History"),24,169,98);
+            all=Btn(Lang.T("Пауза всем", "Pause all"),130,169,131,true);
+            group=new CheckBox{Bounds=new Rectangle(283,174,145,32),Text=Lang.T("По папкам", "By folder"),Checked=true};
             Controls.Add(group);
             list=new ListBox{Bounds=new Rectangle(24,222,400,272),IntegralHeight=false,BorderStyle=BorderStyle.None,
-                DrawMode=DrawMode.OwnerDrawFixed,ItemHeight=68,AccessibleName="Файлы и папки"};
+                DrawMode=DrawMode.OwnerDrawFixed,ItemHeight=68,AccessibleName=Lang.T("Файлы и папки", "Files and folders")};
             Controls.Add(list);
             list.DrawItem+=PaintItem;
             list.SelectedIndexChanged+=delegate{if(list.Focused)notice="";UpdateButtons();};
             list.DoubleClick+=delegate{Fold();};
             list.KeyDown+=delegate(object o,KeyEventArgs e){if(e.KeyCode==Keys.Enter){Fold();e.Handled=true;}};
             detail=LabelAt("",23,495,403,30,9);
-            hold=Btn("Пауза",24,527,112,true);retry=Btn("Повтор",143,527,89);
-            priority=Btn("Приоритет",239,527,110);more=Btn("Ещё",356,527,68);
-            power=new CheckBox{Bounds=new Rectangle(25,578,398,33),Text="Выключить ПК после отправки"};
+            hold=Btn(Lang.T("Пауза", "Pause"),24,527,112,true);retry=Btn(Lang.T("Повтор", "Retry"),143,527,89);
+            priority=Btn(Lang.T("Приоритет", "Priority"),239,527,110);more=Btn(Lang.T("Ещё", "More"),356,527,68);
+            power=new CheckBox{Bounds=new Rectangle(25,578,398,33),Text=Lang.T("Выключить ПК после отправки", "Shut down PC after upload")};
             Controls.Add(power);
-            hint.SetToolTip(power,"Только после завершения записи файлов. Пауза, ошибка, новая передача или закрытие этого окна отменяют выключение.");
-            hint.SetToolTip(totals,"Объём успешно отправленных файлов и чтений из сети на этом ПК. Не включает повторы отправки.");
-            var limits=Btn("Скорость и кеш",24,633,177);
+            hint.SetToolTip(power,Lang.T("Только после завершения записи файлов. Пауза, ошибка, новая передача или закрытие этого окна отменяют выключение.", "Only after all writes finish. A pause, error, new transfer or closing this window cancels shutdown."));
+            hint.SetToolTip(totals,Lang.T("Объём успешно отправленных файлов и чтений из сети на этом ПК. Не включает повторы отправки.", "Successful uploads and network reads on this PC. Retries excluded."));
+            var limits=Btn(Lang.T("Скорость и кеш", "Speed and cache"),24,633,177);
             drop=Btn("Space Drop  ↗",209,633,215);
             toggle.Click+=delegate{history=!history;list.ClearSelected();RefreshData();};
             all.Click+=delegate{
                 plan.Cancel();
                 if(history){
-                    if(Confirm("Очистить локальную историю и счётчики за сегодня?"))s.ClearRecords();
+                    if(Confirm(Lang.T("Очистить локальную историю и счётчики за сегодня?", "Clear local history and today's counters?")))s.ClearRecords();
                 }else Run(()=>s.Paused=!s.Paused);
                 RefreshData();
             };
@@ -101,7 +102,9 @@ namespace SpaceDrive {
                 if(row.Group){Fold();return;}
                 plan.Cancel();Run(()=>s.PlanUpload(row.Item.Path,!row.Item.Held,null,false));
             };
-            retry.Click+=delegate{var row=Current;if(row!=null)Run(()=>s.PlanUpload(row.Item.Path,null,null,true));};
+            retry.Click+=delegate{var row=Current;if(row==null)return;
+                if(row.Group)Run(()=>s.RetryFolderErrors(row.Item.Path));
+                else Run(()=>s.PlanUpload(row.Item.Path,null,null,true));};
             priority.Click+=delegate{OpenMenu(true);};
             more.Click+=delegate{OpenMenu(false);};
             power.Click+=delegate{ArmPower();};
@@ -139,28 +142,28 @@ namespace SpaceDrive {
         void ArmPower(){
             plan.Cancel();
             notice="";
-            if(power.Checked&&Confirm("После успешной отправки текущей очереди Space начнёт отсчёт 60 секунд и выключит ПК. Сохраните работу. Чтобы отменить выключение, снимите галочку или закройте окно передач.\r\n\r\nВключить один раз?")){
+            if(power.Checked&&Confirm(Lang.T("После успешной отправки текущей очереди Space начнёт отсчёт 60 секунд и выключит ПК. Сохраните работу. Чтобы отменить выключение, снимите галочку или закройте окно передач.\r\n\r\nВключить один раз?", "Once the current queue finishes uploading, Space will start a 60-second countdown and shut down the PC. Save your work. Clear the checkbox or close Transfers to cancel.\r\n\r\nEnable once?"))){
                 var items=storage.TransfersNow();
                 if(Safe(items)&&items.Length>0){
                     expected=new HashSet<string>(items.Select(i=>i.Path));
                     armedReads=storage.TransferReads;
                     armedDownloads=TransferLimits.Download.Bytes;
                     plan.Arm(items.Length,storage.Completions,storage.TransferFaults);
-                }else notice="Выключение отменено. Очередь изменилась.";
+                }else notice=Lang.T("Выключение отменено. Очередь изменилась.", "Shutdown canceled. Queue changed.");
             }
             RefreshData();
         }
         void FinishPower(){
             // Check for open files, including network reads that have not yet delivered a byte.
-            if(!volume.ReserveUpdate()){notice="Выключение отменено. Закройте файлы на диске.";return;}
+            if(!volume.ReserveUpdate()){notice=Lang.T("Выключение отменено. Закройте файлы на диске.", "Shutdown canceled. Close open files on the drive.");return;}
             try{
                 var fresh=storage.TransfersNow();
                 if(!Unchanged(fresh)||fresh.Length!=0||storage.Busy||TransferLimits.Upload.Bytes!=countdownUploads){
-                    notice="Выключение отменено из-за новой активности.";return;
+                    notice=Lang.T("Выключение отменено из-за новой активности.", "Shutdown canceled due to new activity.");return;
                 }
                 using(Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"shutdown.exe"),"/s /t 0"){
                     CreateNoWindow=true,UseShellExecute=false})){}
-            }catch(Exception ex){notice="Не удалось выключить ПК. "+ex.Message;}
+            }catch(Exception ex){notice=Lang.T("Не удалось выключить ПК. ", "Could not shut down PC. ")+ex.Message;}
             finally{volume.ReleaseUpdate();}
         }
         void CheckPower(TransferItem[] items){
@@ -168,7 +171,7 @@ namespace SpaceDrive {
                 bool counting=plan.Remaining>0;
                 if(plan.Tick(Unchanged(items),items==null?0:items.Length,storage.Completions,storage.TransferFaults,DateTime.UtcNow)){
                     FinishPower();
-                }else if(!plan.Armed)notice="Выключение отменено. Проверьте очередь.";
+                }else if(!plan.Armed)notice=Lang.T("Выключение отменено. Проверьте очередь.", "Shutdown canceled. Check queue.");
                 else if(!counting&&plan.Remaining>0){
                     countdownUploads=TransferLimits.Upload.Bytes;
                     WindowState=FormWindowState.Normal;
@@ -178,7 +181,7 @@ namespace SpaceDrive {
             if(!plan.Armed)expected=null;
             power.Checked=plan.Armed;
             power.Enabled=plan.Armed||(Safe(items)&&items.Length>0);
-            power.Text=plan.Remaining==0?"Выключить ПК после отправки":"Выключение через "+plan.Remaining+" с  ·  Снять галочку для отмены";
+            power.Text=plan.Remaining==0?Lang.T("Выключить ПК после отправки", "Shut down PC after upload"):Lang.T("Выключение через ", "Shutting down in ")+plan.Remaining+Lang.T(" с  ·  Снять галочку для отмены", " s  ·  Uncheck to cancel");
             power.ForeColor=plan.Armed?error:ink;
         }
 
@@ -194,30 +197,35 @@ namespace SpaceDrive {
                     menu.Items.Add(choice);
                 }
             }else{
+                if(row!=null&&row.Group&&NotifyReady!=null&&row.Item.Path.Length>1){
+                    menu.Items.Add(Lang.T("Сообщить о готовности","Notify when ready"),null,delegate{NotifyReady(row.Item.Path);});
+                    if(!history)menu.Items.Add(Lang.T("Повторить только ошибки","Retry failed uploads"),null,
+                        delegate{Run(()=>storage.RetryFolderErrors(row.Item.Path));});
+                }
                 if(row!=null&&!row.Group){
-                    menu.Items.Add("Скопировать ссылку",null,delegate{share(row.Item.Path);});
+                    menu.Items.Add(Lang.T("Скопировать ссылку", "Copy link"),null,delegate{share(row.Item.Path);});
                     if(!history&&!row.Item.Final&&!row.Item.Cancel){
-                        menu.Items.Add("Отменить отправку…",null,delegate{
+                        menu.Items.Add(Lang.T("Отменить отправку…", "Cancel upload…"),null,delegate{
                             plan.Cancel();
-                            if(Confirm("Отменить отправку «"+row.Name+"»? Локальная копия останется в папке отменённых."))
+                            if(Confirm(Lang.T("Отменить отправку «", "Cancel upload of «")+row.Name+Lang.T("»? Локальная копия останется в папке отменённых.", "»? A local copy will stay in the canceled folder.")))
                                 Run(()=>storage.CancelUpload(row.Item.Path));
                         });
                     }
                 }
                 string dir=Path.Combine(storage.CachePath,"Cancelled");
-                menu.Items.Add("Открыть папку отменённых",null,delegate{Program.Open(dir);}).Enabled=Directory.Exists(dir);
+                menu.Items.Add(Lang.T("Открыть папку отменённых", "Open canceled folder"),null,delegate{Program.Open(dir);}).Enabled=Directory.Exists(dir);
             }
             Button anchor=priorities?priority:more;
             menu.Show(anchor,0,anchor.Height);
         }
-        static string Level(int priority){return priority==0?"Обычный":priority>0?"Высокий":"Низкий";}
+        static string Level(int priority){return priority==0?Lang.T("Обычный", "Normal"):priority>0?Lang.T("Высокий", "High"):Lang.T("Низкий", "Low");}
         static string Bytes(long n){return VersionInfo.Bytes(n);}
         static string Eta(long size,long rate){
             if(size<=0||rate<=0)return "";
             long s=(long)Math.Ceiling((double)size/rate);
-            if(s<60)return s+" с";
-            if(s<3600)return s/60+" мин "+s%60+" с";
-            return s/3600+" ч "+s/60%60+" мин";
+            if(s<60)return s+Lang.T(" с", " s");
+            if(s<3600)return s/60+Lang.T(" мин ", " min ")+s%60+Lang.T(" с", " s");
+            return s/3600+Lang.T(" ч ", " h ")+s/60%60+Lang.T(" мин", " min");
         }
         sealed class Row {
             internal string Name,Key,Info,Summary,Full;
@@ -238,11 +246,11 @@ namespace SpaceDrive {
             var t=row==null?null:row.Item;
             bool can=t!=null&&!folder&&!history&&!t.Failed&&!t.Final&&!t.Cancel;
             hold.Enabled=folder||can;
-            hold.Text=folder?(folded.Contains(row.Key)?"Развернуть":"Свернуть"):t!=null&&t.Held?"Продолжить":"Пауза";
-            retry.Enabled=t!=null&&!history&&!folder&&!t.Failed&&t.Error!=null;
+            hold.Text=folder?(folded.Contains(row.Key)?Lang.T("Развернуть", "Expand"):Lang.T("Свернуть", "Collapse")):t!=null&&t.Held?Lang.T("Продолжить", "Resume"):Lang.T("Пауза", "Pause");
+            retry.Enabled=t!=null&&!history&&!t.Failed&&t.Error!=null;
             priority.Enabled=can;
             detail.ForeColor=t!=null&&t.Error!=null?error:muted;
-            detail.Text=t!=null?(t.Error??row.Full):history?"История чтений и отправок пока пуста":"Нет активных отправок";
+            detail.Text=t!=null?(t.Error??row.Full):history?Lang.T("История чтений и отправок пока пуста", "No reads or uploads yet"):Lang.T("Нет активных отправок", "No active uploads");
         }
 
         void RefreshData(){
@@ -256,7 +264,7 @@ namespace SpaceDrive {
             long up=TransferLimits.Upload.Bytes,down=TransferLimits.Download.Bytes;
             double seconds=clock.Elapsed.TotalSeconds;
             if(seconds>=0.5||rates.Text.Length==0){
-                rates.Text="↑ "+Bytes((long)((up-sentBytes)/Math.Max(seconds,.5)))+"/с     ↓ "+Bytes((long)((down-readBytes)/Math.Max(seconds,.5)))+"/с";
+                rates.Text="↑ "+Bytes((long)((up-sentBytes)/Math.Max(seconds,.5)))+Lang.T("/с     ↓ ", "/s     ↓ ")+Bytes((long)((down-readBytes)/Math.Max(seconds,.5)))+Lang.T("/с", "/s");
                 sentBytes=up;readBytes=down;clock.Restart();
             }
             string activity=dropStatus();
@@ -267,9 +275,9 @@ namespace SpaceDrive {
             if(hint.GetToolTip(detail)!=detail.Text)hint.SetToolTip(detail,detail.Text);
         }
         void Render(TransferItem[] items,long sent,long read,WorkspaceView view){
-            totals.Text="Сегодня    ↑ "+Bytes(sent)+" отправлено    ↓ "+Bytes(read)+" прочитано";
-            toggle.Text=history?"Очередь":"История";
-            all.Text=history?"Очистить":paused?"Продолжить":"Пауза всем";
+            totals.Text=Lang.T("Сегодня    ↑ ", "Today    ↑ ")+Bytes(sent)+Lang.T(" отправлено    ↓ ", " uploaded    ↓ ")+Bytes(read)+Lang.T(" прочитано", " read");
+            toggle.Text=history?Lang.T("Очередь", "Queue"):Lang.T("История", "History");
+            all.Text=history?Lang.T("Очистить", "Clear"):paused?Lang.T("Продолжить", "Resume"):Lang.T("Пауза всем", "Pause all");
             var rows=new List<Row>();
             IEnumerable<TransferItem> stream=history?items.AsEnumerable():items.OrderByDescending(x=>x.Active).ThenBy(x=>x.Held).ThenByDescending(x=>x.Priority);
             foreach(var t in stream){
@@ -277,8 +285,8 @@ namespace SpaceDrive {
                 if(full==null)continue;
                 string eta=Eta(t.Size-t.Done,t.Rate);
                 string info=history?t.Time.ToLocalTime().ToString("dd.MM  HH:mm")+"   ·   "+t.State:
-                    (paused?"Общая пауза":t.State)+(t.Priority!=0?"   ·   "+Level(t.Priority):"");
-                if(!history&&!paused&&!t.Held&&t.Active&&eta!="")info+="   ·   "+Bytes(t.Rate)+"/с   ·   ≈ "+eta;
+                    (paused?Lang.T("Общая пауза", "All paused"):t.State)+(t.Priority!=0?"   ·   "+Level(t.Priority):"");
+                if(!history&&!paused&&!t.Held&&t.Active&&eta!="")info+="   ·   "+Bytes(t.Rate)+Lang.T("/с   ·   ≈ ", "/s   ·   ≈ ")+eta;
                 int percent=t.Size==0?0:(int)(100.0*t.Done/t.Size);
                 rows.Add(new Row{Item=t,Name=Path.GetFileName(full),Full=full,Info=info,
                     Key=history?t.Time.Ticks+"/"+t.Path:t.Path,Summary=history?Bytes(t.Size):percent+"%   ·   "+Bytes(t.Size)});
@@ -287,11 +295,14 @@ namespace SpaceDrive {
             if(group.Checked){
                 foreach(var pack in rows.GroupBy(r=>Path.GetDirectoryName(r.Full),StringComparer.OrdinalIgnoreCase)){
                     string key="folder:"+pack.Key;
-                    string name=String.IsNullOrEmpty(pack.Key)?"Корень диска":pack.Key;
+                    string name=String.IsNullOrEmpty(pack.Key)?Lang.T("Корень диска", "Drive root"):pack.Key;
                     long size=pack.Sum(r=>r.Item.Size),done=pack.Sum(r=>r.Item.Done);
                     output.Add(new Row{Key=key,Group=true,Name=(folded.Contains(key)?"▸  ":"▾  ")+name,
-                        Full=name,Info="Файлов    "+pack.Count(),Summary=history?Bytes(size):Bytes(done)+" / "+Bytes(size),
-                        Item=new TransferItem{Size=size,Done=done,History=history}});
+                        Full=name,Info=Lang.T("Файлов    ", "Files    ")+pack.Count(),Summary=history?Bytes(size):Bytes(done)+" / "+Bytes(size),
+                        Item=new TransferItem{Size=size,Done=done,History=history,
+                            Path=pack.First().Item.Path.Substring(0,pack.First().Item.Path.LastIndexOf('/')),
+                            Error=pack.Any(x=>x.Item.Error!=null&&!x.Item.Failed&&!x.Item.Held&&!x.Item.Cancel)?
+                                Lang.T("Повторить только ошибки","Retry failed uploads"):null}});
                     if(!folded.Contains(key))output.AddRange(pack);
                 }
             }else output=rows;

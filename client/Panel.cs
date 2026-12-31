@@ -60,9 +60,9 @@ namespace SpaceDrive {
             };
             Controls.Add(top);
             var title=LabelAt("Space",26,13,205,40,22,true);title.Parent=top;title.BackColor=Color.Transparent;title.ForeColor=Color.White;
-            var about=new LinkLabel{Bounds=new Rectangle(28,56,255,23),Text="О приложении и WinFsp  ↗",LinkColor=Color.FromArgb(191,211,255),BackColor=Color.Transparent,Font=Type(9),LinkBehavior=LinkBehavior.HoverUnderline};
+            var about=new LinkLabel{Bounds=new Rectangle(28,56,255,23),Text=Lang.T("О приложении и WinFsp  ↗", "About Space and WinFsp  ↗"),LinkColor=Color.FromArgb(191,211,255),BackColor=Color.Transparent,Font=Type(9),LinkBehavior=LinkBehavior.HoverUnderline};
             about.LinkClicked+=delegate{
-                if(MessageBox.Show("Space "+Installation.Version+"   ·   MIT\r\n\r\nWinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos\r\nWinFsp 2.2   ·   GPLv3 с исключением для FLOSS\r\nhttps://github.com/winfsp/winfsp\r\n\r\nОткрыть страницу WinFsp?","О приложении",MessageBoxButtons.YesNo)==DialogResult.Yes) Program.Open("https://github.com/winfsp/winfsp");
+                if(MessageBox.Show("Space "+Installation.Version+Lang.T("   ·   MIT\r\n\r\nWinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos\r\nWinFsp 2.2   ·   GPLv3 с исключением для FLOSS\r\nhttps://github.com/winfsp/winfsp\r\n\r\nОткрыть страницу WinFsp?", "   ·   MIT\r\n\r\nWinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos\r\nWinFsp 2.2   ·   GPLv3 with FLOSS exception\r\nhttps://github.com/winfsp/winfsp\r\n\r\nOpen the WinFsp website?"),Lang.T("О приложении", "About"),MessageBoxButtons.YesNo)==DialogResult.Yes) Program.Open("https://github.com/winfsp/winfsp");
             };top.Controls.Add(about);
         }
         protected Label LabelAt(string text,int x,int y,int w,int h,float size=10,bool strong=false) {
@@ -77,7 +77,7 @@ namespace SpaceDrive {
             using(var net=Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Network")) if(net!=null) used.AddRange(net.GetSubKeyNames());
             if(!String.IsNullOrEmpty(desired) && !used.Contains(desired))return desired;
             for(char c='D';c<='Z';c++)if(!used.Contains(c.ToString()))return c.ToString();
-            throw new Exception("Нет свободной буквы диска.");
+            throw new Exception(Lang.T("Нет свободной буквы диска.", "No free drive letters."));
         }
     }
 
@@ -91,15 +91,15 @@ namespace SpaceDrive {
             Controls.Add(field);
             return field;
         }
-        public Welcome(Profile p, bool change=false,bool another=false):base(523){
+        public Welcome(Profile p, bool change=false,bool another=false,bool allowLanguage=false):base(523){
             if(!change&&!another)p.drive=Letter(p.drive);
-            LabelAt(change?"Войти заново":another?"Новое подключение":"Подключить диск "+p.drive+":",24,105,407,38,16,true);
-            var server=Input(change?"Сервер":"Адрес сервера или ссылка Space",p.server,150,change,false);
+            LabelAt(change?Lang.T("Войти заново", "Sign in again"):another?Lang.T("Новое подключение", "New connection"):Lang.T("Подключить диск ", "Connect drive ")+p.drive+":",24,105,allowLanguage?296:407,38,16,true);
+            var server=Input(change?Lang.T("Сервер", "Server"):Lang.T("Адрес сервера или ссылка Space", "Server address or Space link"),p.server,150,change,false);
             server.MaxLength=4096;
-            var login=Input("Логин",p.username,215,change,false);
-            var field=Input("Пароль","",279,false,true);
+            var login=Input(Lang.T("Логин", "Username"),p.username,215,change,false);
+            var field=Input(Lang.T("Пароль", "Password"),"",279,false,true);
             var credentials=Controls.Cast<Control>().Where(c=>c.Top>=215&&c.Top<332).ToArray();
-            const string explain="В браузере войдите в Space и подтвердите подключение этого компьютера.";
+            string explain=Lang.T("В браузере войдите в Space и подтвердите подключение этого компьютера.", "Sign in to Space in your browser and approve this PC.");
             var intro=LabelAt(explain,26,221,394,50,10);
             var code=LabelAt("",26,271,395,55,22,true);
             code.ForeColor=accent;
@@ -107,20 +107,38 @@ namespace SpaceDrive {
             var submit=Btn("",28,405,391,true);AcceptButton=submit;
             var toggle=new LinkLabel{Bounds=new Rectangle(27,456,change?395:222,26),LinkColor=accent,Font=Type(10),TextAlign=ContentAlignment.MiddleCenter};
             Controls.Add(toggle);
-            var other=new LinkLabel{Bounds=new Rectangle(251,456,170,26),Text="Другой сервер",Visible=!change,LinkColor=accent,Font=Type(10),TextAlign=ContentAlignment.MiddleCenter};
+            var other=new LinkLabel{Bounds=new Rectangle(251,456,170,26),Text=Lang.T("Другой сервер", "Other server"),Visible=!change,LinkColor=accent,Font=Type(10),TextAlign=ContentAlignment.MiddleCenter};
             Controls.Add(other);
-            LabelAt("Доступ сохраняется в вашем профиле Windows.",26,486,398,23,9);
+            LabelAt(Lang.T("Доступ сохраняется в вашем профиле Windows.", "Access is saved in your Windows profile."),26,486,398,23,9);
             bool password=false,switchRequested=false,chooseServer=false;
             System.Threading.CancellationTokenSource attempt=null;
+            if(allowLanguage){
+                var language=new LinkLabel{Bounds=new Rectangle(325,110,96,30),Text=Lang.T("English","Русский"),
+                    LinkColor=accent,Font=Type(10),TextAlign=ContentAlignment.MiddleRight};
+                language.LinkClicked+=delegate{
+                    if(!submit.Enabled&&attempt==null)return;
+                    if(!Lang.Save(Program.Root,!Lang.English)){
+                        MessageBox.Show(Lang.T("Не удалось сохранить язык.","Could not save your language."),"Space");
+                        return;
+                    }
+                    p.server=server.Text;
+                    p.username=login.Text;
+                    if(attempt!=null)attempt.Cancel();
+                    DialogResult=DialogResult.Retry;
+                    Close();
+                };
+                Controls.Add(language);
+                language.BringToFront();
+            }
             Action show=delegate{
                 foreach(var c in credentials)c.Visible=password;
                 intro.Visible=code.Visible=!password;code.Text="";intro.Text=explain;
-                submit.Text=password?"Подключить":"Войти через браузер";
-                toggle.Text=password?"Войти через браузер":"Войти по логину и паролю";
+                submit.Text=password?Lang.T("Подключить", "Connect"):Lang.T("Войти через браузер", "Sign in with browser");
+                toggle.Text=password?Lang.T("Войти через браузер", "Sign in with browser"):Lang.T("Войти по логину и паролю", "Use username and password");
                 info.ForeColor=muted;
-                info.Text=!File.Exists(Program.Driver)?"Windows попросит разрешить установку драйвера WinFsp.":
-                    change?"Войдите под тем же логином. Изменится только способ входа на этом компьютере.":
-                    another?"После входа Space переподключит диск. Можно вернуться через меню «Серверы и аккаунты».":"Диск будет подключаться при входе в Windows.";
+                info.Text=!File.Exists(Program.Driver)?Lang.T("Windows попросит разрешить установку драйвера WinFsp.", "Windows will ask for permission to install WinFsp."):
+                    change?Lang.T("Войдите под тем же логином. Изменится только способ входа на этом компьютере.", "Use the same account. Only the sign-in method on this PC will change."):
+                    another?Lang.T("После входа Space переподключит диск. Можно вернуться через меню «Серверы и аккаунты».", "Space will reconnect the drive. Switch back in Servers and accounts."):Lang.T("Диск будет подключаться при входе в Windows.", "Space will connect the drive when you sign in to Windows.");
             };
             show();
             Action clearServer=delegate{
@@ -148,7 +166,7 @@ namespace SpaceDrive {
                 if(password&&String.IsNullOrWhiteSpace(name)){login.Focus();return;}
                 if(password&&pw.Length==0){field.Focus();return;}
                 server.Enabled=login.Enabled=field.Enabled=submit.Enabled=toggle.Enabled=other.Enabled=false;
-                info.ForeColor=muted;info.Text=password?"Проверяем доступ…":"Открываем браузер…";
+                info.ForeColor=muted;info.Text=password?Lang.T("Проверяем доступ…", "Checking access…"):Lang.T("Открываем браузер…", "Opening browser…");
                 var temp=new Profile{server=address,username=change?p.username:"",drive=p.drive};
                 try{
                     AccountInfo account;
@@ -165,19 +183,19 @@ namespace SpaceDrive {
                             try{
                                 account=await BrowserLogin.Connect(temp,address,token.Token,delegate(string digits){
                                     if(IsDisposed||Disposing)return;
-                                    intro.Text="Введите этот код в браузере на этом компьютере.";
+                                    intro.Text=Lang.T("Введите этот код в браузере на этом компьютере.", "Enter this code in your browser on this PC.");
                                     code.Text=digits;
-                                    info.Text="Ждём подтверждения в браузере…";
+                                    info.Text=Lang.T("Ждём подтверждения в браузере…", "Waiting for approval in the browser…");
                                 });
                                 token.Token.ThrowIfCancellationRequested();
                             }finally{attempt=null;if(!IsDisposed&&!Disposing)toggle.Enabled=other.Enabled=false;}
                         }
                         if(account==null||(change&&temp.username!=p.username))
-                            throw new UnauthorizedAccessException("Войдите на сервер под тем же логином.");
+                            throw new UnauthorizedAccessException(Lang.T("Войдите на сервер под тем же логином.", "Sign in to the server with the same username."));
                     }
                     if(IsDisposed||Disposing)return;
                     if(!File.Exists(Program.Driver)){
-                        info.Text="Устанавливаем драйвер…";
+                        info.Text=Lang.T("Устанавливаем драйвер…", "Installing driver…");
                         await Task.Run(delegate{Program.InstallDriver();});
                     }
                     if(IsDisposed||Disposing)return;
@@ -238,8 +256,9 @@ namespace SpaceDrive {
             if(storage==null){ShowPanel();return;}
             if(transfers==null||transfers.IsDisposed){
                 var window=transfers=new Transfers(storage,fs,ShareFile,ShowLimits,
-                    ()=>checking==null&&!Updater.RollbackRequested&&!SendingBusy&&!editing&&!starting&&!exiting&&host!=null&&!storage.Offline&&(offline==null||!offline.Busy)&&(lan==null||!lan.Active),
+                    ()=>readyJobs.Count==0&&checking==null&&!Updater.RollbackRequested&&!SendingBusy&&!editing&&!starting&&!exiting&&host!=null&&!storage.Offline&&(offline==null||!offline.Busy)&&(lan==null||!lan.Active),
                     ()=>ShowSend(null),()=>SendQueue.Display);
+                window.NotifyReady=QueueReadyFolder;
                 window.FormClosed+=delegate{if(transfers==window)transfers=null;};
             }
             transfers.Show();transfers.Activate();
@@ -267,48 +286,50 @@ namespace SpaceDrive {
         }
         void Pause(){
             if(storage==null)return;
-            try{storage.Paused=!storage.Paused;}catch(Exception e){Note("Передачи",e.Message);}
+            try{storage.Paused=!storage.Paused;}catch(Exception e){Note(Lang.T("Передачи", "Transfers"),e.Message);}
         }
         void ShowOptions(){
             WakeEco();
             if(menu!=null)menu.Dispose();
             menu=new ContextMenuStrip();
-            menu.Items.Add("Открыть диск",null,delegate{Explore();});
-            menu.Items.Add("Space Drop · Отправить файл",null,delegate{ShowSend(null);}).Enabled=host!=null;
-            menu.Items.Add("Центр уведомлений",null,delegate{ShowInbox();}).Enabled=host!=null;
-            menu.Items.Add("Значки статуса в Проводнике",null,delegate{OverlaySetup.Choose();});
+            menu.Items.Add(Lang.T("Открыть диск", "Open drive"),null,delegate{Explore();});
+            menu.Items.Add(Lang.T("Space Drop · Отправить файл", "Space Drop · Send file"),null,delegate{ShowSend(null);}).Enabled=host!=null;
+            menu.Items.Add(Lang.T("Центр уведомлений", "Notification center"),null,delegate{ShowInbox();}).Enabled=host!=null;
+            menu.Items.Add(Lang.T("Значки статуса в Проводнике", "File status icons in Explorer"),null,delegate{OverlaySetup.Choose();});
             AddFavoriteMenu(menu);
-            menu.Items.Add("Поиск по диску",null,delegate{SearchDisk();}).Enabled=host!=null&&!storage.Offline;
-            menu.Items.Add("Передачи",null,delegate{ShowTransfers();});
-            menu.Items.Add("Скорость и кеш",null,delegate{ShowLimits();});
-            menu.Items.Add("Кеш на диске",null,delegate{CacheSettings();}).Enabled=host!=null;
-            menu.Items.Add("Офлайн и локальная сеть",null,delegate{ShowOffline();}).Enabled=host!=null;
+            DeliveryMenu(menu);
+            menu.Items.Add(Lang.T("Поиск по диску", "Search drive"),null,delegate{SearchDisk();}).Enabled=host!=null&&!storage.Offline;
+            menu.Items.Add(Lang.T("Передачи", "Transfers"),null,delegate{ShowTransfers();});
+            menu.Items.Add(Lang.T("Скорость и кеш", "Speed and cache"),null,delegate{ShowLimits();});
+            menu.Items.Add(Lang.T("Кеш на диске", "Disk cache"),null,delegate{CacheSettings();}).Enabled=host!=null;
+            menu.Items.Add(Lang.T("Офлайн и локальная сеть", "Offline and local network"),null,delegate{ShowOffline();}).Enabled=host!=null;
             AddEcoOption();
+            AddLanguageOption();
             if(storage!=null&&(storage.Busy||storage.Paused))
-                menu.Items.Add(storage.Paused?"Продолжить отправку":"Приостановить отправку",null,delegate{Pause();});
-            menu.Items.Add("Пространства",null,delegate{Program.Open("https://"+p.server+"/space/#spaces");});
-            menu.Items.Add("Файлы и ссылки",null,delegate{Web();});
+                menu.Items.Add(storage.Paused?Lang.T("Продолжить отправку", "Resume uploads"):Lang.T("Приостановить отправку", "Pause uploads"),null,delegate{Pause();});
+            menu.Items.Add(Lang.T("Пространства", "Workspaces"),null,delegate{Go("spaces");});
+            menu.Items.Add(Lang.T("Файлы и ссылки", "Files and links"),null,delegate{Web();});
             if(p.owner){
-                menu.Items.Add("Корзина",null,delegate{Program.Open("https://"+p.server+"/space/#trash");});
-                menu.Items.Add("История изменений",null,delegate{Program.Open("https://"+p.server+"/space/#history");});
+                menu.Items.Add(Lang.T("Корзина", "Trash"),null,delegate{Go("trash");});
+                menu.Items.Add(Lang.T("История изменений", "File history"),null,delegate{Go("history");});
             }
-            menu.Items.Add("Создать общую папку",null,delegate{Go("shared-create");});
-            menu.Items.Add("Пригласить",null,delegate{Invite();}).Enabled=host!=null;
-            menu.Items.Add("Уведомления по папкам",null,delegate{Alerts();}).Enabled=host!=null;
-            if(p.owner)menu.Items.Add("Участники диска",null,delegate{Go("people");});
-            menu.Items.Add("Обновить папки",null,delegate{if(storage!=null)storage.Refresh();retry=DateTime.MinValue;});
+            menu.Items.Add(Lang.T("Создать общую папку", "Create shared folder"),null,delegate{Go("shared-create");});
+            menu.Items.Add(Lang.T("Пригласить", "Invite"),null,delegate{Invite();}).Enabled=host!=null;
+            menu.Items.Add(Lang.T("Уведомления по папкам", "Folder alerts"),null,delegate{Alerts();}).Enabled=host!=null;
+            if(p.owner)menu.Items.Add(Lang.T("Участники диска", "Drive members"),null,delegate{Go("people");});
+            menu.Items.Add(Lang.T("Обновить папки", "Refresh folders"),null,delegate{if(storage!=null)storage.Refresh();retry=DateTime.MinValue;});
             menu.Items.Add(new ToolStripSeparator());
-            var auto=new ToolStripMenuItem("Подключать при входе"){Checked=Program.Automatic(),CheckOnClick=true};
+            var auto=new ToolStripMenuItem(Lang.T("Подключать при входе", "Connect at sign-in")){Checked=Program.Automatic(),CheckOnClick=true};
             auto.Click+=delegate{Program.Auto(auto.Checked);};menu.Items.Add(auto);
             if(!BrowserLogin.IsDevice(p)){
-                passwords=new ToolStripMenuItem("Пароли");menu.Items.Add(passwords);
+                passwords=new ToolStripMenuItem(Lang.T("Пароли", "Passwords"));menu.Items.Add(passwords);
                 passwords.DropDownOpening+=delegate{LoadPasswords();};
-                AddPassword("Мой пароль",p.secret);
+                AddPassword(Lang.T("Мой пароль", "My password"),p.secret);
             }
-            menu.Items.Add((Updater.ForServer(p.server)?"Проверить обновления · ":"Обновления вручную · ")+Installation.Version,null,delegate{StartCheck(true);});
-            menu.Items.Add("Серверы и аккаунты",null,delegate{Profiles();});
-            menu.Items.Add("Войти заново на этом ПК",null,delegate{Login();});
-            menu.Items.Add("Отключить и выйти",null,delegate{ExitDrive();});
+            menu.Items.Add((Updater.ForServer(p.server)?Lang.T("Проверить обновления · ", "Check for updates · "):Lang.T("Обновления вручную · ", "Manual updates · "))+Installation.Version,null,delegate{StartCheck(true);});
+            menu.Items.Add(Lang.T("Серверы и аккаунты", "Servers and accounts"),null,delegate{Profiles();});
+            menu.Items.Add(Lang.T("Войти заново на этом ПК", "Sign in again on this PC"),null,delegate{Login();});
+            menu.Items.Add(Lang.T("Отключить и выйти", "Disconnect and exit"),null,delegate{ExitDrive();});
             menu.Show(Cursor.Position);
         }
         protected override void Dispose(bool disposing){
@@ -323,7 +344,7 @@ namespace SpaceDrive {
         }
         void LoadPasswords(){
             passwords.DropDownItems.Clear();
-            AddPassword("Мой пароль",p.secret);
+            AddPassword(Lang.T("Мой пароль", "My password"),p.secret);
             if(!p.owner||!String.Equals(p.server,Updater.Publisher,StringComparison.OrdinalIgnoreCase))return;
             string access=Path.Combine(Program.Root,"access.json");
             if(!File.Exists(access))return;
@@ -331,29 +352,29 @@ namespace SpaceDrive {
                 var old=Program.Json.Deserialize<Dictionary<string,string>>(File.ReadAllText(access));
                 if(old!=null)foreach(var item in old)
                     if(!String.Equals(item.Key,p.username,StringComparison.OrdinalIgnoreCase))
-                        AddPassword("Начальный пароль · "+item.Key.Replace("&","&&"),item.Value);
-            } catch {Note("Пароли","Не удалось прочитать локальный архив.");}
+                        AddPassword(Lang.T("Начальный пароль · ", "Initial password · ")+item.Key.Replace("&","&&"),item.Value);
+            } catch {Note(Lang.T("Пароли", "Passwords"),Lang.T("Не удалось прочитать локальный архив.", "Could not read the local archive."));}
         }
         void AddPassword(string name,string blob){
             passwords.DropDownItems.Add(name,null,delegate{
-                try {Clipboard.SetText(Program.Reveal(blob));Note("Пароль скопирован","После использования очистите буфер обмена.");}
-                catch{MessageBox.Show("Не удалось скопировать пароль.","Space");}
+                try {Clipboard.SetText(Program.Reveal(blob));Note(Lang.T("Пароль скопирован", "Password copied"),Lang.T("После использования очистите буфер обмена.", "Clear the clipboard after use."));}
+                catch{MessageBox.Show(Lang.T("Не удалось скопировать пароль.", "Could not copy the password."),"Space");}
             });
         }
         void Login(){
-            if(starting||editing){Note("Подождите","Сейчас проверяем подключение.");return;}
-            if(storage!=null && storage.Busy){Note("Идёт отправка","Дождитесь её завершения.");return;}
+            if(starting||editing){Note(Lang.T("Подождите", "Please wait"),Lang.T("Сейчас проверяем подключение.", "Checking connection."));return;}
+            if(storage!=null && storage.Busy){Note(Lang.T("Идёт отправка", "Uploading"),Lang.T("Дождитесь её завершения.", "Wait for the upload to finish."));return;}
             var next=Program.Json.Deserialize<Profile>(Program.Json.Serialize(p));
             editing=true;
             try{
                 using(var f=new Welcome(next,true)){
                     if(f.ShowDialog()!=DialogResult.OK)return;
-                    if(storage!=null && storage.Busy){Note("Идёт отправка","Повторите вход после отправки.");return;}
+                    if(storage!=null && storage.Busy){Note(Lang.T("Идёт отправка", "Uploading"),Lang.T("Повторите вход после отправки.", "Sign in again after the upload finishes."));return;}
                     next.drive=p.drive;Program.Save(next);p=next;
                     if(panel!=null)panel.Close();
                     Unmount();retry=DateTime.MinValue;
                 }
-            }catch(Exception e){Note("Не удалось обновить пароль",e.Message);}
+            }catch(Exception e){Note(Lang.T("Не удалось обновить пароль", "Could not update password"),e.Message);}
             finally{editing=false;}
         }
         void ShowPanel(){
@@ -385,18 +406,18 @@ namespace SpaceDrive {
         void UpdatePanel(){
             if(panel==null||panel.IsDisposed||!panel.Visible)return;
             bool connected=host!=null&&storage!=null;
-            string message=warning.Length>0?warning:storage==null?"Проверяем сервер":storage.Status;
+            string message=warning.Length>0?warning:storage==null?Lang.T("Проверяем сервер", "Checking server"):storage.Status;
             if(warning.Length==0&&storage!=null&&!storage.Busy&&offline!=null&&offline.Busy)
                 message=offline.Status;
             panel.Badge(notices==null?0:notices.unread);
             panel.Render(connected,starting,connected&&storage.Offline,connected?storage.Used:0,
                 message,connected&&storage.Busy?storage.Percent:-1,warning.Length>0,
                 connected?DownloadRate():"",connected?Activity():null,connected?Online():null,
-                fs==null?null:fs.View,Updater.ForServer(p.server)?updateStatus:"Обновления вручную");
+                fs==null?null:fs.View,Updater.ForServer(p.server)?updateStatus:Lang.T("Обновления вручную", "Manual updates"));
         }
         void Go(string anchor,string path=null){
             if(path!=null)anchor+="/"+Uri.EscapeDataString(path.TrimStart('/'));
-            Program.Open("https://"+p.server+"/space/#"+anchor);
+            Program.Open("https://"+p.server+"/space/"+Lang.WebQuery+"#"+anchor);
         }
         void Invite(){
             var sources=(p.folders??new FolderQuota[0]).Where(f=>String.IsNullOrEmpty(f.workspaceId)).ToArray();
@@ -417,19 +438,20 @@ namespace SpaceDrive {
             }finally{editing=false;}
         }
         void Explore(){WakeEco();if(host!=null)Program.Open(p.drive+@":\");else ShowPanel();}
-        void Web(){Program.Open("https://"+p.server+"/space/");}
+        void Web(){Program.Open("https://"+p.server+"/space/"+Lang.WebQuery);}
         void Note(string title,string body){activityTarget=null;tray.ShowBalloonTip(3800,title,body,ToolTipIcon.Info);}
         void ExitDrive(){
-            if(SendingBusy&&MessageBox.Show("Сейчас работает Space Drop. Прервать отправку и выйти?","Space",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            if(SendingBusy&&MessageBox.Show(Lang.T("Сейчас работает Space Drop. Прервать отправку и выйти?", "Space Drop is active. Interrupt the upload and quit?"),"Space",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             if(storage!=null && storage.Busy){
-                if(!storage.Paused&&String.IsNullOrEmpty(storage.Error)){Note("Есть неотправленные файлы","Откройте Space и дождитесь завершения.");ShowPanel();return;}
-                if(MessageBox.Show("На диске остались неотправленные изменения. Закройте открытые файлы. Готовые файлы останутся в очереди до следующего запуска. Выйти?","Space",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                if(!storage.Paused&&String.IsNullOrEmpty(storage.Error)){Note(Lang.T("Есть неотправленные файлы", "Pending uploads"),Lang.T("Откройте Space и дождитесь завершения.", "Open Space and wait for uploads to finish."));ShowPanel();return;}
+                if(MessageBox.Show(Lang.T("На диске остались неотправленные изменения. Закройте открытые файлы. Готовые файлы останутся в очереди до следующего запуска. Выйти?", "The drive has changes waiting to upload. Close open files first. Pending files will remain queued until you start Space again. Quit?"),"Space",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             }
             exiting=true;ExitThread();
         }
         void Unmount(){
             WakeEco();
             StopInbox();
+            readyJobs.Clear();
             StopSending();
             ResetCollaboration();
             StopActivity();
@@ -454,6 +476,7 @@ namespace SpaceDrive {
             PollActivity();
             PollCollaboration();
             PollInbox();
+            PollDeliveries();
             if(exiting)return;
             if(host==null && !editing && !starting && DateTime.UtcNow>=retry){Mount();return;}
             if(host==null){UpdatePanel();return;}
@@ -469,16 +492,18 @@ namespace SpaceDrive {
                 if(fs!=null)fs.Buffers.Trim();
                 trimAfter=DateTime.UtcNow.AddSeconds(25);
             }
-            if(wasBusy && !busy && err.Length==0)Note("Очередь пуста","Обработка файлов завершена.");
-            if(err.Length>0 && err!=warning)Note("Проверьте передачу",err);
+            if(wasBusy && !busy && err.Length==0)Note(Lang.T("Очередь пуста", "Queue empty"),Lang.T("Обработка файлов завершена.", "File processing complete."));
+            if(err.Length>0 && err!=warning)Note(Lang.T("Проверьте передачу", "Check transfer"),err);
             warning=err;wasBusy=busy;
-            string hint=storage.Offline?"Space · Без сети · Только чтение":busy?"Space · "+storage.Status:eco.Sleeping?mountedHint+" · Экономичный режим":mountedHint;
+            string hint=storage.Offline?Lang.T("Space · Без сети · Только чтение", "Space · Offline · Read-only"):busy?"Space · "+storage.Status:eco.Sleeping?mountedHint+Lang.T(" · Экономичный режим", " · Eco mode"):mountedHint;
+            if(busy&&!storage.Offline&&!storage.Paused&&err.Length==0&&readyProgress!=null)hint="Space · "+readyProgress;
             if(hint.Length>62)hint=hint.Substring(0,62);
             if(tray.Text!=hint)tray.Text=hint;
             UpdatePanel();
         }
         async void Mount(){
             starting=true;
+            Lang.BeginMount();
             try {
                 string password=Program.Reveal(p.secret);
                 var dav=new Dav(p.server,p.username,password);
@@ -521,7 +546,7 @@ namespace SpaceDrive {
                 storage.OnDisconnected=folders=>mounted.View=new WorkspaceView(folders,local.Owner);
                 host=new FileSystemHost(fs);
                 int rc=host.Mount(letter+":",null,true,0);
-                if(rc<0)throw new IOException("WinFsp не подключил том. Код "+rc.ToString("X8"));
+                if(rc<0)throw new IOException(Lang.T("WinFsp не подключил том. Код ", "WinFsp could not mount the drive. Code ")+rc.ToString("X8"));
                 if(p.drive!=letter){p.drive=letter;Program.Save(p);}
                 mountedHint="Space ("+letter+":)";
                 if(Updater.Trial){
@@ -529,11 +554,12 @@ namespace SpaceDrive {
                     if(exiting)return;
                     Updater.Healthy();
                 }
-                try{bridge=new ExplorerBridge(letter,storage,fs,p.owner,RunCommand,IsFavorite,EditorFor);}catch(Exception){Note("Меню Проводника недоступно","Откройте настройки Space через значок рядом с часами.");}
+                try{bridge=new ExplorerBridge(letter,storage,fs,p.owner,RunCommand,IsFavorite,EditorFor);}catch(Exception){Note(Lang.T("Меню Проводника недоступно", "Explorer menu unavailable"),Lang.T("Откройте настройки Space через значок рядом с часами.", "Open settings from the Space tray icon."));}
                 feed=new ChangeFeed(p,storage,fs);
                 StartActivity();
                 StartSending();
                 StartInbox();
+                StartDeliveries();
                 string log=Path.Combine(Program.Root,"mount-error.txt");
                 try{File.Delete(log);}catch(IOException){}
                 if(firstOpen){firstOpen=false;Explore();}

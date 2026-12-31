@@ -170,7 +170,7 @@ namespace SpaceDrive
                         writer.Write(b.Id); writer.Write(b.Path); writer.Write(b.Tag); writer.Write(b.Mount);
                         writer.Write(b.Offset); writer.Write(b.Size); writer.Write(b.Modified);
                         writer.Write(b.Length); writer.Write(b.Hash);
-                        if (writer.BaseStream.Position > MaxIndex) throw new IOException("Слишком большой индекс кеша.");
+                        if (writer.BaseStream.Position > MaxIndex) throw new IOException(Lang.T("Слишком большой индекс кеша.", "Cache index too large."));
                     }
                 }
                 Replace(temp,target);
@@ -296,7 +296,7 @@ namespace SpaceDrive
             lock (gate)
             {
                 CheckMoving();
-                if (disposed || !online && path != "/") throw new IOException("Для смены режима подключитесь к серверу.");
+                if (disposed || !online && path != "/") throw new IOException(Lang.T("Для смены режима подключитесь к серверу.", "Connect to the server to change modes."));
                 if (path != "/") ValidateSelection(path);
                 var modes = new Dictionary<string,bool>(state.Modes, Names);
                 var keep = state.Copies;
@@ -306,7 +306,7 @@ namespace SpaceDrive
                     foreach (string k in modes.Keys.Where(k => Below(k,path)).ToArray()) modes.Remove(k);
                 }
                 modes[path] = enabled;
-                if (modes.Count > 4096) throw new IOException("Слишком много правил для папок.");
+                if (modes.Count > 4096) throw new IOException(Lang.T("Слишком много правил для папок.", "Too many folder rules."));
                 Commit(keep, state.Limit, false, modes);
                 if (!enabled) DropPages(path);
             }
@@ -315,9 +315,9 @@ namespace SpaceDrive
         private void ValidateSelection(string path)
         {
             if (!Valid(path) || online && !HasGrant(path))
-                throw new IOException("Выберите доступную папку на диске Space.");
+                throw new IOException(Lang.T("Выберите доступную папку на диске Space.", "Choose an accessible folder on the Space drive."));
             if (state.Copies.Any(p => !Names.Equals(path,p.Path) && Below(path,p.Path)))
-                throw new IOException("Эта папка находится внутри закреплённой. Сначала открепите родительскую папку.");
+                throw new IOException(Lang.T("Эта папка находится внутри закреплённой. Сначала открепите родительскую папку.", "This folder is inside a pinned folder. Unpin the parent first."));
         }
 
         internal void FreeSpace(string path)
@@ -474,8 +474,8 @@ namespace SpaceDrive
 
         private void CheckMoving()
         {
-            if (moving) throw new IOException("Дождитесь окончания переноса кеша.");
-            if (unavailable) throw new IOException("Подключите диск кеша и перезапустите Space.");
+            if (moving) throw new IOException(Lang.T("Дождитесь окончания переноса кеша.", "Wait for the cache move to finish."));
+            if (unavailable) throw new IOException(Lang.T("Подключите диск кеша и перезапустите Space.", "Connect the cache drive and restart Space."));
         }
 
         private void SetLocation(string path)
@@ -498,20 +498,20 @@ namespace SpaceDrive
             catch (Exception)
             {
                 unavailable = true;
-                warning = "Диск кеша недоступен. Подключите его и перезапустите Space.";
+                warning = Lang.T("Диск кеша недоступен. Подключите его и перезапустите Space.", "Cache drive unavailable. Connect it and restart Space.");
             }
         }
 
         private static void ValidateFolder(string path)
         {
             if (String.IsNullOrEmpty(path) || path.Length < 3 || path[1] != ':' ||
-                path[2] != '\\' || !Directory.Exists(path)) throw new IOException("Выберите существующую локальную папку.");
+                path[2] != '\\' || !Directory.Exists(path)) throw new IOException(Lang.T("Выберите существующую локальную папку.", "Choose an existing local folder."));
             var disk = new DriveInfo(Path.GetPathRoot(path));
             if (disk.DriveType != DriveType.Fixed || !Names.Equals(disk.DriveFormat,"NTFS"))
-                throw new IOException("Выберите локальный диск NTFS вне Space.");
+                throw new IOException(Lang.T("Выберите локальный диск NTFS вне Space.", "Choose a local NTFS drive outside Space."));
             for (DirectoryInfo d=new DirectoryInfo(path); d!=null; d=d.Parent)
                 if ((d.Attributes & FileAttributes.ReparsePoint) != 0)
-                    throw new IOException("Выберите папку без ссылок и точек подключения.");
+                    throw new IOException(Lang.T("Выберите папку без ссылок и точек подключения.", "Choose a folder without links or mount points."));
         }
 
         private void CheckLocation(string path)
@@ -519,10 +519,10 @@ namespace SpaceDrive
             ValidateFolder(path);
             var basename = Path.GetFileName(path);
             if (!basename.StartsWith("SpaceCache-",StringComparison.Ordinal) || !IsId(basename.Substring(11)))
-                throw new IOException("Проверьте папку кеша.");
+                throw new IOException(Lang.T("Проверьте папку кеша.", "Check the cache folder."));
             string name = Path.Combine(path,Marker);
             if (!Regular(name) || File.ReadAllText(name) != Path.GetFileName(home))
-                throw new IOException("Не удалось подтвердить папку кеша.");
+                throw new IOException(Lang.T("Не удалось подтвердить папку кеша.", "Could not verify the cache folder."));
         }
 
         internal void MoveCache(string directory, Action<long,long> report)
@@ -530,7 +530,7 @@ namespace SpaceDrive
             string parent = Path.GetFullPath(directory);
             ValidateFolder(parent);
             string dest = Path.Combine(parent,"SpaceCache-"+Guid.NewGuid().ToString("N"));
-            if (dest.Length > 178) throw new IOException("Выберите более короткий путь.");
+            if (dest.Length > 178) throw new IOException(Lang.T("Выберите более короткий путь.", "Choose a shorter path."));
             var keys = new List<string>();
             string source;
             State previous;
@@ -539,17 +539,17 @@ namespace SpaceDrive
             lock (gate)
             {
                 CheckMoving();
-                if (busy) throw new IOException("Дождитесь окончания обновления закреплённых папок.");
+                if (busy) throw new IOException(Lang.T("Дождитесь окончания обновления закреплённых папок.", "Wait for pinned folders to finish updating."));
                 if (disposed) throw new ObjectDisposedException("Space");
                 source = root;
                 string spool = home.Substring(0,home.Length-".offline".Length);
                 foreach (var path in new[]{source, home, spool})
                     if (dest.StartsWith(path+@"\",StringComparison.OrdinalIgnoreCase))
-                        throw new IOException("Выберите папку вне рабочего каталога Space.");
+                        throw new IOException(Lang.T("Выберите папку вне рабочего каталога Space.", "Choose a folder outside the Space working directory."));
                 EnsureRoot();
                 if (!File.Exists(index)) Commit(state.Copies,state.Limit);
                 SavePages();
-                if (dirty) throw new IOException("Не удалось сохранить индекс автоматического кеша.");
+                if (dirty) throw new IOException(Lang.T("Не удалось сохранить индекс автоматического кеша.", "Could not save the automatic cache index."));
                 previous = state;
                 cycle = epoch;
                 keys.AddRange(files.Values.Where(v=>!v.IsDir).Select(v=>"blob-"+v.Blob+".bin"));
@@ -567,7 +567,7 @@ namespace SpaceDrive
             {
                 var target = new DriveInfo(Path.GetPathRoot(dest));
                 if (target.AvailableFreeSpace < total + Reserve)
-                    throw new IOException("Недостаточно места для копий и запаса 512 МиБ.");
+                    throw new IOException(Lang.T("Недостаточно места для копий и запаса 512 МиБ.", "Not enough space for the copies and the 512 MiB reserve."));
                 var security = new DirectorySecurity();
                 security.SetAccessRuleProtection(true,false);
                 var identity = WindowsIdentity.GetCurrent().User;
@@ -586,7 +586,7 @@ namespace SpaceDrive
                 foreach (string k in keys)
                 {
                     string from = Path.Combine(source,k), to = Path.Combine(dest,k);
-                    if (!Regular(from)) throw new IOException("Файлы кеша изменились. Повторите перенос.");
+                    if (!Regular(from)) throw new IOException(Lang.T("Файлы кеша изменились. Повторите перенос.", "Cache files changed. Try moving them again."));
                     using (var file = new FileStream(from,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete))
                     using (var output = new FileStream(to,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                     {
@@ -595,7 +595,7 @@ namespace SpaceDrive
                         while ((n = file.Read(bytes,0,bytes.Length)) > 0)
                         {
                             lock (gate) if (disposed || epoch!=cycle || state!=previous)
-                                throw new IOException("Доступ изменился. Повторите перенос.");
+                                throw new IOException(Lang.T("Доступ изменился. Повторите перенос.", "Access changed. Try the move again."));
                             output.Write(bytes,0,n);
                             done += n;
                             if (report != null) report(Math.Min(done,total),total);
@@ -608,7 +608,7 @@ namespace SpaceDrive
                 lock (gate)
                 {
                     if (disposed || epoch!=cycle || state!=previous || dirty)
-                        throw new IOException("Содержимое кеша изменилось. Повторите перенос.");
+                        throw new IOException(Lang.T("Содержимое кеша изменилось. Повторите перенос.", "The cache changed. Try the move again."));
                     Replace(temp,locator);
                     SetLocation(dest);
                     switched = true;

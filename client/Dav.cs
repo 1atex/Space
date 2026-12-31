@@ -50,10 +50,10 @@ namespace SpaceDrive
                 !Uri.TryCreate("https://" + server + "/", UriKind.Absolute, out uri) ||
                 uri.HostNameType == UriHostNameType.Unknown || uri.UserInfo.Length != 0 ||
                 uri.AbsolutePath != "/" || uri.Port <= 0)
-                throw new ArgumentException("Укажите имя сервера без протокола и пути.", "server");
+                throw new ArgumentException(Lang.T("Укажите имя сервера без протокола и пути.", "Enter the server name without protocol or path."), "server");
             if (String.IsNullOrWhiteSpace(username) || username.IndexOf(':') >= 0 ||
                 String.IsNullOrEmpty(password))
-                throw new ArgumentException("Укажите логин и пароль.");
+                throw new ArgumentException(Lang.T("Укажите логин и пароль.", "Enter your username and password."));
             origin = uri.GetLeftPart(UriPartial.Authority);
             deviceAuth=password.StartsWith("space.device.v1.",StringComparison.Ordinal);
             authorization = "Basic " + Convert.ToBase64String(
@@ -72,11 +72,11 @@ namespace SpaceDrive
         {
             if (allowRoot && path == "/") return "/";
             if (String.IsNullOrEmpty(path) || path[0] != '/')
-                throw new ArgumentException("Требуется абсолютный путь на диске.", "path");
+                throw new ArgumentException(Lang.T("Требуется абсолютный путь на диске.", "An absolute drive path is required."), "path");
             if (path.EndsWith("/", StringComparison.Ordinal)) path = path.Substring(0, path.Length - 1);
-            if (path.Length < 2) throw new ArgumentException("Недопустимая операция в корне диска.", "path");
+            if (path.Length < 2) throw new ArgumentException(Lang.T("Недопустимая операция в корне диска.", "This action isn't allowed at the root of the drive."), "path");
             foreach (string part in path.Substring(1).Split('/'))
-                if (!ValidSegment(part)) throw new ArgumentException("Недопустимый путь.", "path");
+                if (!ValidSegment(part)) throw new ArgumentException(Lang.T("Недопустимый путь.", "Invalid path."), "path");
             return path;
         }
 
@@ -116,18 +116,19 @@ namespace SpaceDrive
             string message;
             switch (status)
             {
-                case 0: message = "Ошибка соединения с сервером."; break;
-                case 401: message = "Проверьте логин и пароль."; break;
-                case 403: message = "Недостаточно прав."; break;
-                case 404: message = "Файл или папка не найдены."; break;
-                case 405: message = "Операция недоступна или папка уже существует."; break;
-                case 409: message = "Не найдена родительская папка."; break;
-                case 412: message = "Объект с таким именем уже существует или изменён."; break;
-                case 413: message = "Размер файла превышает ограничение сервера."; break;
-                case 423: message = "Файл заблокирован."; break;
-                case 429: message = "Слишком много запросов. Повторите позже."; break;
-                case 507: message = "В папке недостаточно места."; break;
-                default: message = "Неожиданный ответ сервера."; break;
+                case 0: message = Lang.T("Ошибка соединения с сервером.", "Could not connect to the server."); break;
+                case 401: message = Lang.T("Проверьте логин и пароль.", "Check your username and password."); break;
+                case 403: message = Lang.T("Недостаточно прав.", "Permission denied."); break;
+                case 404: message = Lang.T("Файл или папка не найдены.", "File or folder not found."); break;
+                case 405: message = Lang.T("Операция недоступна или папка уже существует.", "Action unavailable or the folder already exists."); break;
+                case 409: message = Lang.T("Не найдена родительская папка.", "Parent folder not found."); break;
+                case 412: message = Lang.T("Объект с таким именем уже существует или изменён.", "This item already exists or has changed."); break;
+                case 413: message = Lang.T("Размер файла превышает ограничение сервера.", "The file exceeds the server's size limit."); break;
+                case 422: message = Lang.T("Контрольная сумма блока не совпала. Повторяем отправку.", "Chunk checksum mismatch. Retrying the upload."); break;
+                case 423: message = Lang.T("Файл заблокирован.", "The file is locked."); break;
+                case 429: message = Lang.T("Слишком много запросов. Повторите позже.", "Too many requests. Try again later."); break;
+                case 507: message = Lang.T("На сервере не хватает места. Освободите место или увеличьте квоту папки.", "Server storage is full. Free up space or increase the folder quota."); break;
+                default: message = Lang.T("Неожиданный ответ сервера.", "Unexpected server response."); break;
             }
             if (status != 0) message += " (HTTP " + status + ")";
             return new DavException(status, message, cause);
@@ -211,7 +212,7 @@ namespace SpaceDrive
             using (var reader = XmlReader.Create(stream, settings))
             {
                 if(reader.MoveToContent()!=XmlNodeType.Element||reader.LocalName!="multistatus"||reader.NamespaceURI!="DAV:")
-                    throw new InvalidDataException("Сервер не вернул список файлов WebDAV.");
+                    throw new InvalidDataException(Lang.T("Сервер не вернул список файлов WebDAV.", "The server did not return a WebDAV file list."));
                 while(reader.Read()){
                     if(reader.Depth!=1||!reader.IsStartElement("response","DAV:")) continue;
                     using(var row=reader.ReadSubtree()){
@@ -252,10 +253,28 @@ namespace SpaceDrive
             return result;
         }
 
-        [ThreadStatic] private static byte[] copyBuffer;
+        private static byte[] copyBuffer;
+        internal static void TrimCopyBuffer()
+        {
+            System.Threading.Interlocked.Exchange(ref copyBuffer, null);
+        }
+
         private static void Copy(Stream source, Stream destination, long total, Action<long, long> progress, bool download = false)
         {
-            byte[] buffer = copyBuffer ?? (copyBuffer = new byte[128 * 1024]);
+            var buffer = System.Threading.Interlocked.Exchange(ref copyBuffer, null) ?? new byte[65536];
+            try
+            {
+                CopyStream(source, destination, total, progress, download, buffer);
+            }
+            finally
+            {
+                Array.Clear(buffer, 0, buffer.Length);
+                System.Threading.Interlocked.CompareExchange(ref copyBuffer, buffer, null);
+            }
+        }
+
+        private static void CopyStream(Stream source, Stream destination, long total, Action<long, long> progress, bool download, byte[] buffer)
+        {
             long done = 0;
             if (progress != null) progress(0, total);
             while (total < 0 || done < total)
@@ -264,7 +283,7 @@ namespace SpaceDrive
                 int n = download ? TransferLimits.Download.Read(source, buffer, 0, count) : source.Read(buffer, 0, count);
                 if (n == 0)
                 {
-                    if (total >= 0) throw new EndOfStreamException("Передача прервалась.");
+                    if (total >= 0) throw new EndOfStreamException(Lang.T("Передача прервалась.", "Transfer interrupted."));
                     break;
                 }
                 if (download) destination.Write(buffer, 0, n);
@@ -295,14 +314,14 @@ namespace SpaceDrive
                     throw Error((int)response.StatusCode, null);
                 }
                 if (response.Headers["X-Space-Upload"] != "1" || response.ContentLength > 128)
-                    throw new InvalidDataException("Сервер не подтвердил передачу по частям.");
+                    throw new InvalidDataException(Lang.T("Сервер не подтвердил передачу по частям.", "The server did not confirm the chunked transfer."));
                 using (var reader = new StreamReader(response.GetResponseStream(), Encoding.ASCII))
                 {
                     var chars = new char[49];
                     id = new string(chars, 0, reader.ReadBlock(chars, 0, chars.Length));
                 }
                 if (!Regex.IsMatch(id, @"\A[0-9a-f]{48}\z"))
-                    throw new InvalidDataException("Неверный идентификатор передачи.");
+                    throw new InvalidDataException(Lang.T("Неверный идентификатор передачи.", "Invalid transfer ID."));
             }
             bool complete = false;
             try
@@ -384,7 +403,7 @@ namespace SpaceDrive
         {
             string target = Path.GetFullPath(localPath);
             if (File.Exists(target) || Directory.Exists(target))
-                throw new IOException("Файл с таким именем уже существует.");
+                throw new IOException(Lang.T("Файл с таким именем уже существует.", "A file with this name already exists."));
             string temp = Path.Combine(Path.GetDirectoryName(target), ".space-" + Guid.NewGuid().ToString("N") + ".part");
             bool ownTemp = false;
             try
@@ -435,7 +454,7 @@ namespace SpaceDrive
                     {
                         string actual = response.Headers["ETag"];
                         if (!String.IsNullOrEmpty(actual) && actual != expected)
-                            throw new IOException("Файл изменился. Откройте его заново.");
+                            throw new IOException(Lang.T("Файл изменился. Откройте его заново.", "File changed. Reopen it."));
                         verified = actual == expected;
                     }
                     if (response.StatusCode == HttpStatusCode.PartialContent)
@@ -446,11 +465,11 @@ namespace SpaceDrive
                         if (!range.Success || !Int64.TryParse(range.Groups[1].Value, out start) ||
                             !Int64.TryParse(range.Groups[2].Value, out end) ||
                             start != offset || end < start || end - start >= count)
-                            throw new InvalidDataException("Сервер вернул неверный диапазон.");
+                            throw new InvalidDataException(Lang.T("Сервер вернул неверный диапазон.", "Invalid range from the server."));
                         count = (int)(end - start + 1);
                     }
                     else if (offset != 0)
-                        throw new InvalidDataException("Сервер проигнорировал запрошенный диапазон.");
+                        throw new InvalidDataException(Lang.T("Сервер проигнорировал запрошенный диапазон.", "The server ignored the requested range."));
                     else if (response.ContentLength >= 0)
                         count = (int)Math.Min(count, response.ContentLength);
 
@@ -463,7 +482,7 @@ namespace SpaceDrive
                             if (n == 0)
                             {
                                 if (response.StatusCode == HttpStatusCode.PartialContent || response.ContentLength >= 0)
-                                    throw new EndOfStreamException("Передача прервалась.");
+                                    throw new EndOfStreamException(Lang.T("Передача прервалась.", "Transfer interrupted."));
                                 break;
                             }
                             done += n;

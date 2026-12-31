@@ -159,7 +159,7 @@ func historyDAV(w http.ResponseWriter, r *http.Request, proxy http.Handler) {
 	u, pwd, ok := r.BasicAuth()
 	if !ok || !loginRE.MatchString(u) || len(r.Header.Values("Authorization")) != 1 || pwd == "" {
 		w.Header().Set("WWW-Authenticate", `Basic realm="Space"`)
-		fail(w, unauth)
+		fail(w, r, unauth)
 		return
 	}
 	p := strings.TrimSuffix(r.URL.Path, "/")
@@ -168,16 +168,16 @@ func historyDAV(w http.ResponseWriter, r *http.Request, proxy http.Handler) {
 	if r.Method == "MOVE" || r.Method == "COPY" {
 		dst, e := url.Parse(r.Header.Get("Destination"))
 		if e != nil || len(r.Header.Values("Destination")) != 1 || dst.User != nil || dst.RawQuery != "" || dst.Fragment != "" || dst.Host != "" && !strings.EqualFold(dst.Host, domain) {
-			fail(w, bad)
+			fail(w, r, bad)
 			return
 		}
 		to = strings.TrimSuffix(dst.Path, "/")
 		if !validPath(to, true) {
-			fail(w, bad)
+			fail(w, r, bad)
 			return
 		}
 		if len(r.Header.Values("Overwrite")) > 1 {
-			fail(w, bad)
+			fail(w, r, bad)
 			return
 		}
 		overwrite = r.Header.Get("Overwrite") != "F"
@@ -185,7 +185,7 @@ func historyDAV(w http.ResponseWriter, r *http.Request, proxy http.Handler) {
 		// replacement here only after requiring an explicit base version.
 		if r.Method == "MOVE" && r.Header.Get("X-Space-Replace") == "1" {
 			if overwrite || len(r.Header.Values("X-Space-Base")) != 1 || r.Header.Get("X-Space-Base") == "" {
-				fail(w, bad)
+				fail(w, r, bad)
 				return
 			}
 			overwrite = true
@@ -195,12 +195,12 @@ func historyDAV(w http.ResponseWriter, r *http.Request, proxy http.Handler) {
 	c := credentials{u: u, p: pwd}
 	// A Basic header alone must not reveal the folder policy or hold a file lock.
 	if e := authenticate(r, c); e != nil {
-		fail(w, e)
+		fail(w, r, e)
 		return
 	}
 	done, e := beginChange(r, c, r.Method, p, to, overwrite, r.ContentLength, "")
 	if e != nil {
-		fail(w, e)
+		fail(w, r, e)
 		return
 	}
 	out := &davResult{ResponseWriter: w}

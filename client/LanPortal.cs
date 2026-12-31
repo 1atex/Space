@@ -96,7 +96,7 @@ namespace SpaceDrive
             if (parts.Length != 2 || !IPAddress.TryParse(parts[0], out ip) || ip.ToString() != parts[0] ||
                 !Private(ip) || !Int32.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out port) ||
                 port < 1024 || port > 65535)
-                throw new InvalidDataException("Проверьте адрес компьютера в локальной сети.");
+                throw new InvalidDataException(Lang.T("Проверьте адрес компьютера в локальной сети.", "Check the PC's address on the local network."));
             return new IPEndPoint(ip, port);
         }
 

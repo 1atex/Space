@@ -64,7 +64,7 @@ namespace SpaceDrive {
         void Commit(List<string> folders,List<WatchRule> rules){
             var json=new JavaScriptSerializer().Serialize(new Shortcuts{Scope=Scope,Favorites=folders,Rules=rules});
             string content=Program.Protect(json);
-            if(content.Length>2*1024*1024)throw new IOException("Слишком длинные пути в списке. Удалите ненужные записи.");
+            if(content.Length>2*1024*1024)throw new IOException(Lang.T("Слишком длинные пути в списке. Удалите ненужные записи.", "Paths too long. Remove unused entries."));
             Directory.CreateDirectory(Path.GetDirectoryName(file));
             string temp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
             try{
@@ -75,11 +75,11 @@ namespace SpaceDrive {
         }
         internal bool Has(string path){return Favorites.Contains(path,names);}
         internal bool Toggle(string path){
-            if(!ActivitySnapshot.Valid(path))throw new IOException("Неверный путь.");
+            if(!ActivitySnapshot.Valid(path))throw new IOException(Lang.T("Неверный путь.", "Invalid path."));
             var list=Favorites.Where(x=>!names.Equals(x,path)).ToList();
             bool add=list.Count==Favorites.Count;
             if(add){
-                if(list.Count>=MaxFolders)throw new IOException("В избранном уже 16 папок. Сначала уберите одну из них.");
+                if(list.Count>=MaxFolders)throw new IOException(Lang.T("В избранном уже 16 папок. Сначала уберите одну из них.", "16 folders already in favorites. Remove one first."));
                 list.Insert(0,path);
             }
             Commit(list,Rules);
@@ -87,9 +87,9 @@ namespace SpaceDrive {
         }
         internal void Add(WatchRule item){
             if(!ActivitySnapshot.Valid(item.Folder)||!WatchRule.ValidMask(item.Mask))
-                throw new IOException("Введите имя или маску файла без пути.");
-            if(Rules.Any(x=>x.Same(item)))throw new IOException("Такая подписка уже есть.");
-            if(Rules.Count>=MaxWatches)throw new IOException("Уже есть 48 подписок. Сначала удалите ненужные.");
+                throw new IOException(Lang.T("Введите имя или маску файла без пути.", "Enter a file name or pattern without a path."));
+            if(Rules.Any(x=>x.Same(item)))throw new IOException(Lang.T("Такая подписка уже есть.", "This alert already exists."));
+            if(Rules.Count>=MaxWatches)throw new IOException(Lang.T("Уже есть 48 подписок. Сначала удалите ненужные.", "48 alerts already saved. Remove unused alerts first."));
             var list=new List<WatchRule>(Rules);list.Insert(0,item);
             Commit(Favorites,list);
         }

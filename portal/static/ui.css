@@ -360,3 +360,8 @@ dialog header h2{min-width:0}
 @media(prefers-reduced-motion:no-preference){.search-more>.icon{animation:spin 1.5s linear infinite}}
 @media(max-width:520px){.search-hit>.date{display:none}.search-scope [aria-pressed]{padding:6px 9px;gap:5px}.search-hit>.icon{width:18px;height:18px;margin:0}.search-hit>small{font-size:11px}}
 @media(max-width:360px){.search-scope [aria-pressed] .icon{display:none}}
+.inbox-list ul{margin:12px 0;padding:0;list-style:none}
+.inbox-list li{position:relative;padding:15px 4px 15px 16px;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.inbox-list .unread:before{content:"";position:absolute;left:0;top:21px;width:7px;height:7px;background:var(--accent);border-radius:50%}
+.inbox-list small{display:block;color:var(--secondary);margin-top:4px}
+.inbox-list .flat{color:var(--accent)}

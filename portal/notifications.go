@@ -43,6 +43,10 @@ CREATE TABLE IF NOT EXISTS notices(
 CREATE INDEX IF NOT EXISTS notices_person ON notices(recipient,id);
 CREATE INDEX IF NOT EXISTS notices_scope ON notices(space,id);
 CREATE INDEX IF NOT EXISTS notices_time ON notices(at);
+CREATE TABLE IF NOT EXISTS ready_receipts(
+ sender TEXT NOT NULL, batch TEXT NOT NULL, digest TEXT NOT NULL, at INTEGER NOT NULL,
+ PRIMARY KEY(sender,batch));
+CREATE INDEX IF NOT EXISTS ready_expiry ON ready_receipts(at);
 CREATE TABLE IF NOT EXISTS notice_grants(login TEXT,space TEXT,since INTEGER NOT NULL,role TEXT NOT NULL,PRIMARY KEY(login,space));
 CREATE TABLE IF NOT EXISTS notice_prefs(login TEXT PRIMARY KEY,seen INTEGER DEFAULT 0,muted INTEGER DEFAULT 0);
 CREATE TRIGGER IF NOT EXISTS notice_files AFTER UPDATE OF pending ON events
@@ -155,6 +159,7 @@ func noticeCleanup(now time.Time) {
 		return
 	}
 	_, _ = noticeDB.Exec("DELETE FROM notices WHERE at<? OR id<=(SELECT COALESCE(MAX(id),0)-100000 FROM notices)", now.Add(-30*24*time.Hour).UnixMilli())
+	_, _ = noticeDB.Exec("DELETE FROM ready_receipts WHERE at<?", now.Add(-30*24*time.Hour).UnixMilli())
 }
 func inboxNote(user, title, body string) { personalNotice(user, 8, title, body, "", 0) }
 func personalNotice(user string, kind int, title, body, space string, quiet time.Duration) {
@@ -245,7 +250,7 @@ func noticeAPI(w http.ResponseWriter, r *http.Request, c credentials, d map[stri
 			}
 		case "mute":
 			mask, e := strconv.Atoi(field(d, "mask"))
-			if e != nil || mask < 0 || mask > 31 {
+			if e != nil || mask < 0 || mask > 63 {
 				return bad
 			}
 			if _, e = noticeDB.Exec("INSERT INTO notice_prefs(login,muted) VALUES(?,?) ON CONFLICT(login) DO UPDATE SET muted=excluded.muted", c.u, mask); e != nil {
@@ -279,6 +284,11 @@ func noticeAPI(w http.ResponseWriter, r *http.Request, c credentials, d map[stri
 		return e
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
+	if english(r) {
+		for i := range out.Items {
+			translateNotice(&out.Items[i])
+		}
+	}
 	if since := r.Header.Get("X-Space-Notice-Cursor"); compact && since != "" {
 		// Compare the authorized summary, including mute/read changes on other devices.
 		body, err := json.Marshal(out)

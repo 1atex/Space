@@ -59,6 +59,13 @@ namespace SpaceDrive
                         pos += n;
                     }
                     if (!body.SequenceEqual(Data)) throw new IOException("wrong upload body");
+                    if (request.StartsWith("post /_space/upload/v2/chunk "))
+                        using (var hash = System.Security.Cryptography.SHA256.Create())
+                        {
+                            var expected = Convert.ToBase64String(hash.ComputeHash(body));
+                            if (!header.ToString().Contains("X-Space-Chunk-SHA256: " + expected + "\r\n"))
+                                throw new IOException("missing or incorrect chunk digest");
+                        }
                 }
                 string status = range ? "206 Partial Content\r\nContent-Range: bytes 0-1048575/1048576" : "200 OK";
                 Reply(stream, "HTTP/1.1 " + status + "\r\nConnection: close\r\nContent-Length: " + (write ? 0 : Data.Length)

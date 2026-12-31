@@ -32,7 +32,7 @@ namespace SpaceDrive
     internal static class AccountApi
     {
         const int Limit = 2 * 1024 * 1024;
-        internal const string BrowserRequired="Включена двухфакторная защита. Выберите «Войти через браузер» в окне входа.";
+        internal static string BrowserRequired {get{return Lang.T("Включена двухфакторная защита. Выберите «Войти через браузер» в окне входа.", "Two-factor authentication is on. Choose “Sign in with browser” on the sign-in screen.");}}
 
         // The text box accepts a bare HTTPS host or a copied Space link. Parsing
         // never opens a URL or replays the invitation fragment or query string.
@@ -40,14 +40,14 @@ namespace SpaceDrive
         {
             string input=(value??"").Trim();
             if(input.Length>4096 || input.Any(char.IsControl) || input.Contains("\\"))
-                throw new InvalidDataException("Проверьте адрес сервера Space.");
+                throw new InvalidDataException(Lang.T("Проверьте адрес сервера Space.", "Check the Space server address."));
             bool full=input.StartsWith("https://",StringComparison.OrdinalIgnoreCase);
             if(full)input=input.Substring(8);
             int slash=input.IndexOf('/');
             if(slash>=0){
                 string path=input.Substring(slash);
                 if(path!="/" && (!full || !(path=="/space" || path.StartsWith("/space/",StringComparison.Ordinal))))
-                    throw new InvalidDataException("Нужен адрес HTTPS или ссылка на страницу Space.");
+                    throw new InvalidDataException(Lang.T("Нужен адрес HTTPS или ссылка на страницу Space.", "Enter an HTTPS address or a link to a Space page."));
                 input=input.Substring(0,slash);
             }
             if(input.EndsWith(":443",StringComparison.Ordinal))input=input.Substring(0,input.Length-4);
@@ -63,9 +63,9 @@ namespace SpaceDrive
                 !Uri.TryCreate("https://" + server + "/", UriKind.Absolute, out origin) ||
                 origin.Port < 1 || origin.UserInfo.Length != 0 || origin.HostNameType != UriHostNameType.Dns ||
                 !String.Equals(origin.Authority, server, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Укажите домен сервера без пути, например drive.example.org.");
+                throw new InvalidDataException(Lang.T("Укажите домен сервера без пути, например drive.example.org.", "Enter just the server domain, e.g. drive.example.org."));
             if (String.IsNullOrWhiteSpace(username) || username.Contains(":") || username.Any(char.IsControl))
-                throw new InvalidDataException("Проверьте логин.");
+                throw new InvalidDataException(Lang.T("Проверьте логин.", "Check your username."));
         }
 
         // A missing API is tolerated only for an existing profile during a server upgrade.
@@ -73,7 +73,7 @@ namespace SpaceDrive
         public static AccountInfo Fetch(string server, string username, string password, bool existing)
         {
             Validate(server, username);
-            if (String.IsNullOrEmpty(password)) throw new InvalidDataException("Введите пароль.");
+            if (String.IsNullOrEmpty(password)) throw new InvalidDataException(Lang.T("Введите пароль.", "Enter your password."));
             var url = new Uri("https://" + server + "/_space/api/profile");
             var req = (HttpWebRequest)WebRequest.Create(url);
             req.AllowAutoRedirect = false;
@@ -93,9 +93,9 @@ namespace SpaceDrive
                 using (var response = (HttpWebResponse)req.GetResponse())
                 {
                     if (response.StatusCode != HttpStatusCode.OK || response.ResponseUri != url)
-                        throw new InvalidDataException("Проверьте адрес сервера. Переадресация входа запрещена.");
+                        throw new InvalidDataException(Lang.T("Проверьте адрес сервера. Переадресация входа запрещена.", "Check the server address. Redirects are blocked during sign-in."));
                     if (response.ContentLength > Limit)
-                        throw new InvalidDataException("Профиль слишком большой.");
+                        throw new InvalidDataException(Lang.T("Профиль слишком большой.", "The profile is too large."));
                     using (var body = response.GetResponseStream())
                     using (var bytes = new MemoryStream())
                     {
@@ -103,7 +103,7 @@ namespace SpaceDrive
                         int n;
                         while ((n = body.Read(chunk, 0, chunk.Length)) > 0)
                         {
-                            if (bytes.Length + n > Limit) throw new InvalidDataException("Профиль слишком большой.");
+                            if (bytes.Length + n > Limit) throw new InvalidDataException(Lang.T("Профиль слишком большой.", "The profile is too large."));
                             bytes.Write(chunk, 0, n);
                         }
                         return Parse(Encoding.UTF8.GetString(bytes.ToArray()), username);
@@ -117,14 +117,14 @@ namespace SpaceDrive
                     int code = response == null ? 0 : (int)response.StatusCode;
                     if (code == 403 && response.Headers["X-Space-MFA"] == "required")
                         throw new UnauthorizedAccessException(BrowserRequired);
-                    if (code == 401) throw new UnauthorizedAccessException("Проверьте логин и пароль.");
-                    if (code == 403) throw new UnauthorizedAccessException("Нет доступа к этому диску.");
-                    if (code == 429) throw new IOException("Слишком много попыток. Попробуйте позже.");
+                    if (code == 401) throw new UnauthorizedAccessException(Lang.T("Проверьте логин и пароль.", "Check your username and password."));
+                    if (code == 403) throw new UnauthorizedAccessException(Lang.T("Нет доступа к этому диску.", "You don't have access to this drive."));
+                    if (code == 429) throw new IOException(Lang.T("Слишком много попыток. Попробуйте позже.", "Too many attempts. Try again later."));
                     if (ex.Status == WebExceptionStatus.TrustFailure || ex.Status == WebExceptionStatus.SecureChannelFailure)
-                        throw new IOException("Проверьте адрес и HTTPS-сертификат сервера.");
+                        throw new IOException(Lang.T("Проверьте адрес и HTTPS-сертификат сервера.", "Check the server address and HTTPS certificate."));
                     if (existing && (code == 0 || code == 404 || code == 405 || code >= 500)) return null;
-                    throw new IOException(code == 404 ? "На сервере не найден профиль Space." :
-                        "Не удалось загрузить профиль. Проверьте адрес сервера и подключение.");
+                    throw new IOException(code == 404 ? Lang.T("На сервере не найден профиль Space.", "Space could not find a profile on this server.") :
+                        Lang.T("Не удалось загрузить профиль. Проверьте адрес сервера и подключение.", "Could not load your profile. Check the server address and connection."));
                 }
             }
         }
@@ -139,13 +139,13 @@ namespace SpaceDrive
             }
             catch (Exception)
             {
-                throw new InvalidDataException("Сервер вернул некорректный профиль.");
+                throw new InvalidDataException(Lang.T("Сервер вернул некорректный профиль.", "Invalid profile from the server."));
             }
             if (info == null || !String.Equals(info.username, expected, StringComparison.Ordinal) ||
                 info.capacityBytes <= 0 || info.folders == null ||
                 info.folders.Any(f => f == null || String.IsNullOrWhiteSpace(f.name) ||
                     (f.role != "write" && f.role != "read") || f.usedBytes < 0 || f.quotaBytes < 0))
-                throw new InvalidDataException("Проверьте логин и доступные папки на сервере.");
+                throw new InvalidDataException(Lang.T("Проверьте логин и доступные папки на сервере.", "Check your username and folder access on the server."));
             return info;
         }
     }

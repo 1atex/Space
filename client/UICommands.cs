@@ -28,12 +28,13 @@ namespace SpaceDrive {
                     case ExplorerBridge.Verb.Share:Go("share-file",path);return;
                     case ExplorerBridge.Verb.Properties:
                         if(bridge==null)return;
-                        var labels=new[]{"Нет связи","Только в облаке","Идёт передача","Приостановлено","Проверьте передачу или офлайн-копию","В очереди","На этом ПК","Редактирует "+EditorFor(path),"Часть файла в кеше"};
+                        var labels=new[]{Lang.T("Нет связи", "Offline"),Lang.T("Только в облаке", "Online only"),Lang.T("Идёт передача", "Transferring"),Lang.T("Приостановлено", "Paused"),Lang.T("Проверьте передачу или офлайн-копию", "Check transfer or offline copy"),Lang.T("В очереди", "Queued"),Lang.T("На этом ПК", "On this PC"),Lang.T("Редактирует ", "Editing · ")+EditorFor(path),Lang.T("Часть файла в кеше", "Partially cached")};
                         MessageBox.Show(fs.View.Show(path).TrimStart('/').Replace('/','\\')+"\n\n"+labels[bridge.State(path,folder)]+"\n"+
-                            (storage.CanWrite(path)?"Чтение и запись":"Только чтение")+"\n"+(storage.Offline?"Нет подключения":"Подключено к "+p.server),"Свойства Space",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                            (storage.CanWrite(path)?Lang.T("Чтение и запись", "Read and write"):Lang.T("Только чтение", "Read-only"))+"\n"+(storage.Offline?Lang.T("Нет подключения", "Disconnected"):Lang.T("Подключено к ", "Connected to ")+p.server),Lang.T("Свойства Space", "Space properties"),MessageBoxButtons.OK,MessageBoxIcon.Information);
                         return;
                     case ExplorerBridge.Verb.Favorite:ToggleFavorite(path);return;
                     case ExplorerBridge.Verb.Watch:ShowWatches(path,folder);return;
+                    case ExplorerBridge.Verb.NotifyReady:if(folder)QueueReadyFolder(path);return;
                     case ExplorerBridge.Verb.Versions:ShowVersions(path);return;
                     case ExplorerBridge.Verb.Create:Go("shared-create");return;
                     case ExplorerBridge.Verb.Invite:Go("shared-invite",path);return;
@@ -51,17 +52,17 @@ namespace SpaceDrive {
                 var store=offline;
                 bool free=op==ExplorerBridge.Verb.Free,automatic=op==ExplorerBridge.Verb.Auto;
                 if(!free&&!automatic&&op!=ExplorerBridge.Verb.Cloud)return;
-                string title=free?"Освободить место":automatic?"Автоматический кеш":"Только в облаке";
+                string title=free?Lang.T("Освободить место", "Free up space"):automatic?Lang.T("Автоматический кеш", "Automatic cache"):Lang.T("Только в облаке", "Online only");
                 string visible=fs.View.Show(path).TrimStart('/').Replace('/','\\');
                 bool pinned=store.Pins.Any(k=>String.Equals(k,path,StringComparison.OrdinalIgnoreCase)||
                         k.StartsWith(path+"/",StringComparison.OrdinalIgnoreCase));
-                string effect=free?"Локальные копии будут удалены. Режим автоматического кеша сохранится.":
-                    automatic?"Space будет сохранять на этом ПК часто используемые файлы.":
-                    "Локальные копии будут удалены. Файлы останутся на сервере.";
-                if(pinned)effect+="\r\nЗакрепление папки и всех её подпапок будет снято.";
+                string effect=free?Lang.T("Локальные копии будут удалены. Режим автоматического кеша сохранится.", "Local copies will be removed. Automatic caching will stay enabled."):
+                    automatic?Lang.T("Space будет сохранять на этом ПК часто используемые файлы.", "Space will keep frequently used files on this PC."):
+                    Lang.T("Локальные копии будут удалены. Файлы останутся на сервере.", "Local copies will be removed. Files stay on the server.");
+                if(pinned)effect+=Lang.T("\r\nЗакрепление папки и всех её подпапок будет снято.", "\r\nThis folder and all subfolders will be unpinned.");
                 editing=true;
                 try{
-                    if(MessageBox.Show(title+" для «"+visible+"»?\r\n\r\n"+effect,title,MessageBoxButtons.YesNo,
+                    if(MessageBox.Show(title+Lang.T(" для «", " for «")+visible+"»?\r\n\r\n"+effect,title,MessageBoxButtons.YesNo,
                         MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
                     await Task.Run(delegate{if(free)store.FreeSpace(path);else store.SetAutomatic(path,automatic);});
                     if(!exiting&&store==offline){

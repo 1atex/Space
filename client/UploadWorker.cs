@@ -58,16 +58,16 @@ namespace SpaceDrive
         public void CancelUpload(string path)
         {
             Writable(path);
-            if (!Monitor.TryEnter(gate, 150)) throw new IOException("Повторите отмену через несколько секунд.");
+            if (!Monitor.TryEnter(gate, 150)) throw new IOException(Lang.T("Повторите отмену через несколько секунд.", "Try canceling again in a few seconds."));
             try
             {
                 Check();
                 Pending p;
-                if (!pending.TryGetValue(path, out p)) throw new FileNotFoundException("Передача уже завершена.");
+                if (!pending.TryGetValue(path, out p)) throw new FileNotFoundException(Lang.T("Передача уже завершена.", "Transfer already complete."));
                 if (p.Cancelling) { p.Next = DateTime.MinValue; wake.Set(); return; }
                 if (p.Stream != null || p.Loading || p.Rebuilding)
-                    throw new IOException("Сначала закройте записываемый файл.");
-                if (p.Finalizing) throw new IOException("Сервер уже публикует файл. Отменить отправку поздно.");
+                    throw new IOException(Lang.T("Сначала закройте записываемый файл.", "Close the file being written first."));
+                if (p.Finalizing) throw new IOException(Lang.T("Сервер уже публикует файл. Отменить отправку поздно.", "Publishing is already in progress. Too late to cancel."));
                 p.Cancelling = true;
                 try { Mark(p, p.Path, p.Fresh); }
                 catch { p.Cancelling = false; throw; }
@@ -149,8 +149,8 @@ namespace SpaceDrive
                 double perSecond = (bytes - before) / elapsed;
                 BytesPerSecond=(long)perSecond;
                 Rate = perSecond >= 1048576
-                    ? " · " + (perSecond / 1048576).ToString("0.#") + " МиБ/с"
-                    : " · " + (perSecond / 1024).ToString("0") + " КиБ/с";
+                    ? " · " + (perSecond / 1048576).ToString("0.#") + Lang.T(" МиБ/с", " MiB/s")
+                    : " · " + (perSecond / 1024).ToString("0") + Lang.T(" КиБ/с", " KiB/s");
                 before = bytes;
                 clock.Restart();
             }
@@ -162,7 +162,7 @@ namespace SpaceDrive
             Interlocked.Exchange(ref p.Moved,done);
             Interlocked.Exchange(ref p.Rate,meter.BytesPerSecond);
             percent = total > 0 ? (int)Math.Min(100.0, 100.0 * done / total) : -1;
-            sending = Progress("Отправка", p.Path, done, total) + meter.Rate;
+            sending = Progress(Lang.T("Отправка", "Upload"), p.Path, done, total) + meter.Rate;
         }
 
         private bool Interrupted(Pending p)
@@ -198,7 +198,7 @@ namespace SpaceDrive
                     return false;
                 }
                 if (confirmed < p.Released || confirmed > p.Size || (done && (!p.Ready || confirmed != p.Size)))
-                    throw new InvalidDataException("Сервер не подтвердил сохранённые части. Локальная очередь сохранена.");
+                    throw new InvalidDataException(Lang.T("Сервер не подтвердил сохранённые части. Локальная очередь сохранена.", "The server did not confirm saved chunks. The local queue was preserved."));
                 p.Submitted = p.Confirmed = confirmed;
                 p.Linked = !done;
                 p.Speed = new Meter(confirmed);
@@ -226,19 +226,19 @@ namespace SpaceDrive
                     }
                     offset = p.Confirmed;
                     long available = (p.Ready ? p.Size : p.Covered) - offset;
-                    if (available < 0) throw new InvalidDataException("Изменился размер файла.");
+                    if (available < 0) throw new InvalidDataException(Lang.T("Изменился размер файла.", "File size changed."));
                     if (p.Ready && available == 0)
                     {
                         p.Finalizing = true;
                         break;
                     }
                     take = (int)Math.Min(available, Chunk);
-                    if(buffer==null || buffer.Length<take)buffer=new byte[take<65536?65536:Chunk];
+                    if(buffer==null || buffer.Length<take)buffer=new byte[UploadBufferSize(take)];
                     int n;
                     if (p.Stream != null) n = ReadLocal(p.Stream, offset, buffer, take);
                     else using (var file = File.Open(p.Data, FileMode.Open, FileAccess.Read, FileShare.Read))
                         n = ReadLocal(file, offset, buffer, take);
-                    if (n != take) throw new EndOfStreamException("Локальная копия неполная.");
+                    if (n != take) throw new EndOfStreamException(Lang.T("Локальная копия неполная.", "Incomplete local copy."));
                     p.Submitted = offset + take;
                 }
                 long ack = dav.PushStage(p.Session, offset, buffer, take, (p.Ready || p.Size>p.Covered)?p.Size:0);
@@ -251,7 +251,7 @@ namespace SpaceDrive
                     Monitor.PulseAll(gate);
                 }
             }
-            sending = "Публикация " + Leaf(p.Path);
+            sending = Lang.T("Публикация ", "Publishing ") + Leaf(p.Path);
             if (dav.FinishStage(p.Session, p.Size,p.Path,out p.Conflict))
             {
                 lock (gate) p.Linked = false;
@@ -259,6 +259,14 @@ namespace SpaceDrive
             }
             lock (gate) p.Next = DateTime.UtcNow.AddSeconds(1);
             return false;
+        }
+
+        internal static int UploadBufferSize(int bytes)
+        {
+            if (bytes < 0 || bytes > Chunk) throw new ArgumentOutOfRangeException("bytes");
+            int capacity = 65536;
+            while (capacity < bytes) capacity *= 2;
+            return capacity;
         }
 
         private void Completed(Pending p)
@@ -276,7 +284,7 @@ namespace SpaceDrive
             Invalidate(p.Path);
             if(p.Conflict!=null)Invalidate(p.Conflict);
             try { File.Delete(p.Data); }
-            catch (Exception) { recovery = "Не удалось очистить локальную копию: " + p.Data; }
+            catch (Exception) { recovery = Lang.T("Не удалось очистить локальную копию: ", "Could not clean up the local copy: ") + p.Data; }
         }
 
         private void Transfer(Pending p, ref byte[] buffer)
@@ -285,11 +293,11 @@ namespace SpaceDrive
             {
                 if (p.Cancelling)
                 {
-                    sending = "Отмена отправки " + Leaf(p.Path);
+                    sending = Lang.T("Отмена отправки ", "Canceling upload ") + Leaf(p.Path);
                     SaveCancelled(p);
                     return;
                 }
-                sending = "Отправка " + Leaf(p.Path);
+                sending = Lang.T("Отправка ", "Upload ") + Leaf(p.Path);
                 if (!p.Legacy && (p.Session != null || p.Size >= Early || p.BaseTag!=null))
                 {
                     if (TransferStage(p, ref buffer)) {
@@ -303,8 +311,8 @@ namespace SpaceDrive
                 lock (gate)
                 {
                     if (!p.Ready || Interrupted(p)) return;
-                    if (p.BaseTag!=null)throw new IOException("Нужен сервер Space 0.10 для проверки версии.");
-                    if (p.Released != 0) throw new InvalidDataException("Нужен сервер с поддержкой докачки.");
+                    if (p.BaseTag!=null)throw new IOException(Lang.T("Нужен сервер Space 0.10 для проверки версии.", "Version checks require Space server 0.10."));
+                    if (p.Released != 0) throw new InvalidDataException(Lang.T("Нужен сервер с поддержкой докачки.", "A server with resumable upload support is required."));
                 }
                 var meter = new Meter(0);
                 p.Conflict=null;
@@ -329,7 +337,7 @@ namespace SpaceDrive
                         Interlocked.Increment(ref faults);
                         p.Attempts = Math.Min(7, p.Attempts + 1);
                         p.Next = DateTime.UtcNow.AddSeconds(1 << p.Attempts);
-                        p.TransferError = (p.Cancelling ? "Не завершена отмена " : "В очереди ") +
+                        p.TransferError = (p.Cancelling ? Lang.T("Не завершена отмена ", "Cancellation unfinished ") : Lang.T("В очереди ", "Queued ")) +
                                           p.Path + " — " + ex.Message;
                     }
                 }

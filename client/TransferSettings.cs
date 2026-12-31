@@ -18,8 +18,8 @@ namespace SpaceDrive
 
         private static string Rate(int kib)
         {
-            if (kib == 0) return "Без ограничения";
-            return kib < 1024 ? kib + " КиБ/с" : (kib / 1024) + " МиБ/с";
+            if (kib == 0) return Lang.T("Без ограничения", "Unlimited");
+            return kib < 1024 ? kib + Lang.T(" КиБ/с", " KiB/s") : (kib / 1024) + Lang.T(" МиБ/с", " MiB/s");
         }
 
         private ComboBox Choice(string title, int y, int[] choices, int current, Func<int,string> format)
@@ -46,46 +46,46 @@ namespace SpaceDrive
         private static int Minute(DateTimePicker time){return time.Value.Hour*60+time.Value.Minute;}
         internal TransferSettings() : base(657)
         {
-            Text = "Скорость и кеш · Space";
-            LabelAt("Скорость и кеш", 25, 106, 395, 36, 16, true);
-            LabelAt("Лимиты действуют на этом ПК для всех файлов вместе.", 26, 145, 395, 30, 9);
-            up = Choice("Отправка", 188, uploads, TransferLimits.NormalUpload, Rate);
-            down = Choice("Скачивание", 231, downloads, TransferLimits.NormalDownload, Rate);
+            Text = Lang.T("Скорость и кеш · Space", "Speed and cache · Space");
+            LabelAt(Lang.T("Скорость и кеш", "Speed and cache"), 25, 106, 395, 36, 16, true);
+            LabelAt(Lang.T("Лимиты действуют на этом ПК для всех файлов вместе.", "Limits apply to all files combined on this PC."), 26, 145, 395, 30, 9);
+            up = Choice(Lang.T("Отправка", "Upload"), 188, uploads, TransferLimits.NormalUpload, Rate);
+            down = Choice(Lang.T("Скачивание", "Download"), 231, downloads, TransferLimits.NormalDownload, Rate);
             summary = LabelAt("", 26, 267, 395, 44, 9);
             up.SelectedIndexChanged += Summarize;
             down.SelectedIndexChanged += Summarize;
             Summarize(null, EventArgs.Empty);
-            cache = Choice("Кеш чтения в ОЗУ", 313, sizes, TransferLimits.CacheMiB, n => n + " МиБ");
-            enabled=new CheckBox{Bounds=new Rectangle(27,359,397,28),Text="Другие лимиты по расписанию",Checked=TransferLimits.StartMinute>=0};
+            cache = Choice(Lang.T("Кеш чтения в ОЗУ", "RAM read cache"), 313, sizes, TransferLimits.CacheMiB, n => n + Lang.T(" МиБ", " MiB"));
+            enabled=new CheckBox{Bounds=new Rectangle(27,359,397,28),Text=Lang.T("Другие лимиты по расписанию", "Schedule different limits"),Checked=TransferLimits.StartMinute>=0};
             Controls.Add(enabled);
-            LabelAt("Местное время ПК, ежедневно. Можно через полночь.",26,388,396,28,9);
-            LabelAt("Период",26,432,180,28,10,true);
+            LabelAt(Lang.T("Местное время ПК, ежедневно. Можно через полночь.", "Local time, daily. Can span midnight."),26,388,396,28,9);
+            LabelAt(Lang.T("Период", "Period"),26,432,180,28,10,true);
             bool on=TransferLimits.StartMinute>=0;
-            start=TimeBox("Начало",216,on?TransferLimits.StartMinute:540);
+            start=TimeBox(Lang.T("Начало", "Start"),216,on?TransferLimits.StartMinute:540);
             LabelAt("–",314,432,12,28);
-            end=TimeBox("Конец",326,on?TransferLimits.FinishMinute:1080);
-            timedUp=Choice("Отправка",475,uploads,on?TransferLimits.ScheduledUpload:1024,Rate);
-            timedDown=Choice("Скачивание",518,downloads,on?TransferLimits.ScheduledDownload:4096,Rate);
+            end=TimeBox(Lang.T("Конец", "End"),326,on?TransferLimits.FinishMinute:1080);
+            timedUp=Choice(Lang.T("Отправка", "Upload"),475,uploads,on?TransferLimits.ScheduledUpload:1024,Rate);
+            timedDown=Choice(Lang.T("Скачивание", "Download"),518,downloads,on?TransferLimits.ScheduledDownload:4096,Rate);
             enabled.CheckedChanged+=delegate{Toggle();};Toggle();
-            var reset = Btn("По умолчанию", 26, 584, 191);
+            var reset = Btn(Lang.T("По умолчанию", "Defaults"), 26, 584, 191);
             reset.Click += delegate {
                 up.SelectedIndex = down.SelectedIndex = 0;
                 cache.SelectedIndex = Array.IndexOf(sizes, 2);
                 enabled.Checked=false;
             };
-            var save = Btn("Применить", 228, 584, 193, true);
+            var save = Btn(Lang.T("Применить", "Apply"), 228, 584, 193, true);
             AcceptButton = save;
             save.Click += delegate {
                 try {
                     if(enabled.Checked&&Minute(start)==Minute(end)){
-                        MessageBox.Show(this,"Выберите разное время начала и конца.","Space");return;
+                        MessageBox.Show(this,Lang.T("Выберите разное время начала и конца.", "Choose different start and end times."),"Space");return;
                     }
                     TransferLimits.Save(Program.Root, uploads[up.SelectedIndex], downloads[down.SelectedIndex], sizes[cache.SelectedIndex],
                         enabled.Checked?Minute(start):-1,Minute(end),uploads[timedUp.SelectedIndex],downloads[timedDown.SelectedIndex]);
                     DialogResult = DialogResult.OK;
                     Close();
                 } catch (Exception e) {
-                    MessageBox.Show(this, "Не удалось сохранить настройки. " + e.Message, "Space");
+                    MessageBox.Show(this, Lang.T("Не удалось сохранить настройки. ", "Could not save settings. ") + e.Message, "Space");
                 }
             };
         }
@@ -94,16 +94,16 @@ namespace SpaceDrive
         {
             int send = uploads[up.SelectedIndex], receive = downloads[down.SelectedIndex];
             summary.Text = send == 0 && receive == 0
-                ? "Space использует всю доступную скорость соединения."
-                : "Время передачи 1 ГиБ при выбранном лимите\r\n" +
-                    "Отправка " + Estimate(send) + "     ·     Скачивание " + Estimate(receive);
+                ? Lang.T("Space использует всю доступную скорость соединения.", "Space will use all available bandwidth.")
+                : Lang.T("Время передачи 1 ГиБ при выбранном лимите\r\n", "Time to transfer 1 GiB at these limits\r\n") +
+                    Lang.T("Отправка ", "Upload ") + Estimate(send) + Lang.T("     ·     Скачивание ", "     ·     Download ") + Estimate(receive);
         }
 
         private static string Estimate(int kib)
         {
-            if (kib == 0) return "без лимита";
+            if (kib == 0) return Lang.T("без лимита", "unlimited");
             int seconds = (1 << 20) / kib;
-            return seconds < 60 ? "≈ " + seconds + " с" : "≈ " + (seconds / 60.0).ToString("0.#") + " мин";
+            return seconds < 60 ? "≈ " + seconds + Lang.T(" с", " s") : "≈ " + (seconds / 60.0).ToString("0.#") + Lang.T(" мин", " min");
         }
     }
 }

@@ -8,6 +8,7 @@
 <title>Сдать файлы · Space</title>
 <link rel="icon" href="/space/orbit.svg">
 <link rel="stylesheet" href="/space/ui.css">
+<link rel="stylesheet" href="/space/i18n.css"><script defer src="/space/i18n.js"></script>
 <script defer src="/space/drop.js"></script>
 <style>
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100svh}
@@ -42,7 +43,7 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100svh}
 </head>
 <body>
 <div id="top"><div class="brand"><img src="/space/orbit.svg" alt="" width="40" height="40">Space</div>
-<button class="square" id="theme" title="Сменить тему" aria-label="Сменить тему"><svg class="icon" aria-hidden="true"><use href="/space/icons.svg#sun"/></svg></button></div>
+<span data-language-slot></span><button class="square" id="theme" title="Сменить тему" aria-label="Сменить тему"><svg class="icon" aria-hidden="true"><use href="/space/icons.svg#sun"/></svg></button></div>
 <main id="intake">
 <div id="recipient" hidden><svg class="icon" aria-hidden="true"><use href="/space/icons.svg#inbox"/></svg><span></span></div>
 <h1 id="heading">Проверяем ссылку…</h1>
