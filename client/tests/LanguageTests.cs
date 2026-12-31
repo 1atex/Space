@@ -171,8 +171,13 @@ namespace SpaceDrive
                     };
                     for (int i = 0; i < items.Length; i++)
                         items[i].At = DateTimeOffset.UtcNow.AddMinutes(-11 * i).ToUnixTimeMilliseconds();
+                    panel.Render(true, false, false, 0, Lang.T("Подключено", "Connected"),
+                        -1, false, "", null, new[] { "alex" }, view, null);
+                    Capture(panel, output, "panel-empty");
+                    int compact = panel.Height;
                     panel.Render(true, false, false, 36L << 30, Lang.T("Подключено", "Connected"),
-                        -1, false, "", items, new[] { "sam", "nina" }, view, Lang.T("Проверить обновления", "Check for updates"));
+                        -1, false, "", items, new[] { "sam", "nina" }, view, null);
+                    Check(panel.Height > compact, "activity should expand the panel");
                     Capture(panel, output, "panel");
                     Check(panel.Invite.Text == Lang.T("Пригласить", "Invite"), "invite button");
                 }

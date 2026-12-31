@@ -85,8 +85,19 @@ namespace SpaceDrive {
                 move.To=path;
                 Check(move.LocalTarget("D",view)==null,"invalid navigation");
             }
-            Render(true,false,false,43L<<30,"Отправка archive.zip · 74% · 12,4 МиБ/с",74,false,"1,3 МиБ/с",items,users,view,"Проверить обновления");
+            Render(true,false,false,43L<<30,"Отправка archive.zip · 74% · 12,4 МиБ/с",74,false,"1,3 МиБ/с",items,users,view,null);
             Snapshot(output,"panel");
+            int activeHeight=Height;
+            Render(true,false,false,0,Lang.T("Подключено","Connected"),-1,false,"",null,new[]{"ivan"},view,null);
+            Check(Height<activeHeight && !UpdateLink.Visible && !queue.Expanded,"idle panel");
+            Check(ClientSize.Height==(int)Math.Round(Body*PanelScale),"unexpected space below empty feed");
+            Check(!queue.AccessibleDescription.Contains("↓"),"zero speed shown");
+            Snapshot(output,"empty");
+            ShowRecent();Check(noMatch.Visible,"no activity");HideRecent();
+            Render(true,false,false,0,"Upload failed",-1,true,"",null,new[]{"ivan"},view,"Update failed");
+            Check(UpdateLink.Visible&&queue.Expanded,"errors must remain visible");
+            Snapshot(output,"error");
+            Render(true,false,false,43L<<30,"Отправка archive.zip · 74% · 12,4 МиБ/с",74,false,"1,3 МиБ/с",items,users,view,null);
             ShowRecent();PerformLayout();
             Check(next.Enabled&&!prev.Enabled&&results[0].Entry==items[0],"initial page");
             Snapshot(output,"recent");

@@ -142,7 +142,8 @@ namespace SpaceDrive {
             double seconds=(now-rateStamp)/(double)Stopwatch.Frequency;
             if(seconds>=0.65){
                 double speed=Math.Max(0,total-bytesAt)/seconds;
-                down=speed>=1048576?(speed/1048576).ToString("0.#")+Lang.T(" МиБ/с", " MiB/s"):(speed/1024).ToString("0")+Lang.T(" КиБ/с", " KiB/s");
+                down=speed<1?"":speed<1024?speed.ToString("0")+Lang.T(" Б/с"," B/s"):
+                    speed>=1048576?(speed/1048576).ToString("0.#")+Lang.T(" МиБ/с", " MiB/s"):(speed/1024).ToString("0")+Lang.T(" КиБ/с", " KiB/s");
                 bytesAt=total;rateStamp=now;
             }
             return down;

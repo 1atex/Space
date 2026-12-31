@@ -514,11 +514,12 @@ namespace SpaceDrive {
             string message=warning.Length>0?warning:storage==null?Lang.T("Проверяем сервер", "Checking server"):storage.Status;
             if(warning.Length==0&&storage!=null&&!storage.Busy&&offline!=null&&offline.Busy)
                 message=offline.Status;
+            string update=Installation.UpdateState;
             panel.Badge(notices==null?0:notices.unread);
             panel.Render(connected,starting,connected&&storage.Offline,connected?storage.Used:0,
                 message,connected&&storage.Busy?storage.Percent:-1,warning.Length>0,
                 connected?DownloadRate():"",connected?Activity():null,connected?Online():null,
-                fs==null?null:fs.View,Updater.ForServer(p.server)?updateStatus:Lang.T("Обновления вручную", "Manual updates"));
+                fs==null?null:fs.View,update=="idle"||update=="manual"||update=="trial"?null:updateStatus);
         }
         void Go(string anchor,string path=null){
             if(path!=null)anchor+="/"+Uri.EscapeDataString(path.TrimStart('/'));

@@ -1,21 +1,17 @@
 using System;
-using System.IO;
-using System.Linq;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 namespace SpaceDrive {
-    // All controls in this popover are owned by the window. Closing it releases
-    // the activity rows and drawing resources without stopping the drive.
     internal sealed partial class DrivePanel:Form {
         internal readonly Button Explorer,Invite,Options,Transfers,OfflineButton,CreateFolder,Alerts,Search;
         internal readonly LinkLabel UpdateLink;
-        readonly Label heading,identity,quota,percent,state,rate,notice;
+        readonly Label heading,identity,drive,quota,percent;
         readonly ActionButton online;
-        readonly UsageBar capacity,progress;
-        readonly Label blank;
+        readonly DriveCommand queue,history;
+        readonly UsageBar capacity;
         readonly ActivityRow[] rows;
         readonly ToolTip hints=new ToolTip();
         readonly Profile profile;
@@ -23,9 +19,12 @@ namespace SpaceDrive {
         readonly ContextMenuStrip people=Artwork.Menu();
         readonly List<Font> fonts=new List<Font>();
         internal bool CanDismiss {get{return !people.Visible;}}
-        static readonly Color green=Surface.success;
-        const int W=398,H=549;
-        static readonly Color bg=Surface.surface, ink=Surface.ink, muted=Surface.muted;
+        const int W=398,H=549,Body=386,RowHeight=50;
+        static readonly Color bg=Surface.surface,ink=Surface.ink,muted=Surface.muted;
+        bool showUpdate,loaded;
+        int desiredHeight=Body;
+        Rectangle work;
+        float PanelScale {get{return (heading.Left-AutoScrollPosition.X)/64f;}}
         Font Face(float size,bool strong=false){
             var f=new Font(strong?"Segoe UI Semibold":"Segoe UI",size,GraphicsUnit.Point);
             fonts.Add(f);return f;
@@ -35,78 +34,64 @@ namespace SpaceDrive {
                 Font=Face(size,bold),AutoEllipsis=true,TextAlign=right?ContentAlignment.MiddleRight:ContentAlignment.MiddleLeft};
             Controls.Add(label);return label;
         }
-        ActionButton Action(string name,string icon,int x,int y,int w,int h,bool primary=false,bool subtle=false){
-            var button=new ActionButton{Bounds=new Rectangle(x,y,w,h),Text=name,AccessibleName=name,Glyph=icon,Subtle=subtle,
-                Font=Face(10,primary),BackColor=primary?Surface.primaryFill:Surface.secondary,ForeColor=primary?Surface.onPrimary:ink};
-            Controls.Add(button);return button;
-        }
         ActionButton Symbol(string name,string icon,int x){
-            var b=Action("",icon,x,19,32,32,false,true);
-            b.AccessibleName=name;hints.SetToolTip(b,name);return b;
+            var b=new ActionButton{Bounds=new Rectangle(x,17,34,34),Glyph=icon,Subtle=true,
+                ForeColor=ink,AccessibleName=name};
+            Controls.Add(b);hints.SetToolTip(b,name);return b;
         }
-        UsageBar Bar(int y,int h){
-            var bar=new UsageBar{Bounds=new Rectangle(32,y,W-64,h),BackColor=Surface.card};
-            Controls.Add(bar);return bar;
+        DriveCommand Command(string name,string icon,int x,int y,int w,int h,bool compact){
+            var b=new DriveCommand{Bounds=new Rectangle(x,y,w,h),Text=name,AccessibleName=name,IconName=icon,
+                Compact=compact,Font=Face(compact?9.5f:10.5f,!compact),ForeColor=ink};
+            Controls.Add(b);return b;
         }
         internal DrivePanel(Profile p){
             profile=p;Text="Space";BackColor=bg;ForeColor=ink;DoubleBuffered=true;
             AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
             Font=Face(10);KeyPreview=true;
             ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;
-            FormBorderStyle=FormBorderStyle.None;ClientSize=new Size(W,H);
-            heading=Caption("Space",67,10,162,28,16,ink,true);
-            identity=Caption("",67,36,164,22,9,muted);
-            Search=Symbol(Lang.T("Поиск по диску  ·  Ctrl+Shift+F", "Search drive  ·  Ctrl+Shift+F"),"search",236);
-            Alerts=Symbol(Lang.T("Центр уведомлений", "Notification center"),"bell",273);
+            FormBorderStyle=FormBorderStyle.None;ClientSize=new Size(W,Body);
+            heading=Caption("Space",64,9,156,26,15,ink,true);
+            identity=Caption("",76,34,149,21,9,muted);
+            hints.SetToolTip(identity,p.username+"  ·  "+p.server);
+            Search=Symbol(Lang.T("Поиск по диску  ·  Ctrl+Shift+F","Search drive  ·  Ctrl+Shift+F"),"search",232);
+            Alerts=Symbol(Lang.T("Центр уведомлений","Notification center"),"bell",271);
             ((ActionButton)Alerts).Decoration=DrawBadge;
-            Options=Symbol(Lang.T("Меню Space", "Space menu"),"settings",310);
-            Symbol(Lang.T("Закрыть", "Close"),"close",349).Click+=delegate{Close();};
-            quota=Caption("",30,76,275,22,10,ink,true);
-            percent=Caption("",305,76,63,22,9.5f,Surface.accent,true,true);
-            quota.BackColor=percent.BackColor=Surface.card;
-            capacity=Bar(105,6);
-            Explorer=Action(Lang.T("Открыть диск", "Open drive"),"folder",16,132,179,40,true);
-            Invite=Action(Lang.T("Пригласить", "Invite"),"invite",203,132,179,40);
-            CreateFolder=Action(Lang.T("Общая папка", "Shared folder"),"new",16,180,179,36);
-            CreateFolder.AccessibleName=Lang.T("Создать общую папку", "Create shared folder");
-            hints.SetToolTip(CreateFolder,Lang.T("Создать общую папку", "Create shared folder"));
-            OfflineButton=Action(Lang.T("Офлайн и сеть", "Offline and LAN"),"offline",203,180,179,36);
+            Options=Symbol(Lang.T("Меню Space","Space menu"),"settings",310);
+            Symbol(Lang.T("Закрыть","Close"),"close",349).Click+=delegate{Close();};
 
-            Transfers=Action(Lang.T("Передачи", "Transfers"),"updown",25,231,104,25);
-            Transfers.BackColor=Surface.card;
-            Transfers.ForeColor=Surface.accent;
-            rate=Caption("",132,231,210,25,9,muted,false,true);
-            state=Caption("",30,256,312,21,9,ink);
-            progress=Bar(282,4);
-            foreach(var item in new Control[]{state,rate,progress}){
-                item.BackColor=Surface.card;
-                item.Cursor=Cursors.Hand;
-                item.Click+=delegate{Transfers.PerformClick();};
-            }
-            var arrow=Action("","next",345,242,28,33);
-            arrow.BackColor=Surface.card;arrow.ForeColor=Surface.accent;
-            arrow.AccessibleName=Transfers.Text;
-            arrow.Click+=delegate{Transfers.PerformClick();};
-            var history=Action(Lang.T("Активность  ›", "Activity  ›"),null,14,303,125,30,false,true);
-            history.Font=Face(11,true);history.Click+=delegate{ShowRecent();};
-            hints.SetToolTip(history,Lang.T("Все недавние события и поиск", "Recent activity and search"));
-            online=Action("",null,249,304,129,28);
-            online.BackColor=Surface.surface;
-            online.ForeColor=green;
+            drive=Caption("",99,76,139,26,13,ink,true);
+            quota=Caption("",100,105,259,22,9.5f,muted);
+            percent=Caption("",239,78,126,23,10,Surface.accent,true,true);
+            drive.BackColor=quota.BackColor=percent.BackColor=Surface.card;
+            capacity=new UsageBar{Bounds=new Rectangle(102,134,262,5),BackColor=Surface.card};
+            Controls.Add(capacity);
+            Explorer=new ActionButton{Bounds=new Rectangle(31,157,336,37),Text=Lang.T("Открыть диск","Open drive"),
+                Glyph="folder",Font=Face(10.5f,true),ForeColor=Surface.onPrimary,BackColor=Surface.primaryFill};
+            Controls.Add(Explorer);
+            Invite=Command(Lang.T("Пригласить","Invite"),"invite",16,219,120,59,true);
+            CreateFolder=Command(Lang.T("Общая папка","Shared folder"),"new",139,219,120,59,true);
+            CreateFolder.AccessibleName=Lang.T("Создать общую папку","Create shared folder");
+            hints.SetToolTip(CreateFolder,CreateFolder.AccessibleName);
+            OfflineButton=Command(Lang.T("Офлайн и сеть","Offline and LAN"),"offline",262,219,120,59,true);
+            queue=Command(Lang.T("Передачи","Transfers"),"updown",16,289,366,44,false);
+            queue.Small=Face(9.5f);
+            Transfers=queue;
+            history=Command(Lang.T("Активность","Activity"),"history",16,334,220,43,false);
+            history.Click+=delegate{ShowRecent();};
+            hints.SetToolTip(history,Lang.T("Все недавние события и поиск","Recent activity and search"));
+            online=new ActionButton{Bounds=new Rectangle(244,339,139,33),Subtle=true,
+                ForeColor=Surface.accent,Glyph="people",Font=Face(9.5f)};
             online.Click+=delegate{ShowOnline();};
-            blank=Caption(Lang.T("Здесь появятся события ваших папок", "Folder activity will appear here"),18,352,360,78,10,muted);
-            blank.TextAlign=ContentAlignment.MiddleCenter;
+            Controls.Add(online);
             rows=new ActivityRow[3];
-            var title=Face(9.5f,true);var detail=Face(9);
+            var title=Face(10,true);var detail=Face(9.5f);
             for(int i=0;i<rows.Length;i++){
-                var row=new ActivityRow(title,detail){Visible=false,Bounds=new Rectangle(20,339+i*49,358,48)};
-                rows[i]=row;Controls.Add(row);
-                Wire(row);
+                var row=new ActivityRow(title,detail){Visible=false,Bounds=new Rectangle(20,377+i*RowHeight,358,49)};
+                rows[i]=row;Controls.Add(row);Wire(row);
             }
-            notice=Caption("Space "+Installation.Version,18,506,104,28,9,muted);
-            UpdateLink=new LinkLabel{Bounds=new Rectangle(121,506,258,28),LinkColor=Surface.accent,DisabledLinkColor=muted,
-                ActiveLinkColor=ink,TextAlign=ContentAlignment.MiddleRight,Font=Face(9),AutoEllipsis=true,
-                LinkBehavior=LinkBehavior.HoverUnderline};
+            UpdateLink=new LinkLabel{Bounds=new Rectangle(18,Body,362,31),LinkColor=Surface.accent,
+                DisabledLinkColor=muted,ActiveLinkColor=ink,TextAlign=ContentAlignment.MiddleCenter,
+                Visible=false,Font=Face(9.5f),AutoEllipsis=true,LinkBehavior=LinkBehavior.HoverUnderline};
             Controls.Add(UpdateLink);
             Backdrop.Attach(this);
             KeyDown+=delegate(object sender,KeyEventArgs e){
@@ -117,31 +102,72 @@ namespace SpaceDrive {
             };
         }
         internal void Place(){
-            var area=Screen.FromPoint(Cursor.Position).WorkingArea;
-            Location=new Point(Math.Max(area.Left,area.Right-Width-10),Math.Max(area.Top,area.Bottom-Height-10));
+            work=Screen.FromPoint(Cursor.Position).WorkingArea;
+            FitPanel();
         }
         protected override void OnLoad(EventArgs e){
             base.OnLoad(e);
-            var work=Screen.FromPoint(Cursor.Position).WorkingArea;
-            if(Height>work.Height-12 || Width>work.Width-12){
-                AutoScroll=true;
-                ClientSize=new Size(Math.Min(work.Width-10,Width+SystemInformation.VerticalScrollBarWidth+2),Math.Min(work.Height-10,Height));
-            }
+            loaded=true;
             Place();
+        }
+        void ResizePanel(int height){
+            if(desiredHeight==height)return;
+            desiredHeight=height;
+            if(loaded)FitPanel();
+        }
+        void FitPanel(){
+            float scale=PanelScale;
+            int width=(int)Math.Round(W*scale),height=(int)Math.Round(desiredHeight*scale);
+            bool scroll=height>work.Height-20||width>work.Width-20;
+            if(scroll)width+=SystemInformation.VerticalScrollBarWidth;
+            width=Math.Min(width,work.Width-20);
+            height=Math.Min(height,work.Height-20);
+            SuspendLayout();
+            AutoScrollPosition=Point.Empty;
+            AutoScroll=scroll;
+            Bounds=new Rectangle(work.Right-width-10,work.Bottom-height-10,width,height);
+            ResumeLayout();
+            Invalidate();
         }
         protected override void OnPaint(PaintEventArgs e){
             base.OnPaint(e);
             var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
             var old=g.Save();
             g.TranslateTransform(AutoScrollPosition.X,AutoScrollPosition.Y);
-            float scale=(heading.Left-AutoScrollPosition.X)/67f;
-            g.ScaleTransform(scale,scale);
-            using(var line=new Pen(Surface.divider))g.DrawLine(line,19,497,W-19,497);
-            Brand.Draw(g,new RectangleF(19,15,39,39));
-            Artwork.Fill(g,Surface.card,16,66,366,57,8);
-            Artwork.Fill(g,Surface.card,16,226,366,69,8);
+            g.ScaleTransform(PanelScale,PanelScale);
+            Brand.Draw(g,new RectangleF(16,14,40,40));
+            Artwork.Fill(g,!mounted||readonlyMode?Surface.accent:Surface.success,67,42,7,7,3.5f);
+            Artwork.Fill(g,Surface.card,16,65,366,144,9);
+            using(var border=new Pen(Surface.divider)){
+                using(var path=Artwork.Rounded(new RectangleF(16,65,366,144),9))g.DrawPath(border,path);
+                g.DrawLine(border,137,231,137,267);
+                g.DrawLine(border,260,231,260,267);
+                g.DrawLine(border,20,284,W-20,284);
+            }
+            DrawDisk(g);
             g.Restore(old);
             using(var line=new Pen(Surface.divider))g.DrawRectangle(line,0,0,ClientSize.Width-1,ClientSize.Height-1);
+        }
+        void DrawDisk(Graphics g){
+            var old=g.Save();
+            g.TranslateTransform(31,83);
+            using(var top=new GraphicsPath()){
+                top.AddBezier(8,9,9,5,11,4,15,4);
+                top.AddLine(15,4,45,4);
+                top.AddBezier(45,4,49,4,51,5,52,9);
+                top.AddLine(52,9,60,37);
+                top.AddLine(60,37,0,37);
+                top.CloseFigure();
+                using(var b=new LinearGradientBrush(new Point(14,4),new Point(22,39),Color.FromArgb(207,227,247),Color.FromArgb(110,143,180)))
+                    g.FillPath(b,top);
+            }
+            Artwork.Fill(g,Color.FromArgb(75,90,110),0,29,60,20,5);
+            Artwork.Fill(g,Color.FromArgb(228,237,248),0,29,60,17,5);
+            Artwork.Fill(g,Color.FromArgb(42,59,80),6,35,48,5,2.5f);
+            Artwork.Fill(g,mounted&&!readonlyMode?Color.FromArgb(81,226,180):Surface.disabled,46,36,5,3,1.5f);
+            g.TranslateTransform(18,6);g.ScaleTransform(1,.87f);
+            Brand.Draw(g,new RectangleF(0,0,24,24));
+            g.Restore(old);
         }
         void ShowOnline(){
             people.Items.Clear();
@@ -149,47 +175,111 @@ namespace SpaceDrive {
             foreach(string who in names)people.Items.Add(who.Replace("&","&&"));
             people.Show(online,new Point(0,online.Height));
         }
-        static string Quantity(long value){return (value/1073741824.0).ToString("0.##")+Lang.T(" ГиБ", " GiB");}
+        static string Quantity(long value){
+            if(value>0&&value<(1L<<30))return VersionInfo.Bytes(value);
+            return (value/1073741824.0).ToString("0.##")+Lang.T(" ГиБ"," GiB");
+        }
         internal void Render(bool connected,bool starting,bool disconnected,long used,string status,int done,
                 bool warning,string download,ActivityEntry[] events,string[] current,WorkspaceView view,string update){
-            heading.Text=connected?"Space ("+profile.drive+":)" : "Space";
-            identity.Text=connected?(disconnected?Lang.T("Без сети · только чтение", "Offline · read-only"):Lang.T("Подключено  ·  ", "Connected  ·  ")+profile.username):
-                starting?Lang.T("Подключение…", "Connecting…"):Lang.T("Нет подключения", "Disconnected");
-            identity.ForeColor=!connected||disconnected?Surface.accent:green;
-            if(hints.GetToolTip(identity)==String.Empty)hints.SetToolTip(identity,profile.username+"  ·  "+profile.server);
-            double fill=profile.capacityBytes>0?Math.Min(1,Math.Max(0,used/(double)profile.capacityBytes)):0;
-            quota.Text=connected?Quantity(used)+Lang.T(" из ", " of ")+Quantity(profile.capacityBytes):Lang.T("Проверяем доступное место…", "Checking free space…");
-            capacity.Value=fill;
-            percent.Text=connected?fill.ToString("0%"):"";
+            if(mounted!=connected||readonlyMode!=disconnected)Invalidate();
             mounted=connected;readonlyMode=disconnected;
+            identity.Text=connected?(disconnected?Lang.T("Без сети · только чтение","Offline · read-only"):
+                Lang.T("Подключено · ","Connected · ")+profile.username):
+                starting?Lang.T("Подключение…","Connecting…"):Lang.T("Нет подключения","Disconnected");
+            drive.Text=Lang.T("Диск ","Drive ")+profile.drive+":";
+            long total=profile.capacityBytes;
+            bool known=connected&&total>0;
+            double fill=known?Math.Min(1,Math.Max(0,used/(double)total)):0;
+            quota.Text=!connected?Lang.T("Проверяем доступное место…","Checking free space…"):
+                !known?Quantity(used)+Lang.T(" занято"," used"):
+                String.Format(Lang.T("Свободно {0} из {1}","{0} free of {1}"),Quantity(Math.Max(0,total-used)),Quantity(total));
+            capacity.Value=fill;
+            percent.Text=known?String.Format(Lang.T("Занято {0:0%}","{0:0%} used"),fill):"";
+            percent.ForeColor=fill>.95?Surface.error:Surface.accent;
             SetActions();
             string upload="";
             int split=status.LastIndexOf(" · ",StringComparison.Ordinal);
-            if(split>=0&&status.EndsWith(Lang.T("Б/с", "B/s"),StringComparison.Ordinal)){
+            if(split>=0&&status.EndsWith(Lang.T("Б/с","B/s"),StringComparison.Ordinal)){
                 upload=status.Substring(split+3);
                 status=status.Substring(0,split);
             }
-            rate.Text=disconnected||!connected?"":(upload.Length==0?"":"↑ "+upload+"      ")+
-                (String.IsNullOrEmpty(download)?"":"↓ "+download);
-            state.Text=disconnected?Lang.T("Доступны сохранённые копии для чтения", "Saved copies available read-only"):status==Lang.T("Подключено", "Connected")?Lang.T("Все файлы отправлены", "All files uploaded"):status;
-            state.ForeColor=warning?Surface.error:muted;
-            hasProgress=done>=0&&!disconnected;progress.Value=Math.Min(1,Math.Max(0,done/100.0));
+            var speed=disconnected||!connected?"":(upload.Length==0?"":"↑ "+upload)+
+                (String.IsNullOrEmpty(download)?"":(upload.Length==0?"":"    ")+"↓ "+download);
+            bool idle=connected&&!disconnected&&!warning&&done<0&&(status==Lang.T("Подключено","Connected")||status.Length==0);
+            string info=disconnected?Lang.T("Без сети · только чтение","Offline · read-only"):
+                idle?(speed.Length==0?Lang.T("Очередь пуста","Queue empty"):speed):status;
+            bool expanded=warning||(!disconnected&&done>=0)||info.Length>25||(!idle&&speed.Length!=0);
+            queue.Status(info,expanded&&!idle?speed:"",disconnected?-1:done,warning,expanded);
+            if(hints.GetToolTip(queue)!=info)hints.SetToolTip(queue,info);
             names=connected&&!disconnected&&current!=null?current:new string[0];
-            online.Text=connected&&!disconnected?Lang.T("●  В сети   ", "●  Online   ")+names.Length+"  ›":"";
-            var items=events??new ActivityEntry[0];
-            UpdateRecent(connected&&!disconnected?items:null,view);
-            int count=connected&&!disconnected?Math.Min(rows.Length,items.Length):0;
-            for(int i=0;i<rows.Length;i++){
-                if(i<count)rows[i].Bind(items[i],view,hints);
-            }
-            ShowOverview();
-            blank.Text=disconnected?Lang.T("События обновятся при подключении", "Activity will refresh when connected"):Lang.T("Здесь появятся события ваших папок", "Folder activity will appear here");
+            online.Text=Lang.T("В сети · ","Online · ")+names.Length;
+            online.AccessibleName=online.Text;
+            var items=connected&&!disconnected?events??Empty:Empty;
+            UpdateRecent(items,view);
+            for(int i=0;i<Math.Min(rows.Length,items.Length);i++)rows[i].Bind(items[i],view,hints);
+            showUpdate=!String.IsNullOrWhiteSpace(update);
             UpdateLink.Text=update;
+            ShowOverview();
         }
         protected override void Dispose(bool disposing){
             if(disposing){hints.Dispose();people.Dispose();}
             base.Dispose(disposing);
             if(disposing){foreach(var f in fonts)f.Dispose();fonts.Clear();}
+        }
+    }
+
+    internal sealed class DriveCommand:Button {
+        internal string IconName;
+        internal bool Compact;
+        internal Font Small;
+        internal bool Expanded {get;private set;}
+        bool hover,warning;
+        int progress=-1;
+        string info="",rate="";
+        internal DriveCommand(){
+            FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;
+            DoubleBuffered=true;Cursor=Cursors.Hand;UseMnemonic=false;
+        }
+        internal void Status(string value,string speed,int done,bool error,bool expanded){
+            if(value==info&&speed==rate&&progress==done&&warning==error&&Expanded==expanded)return;
+            info=value;rate=speed;progress=done;warning=error;Expanded=expanded;
+            AccessibleDescription=info+" "+rate;Invalidate();
+        }
+        protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);hover=true;Invalidate();}
+        protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);hover=false;Invalidate();}
+        protected override void OnPaint(PaintEventArgs e){
+            var g=e.Graphics;
+            float s=g.DpiX/96f;
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            g.Clear(Parent.BackColor);
+            if(Enabled&&hover)Artwork.Fill(g,MouseButtons==MouseButtons.Left?Surface.selected:Surface.secondary,0,0,Width,Height,5*s);
+            Color text=Enabled?Surface.ink:Surface.disabled;
+            Color icon=Enabled?Surface.accent:Surface.disabled;
+            const TextFormatFlags flags=TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.VerticalCenter;
+            if(Compact){
+                Artwork.Glyph(g,icon,IconName,Width/2f-10*s,6*s,20*s);
+                TextRenderer.DrawText(g,Text,Font,new Rectangle(0,(int)(28*s),Width,(int)(25*s)),text,flags|TextFormatFlags.HorizontalCenter);
+            }else{
+                float middle=Expanded?20*s:Height/2f;
+                Artwork.Glyph(g,warning?Surface.error:text,IconName,10*s,middle-9*s,18*s);
+                TextRenderer.DrawText(g,Text,Font,new Rectangle((int)(39*s),(int)(middle-12*s),(int)(105*s),(int)(24*s)),text,flags);
+                bool activity=IconName=="history";
+                Artwork.Glyph(g,Surface.muted,"next",activity?134*s:Width-24*s,Height/2f-6*s,12*s);
+                if(!activity){
+                    var rect=new Rectangle((int)(135*s),(int)(middle-12*s),Width-(int)(171*s),(int)(24*s));
+                    TextRenderer.DrawText(g,Expanded?rate:info,Small,rect,warning?Surface.error:Surface.muted,flags|TextFormatFlags.Right);
+                    if(Expanded){
+                        TextRenderer.DrawText(g,info,Small,new Rectangle((int)(39*s),(int)(31*s),Width-(int)(76*s),(int)(23*s)),
+                            warning?Surface.error:Surface.muted,flags);
+                        if(progress>=0){
+                            float span=Width-76*s;
+                            Artwork.Fill(g,Surface.divider,39*s,58*s,span,4*s,2*s);
+                            Artwork.Fill(g,Surface.primaryFill,39*s,58*s,span*Math.Min(progress,100)/100f,4*s,2*s);
+                        }
+                    }
+                }
+            }
+            if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(ClientRectangle,-3,-3),text,Parent.BackColor);
         }
     }
 

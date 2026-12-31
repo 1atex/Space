@@ -58,6 +58,13 @@ namespace SpaceDrive {
             using(var pen=new Pen(c,1.65f)) {
                 pen.StartCap=pen.EndCap=LineCap.Round;pen.LineJoin=LineJoin.Round;
                 switch(name) {
+                    case "people":
+                        g.DrawEllipse(pen,4,2,7,7);g.DrawArc(pen,1,12,13,11,181,178);
+                        g.DrawArc(pen,11,3,6,6,-65,135);g.DrawArc(pen,10,12,9,10,-80,80);break;
+                    case "history":
+                        g.DrawArc(pen,2,2,16,16,-145,305);
+                        g.DrawLines(pen,new[]{new Point(2,2),new Point(2,6),new Point(6,6)});
+                        g.DrawLines(pen,new[]{new Point(10,6),new Point(10,10),new Point(13,12)});break;
                     case "next":
                         g.DrawLines(pen,new[]{new Point(7,4),new Point(13,10),new Point(7,16)});break;
                     case "updown":

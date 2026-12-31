@@ -15,7 +15,7 @@ namespace SpaceDrive {
         ActionButton prev,next,others;
         ActivityRow[] results;
         bool skipSelf;
-        bool mounted,readonlyMode,hasProgress;
+        bool mounted,readonlyMode;
         int offset;
         const int Page=7;
 
@@ -55,17 +55,29 @@ namespace SpaceDrive {
         void HideRecent(){
             if(recent==null||!recent.Visible)return;
             recent.Hide();
-            foreach(Control c in Controls)if(c!=recent&&c!=blank&&c!=progress&&c!=online&&!(c is ActivityRow))c.Show();
+            foreach(Control c in Controls)if(c!=recent&&c!=UpdateLink&&c!=online&&!(c is ActivityRow))c.Show();
             ShowOverview();
             SetActions();
             Explorer.Focus();
         }
         void ShowOverview(){
-            bool overview=recent==null||!recent.Visible;
-            online.Visible=overview&&mounted&&!readonlyMode;
-            progress.Visible=overview&&hasProgress;
-            blank.Visible=overview&&source.Length==0;
-            for(int i=0;i<rows.Length;i++)rows[i].Visible=overview&&i<source.Length;
+            if(recent!=null&&recent.Visible)return;
+            int extra=queue.Expanded?26:0;
+            float s=PanelScale;
+            int count=Math.Min(rows.Length,source.Length);
+            int y=AutoScrollPosition.Y;
+            queue.Height=(int)Math.Round((44+extra)*s);
+            history.Top=y+(int)Math.Round((334+extra)*s);
+            online.Top=y+(int)Math.Round((339+extra)*s);
+            online.Visible=mounted&&!readonlyMode;
+            for(int i=0;i<rows.Length;i++){
+                rows[i].Top=y+(int)Math.Round((377+extra+i*RowHeight)*s);
+                rows[i].Visible=i<count;
+            }
+            int footer=Body+extra+count*RowHeight;
+            UpdateLink.Top=y+(int)Math.Round((footer-5)*s);
+            UpdateLink.Visible=showUpdate;
+            ResizePanel(footer+(showUpdate?35:0));
         }
         void SetActions(){
             bool usable=mounted&&(recent==null||!recent.Visible);
@@ -76,6 +88,7 @@ namespace SpaceDrive {
         internal void ShowRecent(){
             if(recent==null)BuildRecent();
             foreach(Control c in Controls)if(c!=recent)c.Hide();
+            ResizePanel(H);
             recent.Show();recent.BringToFront();
             Filter(true);find.Focus();find.SelectAll();
         }
@@ -143,7 +156,7 @@ namespace SpaceDrive {
             prev.Click+=delegate{offset=Math.Max(0,offset-Page);PaintResults();};
             next.Click+=delegate{if(offset+Page<filtered.Length)offset+=Page;PaintResults();};
             recent.ResumeLayout();
-            float scale=(heading.Left-AutoScrollPosition.X)/67f;
+            float scale=PanelScale;
             if(scale!=1f)recent.Scale(new SizeF(scale,scale));
             AutoScrollPosition=Point.Empty;
             recent.Location=new Point(1,1);
