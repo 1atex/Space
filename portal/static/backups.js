@@ -267,7 +267,7 @@ const BackupUI=(()=>{
    const payload={action:'restore',snapshot:chosen.id,path:f.path}
    modal(tr('Восстановить копию файла?'),'<div class="bk-source">'+fileicon(f)+'<strong>'+esc(f.name)+'</strong><small>'+esc(when(chosen.at))+' · '+size(f.size)+'</small></div>'+
     notice(tr('Новая копия появится в корне общей папки')+(locale==='ru'?' «'+destination+'». ':' “'+destination+'”. ')+tr('Текущий файл останется без изменений.'))+
-    notice(tr('Копию увидят все, у кого сейчас есть доступ к папке. Вкладку можно закрыть. Не выходите из аккаунта до завершения восстановления.')),
+    notice(tr('Копию увидят все, у кого сейчас есть доступ к папке. Это окно можно закрыть. Не выходите из аккаунта до завершения восстановления.')),
     tr('Восстановить копию'),()=>submitTask(payload))
   }
   choose(chosen)

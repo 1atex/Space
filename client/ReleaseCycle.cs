@@ -91,6 +91,11 @@ namespace SpaceDrive {
                 readyAfter=now.AddSeconds(8);
                 return;
             }
+            if(DesktopApp.IsOpen){
+                Installation.UpdateState="deferred";
+                updateStatus=Lang.T("Закройте окно Veldisk для обновления", "Close the Veldisk window to update");
+                return;
+            }
             if(sharing||menu!=null&&menu.Visible){
                 Installation.UpdateState="deferred";
                 updateStatus=Lang.T("Обновим после закрытия меню", "Will update when the menu closes");
@@ -104,6 +109,7 @@ namespace SpaceDrive {
                 return;
             }
             try{
+                DesktopApp.Close();
                 Updater.Apply();
                 exiting=true;
                 ExitThread();

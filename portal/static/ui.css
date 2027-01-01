@@ -74,6 +74,7 @@ nav a.on:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3
 .rail-foot{margin-top:auto;padding:28px 4px 0}
 .rail-foot .flat,.rail-foot .windows{font-size:13px;padding:8px;gap:10px;justify-content:center;min-height:36px}
 .rail-foot .drive-storage{margin:0 6px 12px;padding:10px 2px 18px;border-bottom:1px solid var(--line)}
+.rail-foot .drive-storage:last-child{margin-bottom:0;border-bottom:0}
 .drive-storage h3{font-size:14px}
 .drive-storage small,.usage small,.inspect>small{font-size:12px;font-variant-numeric:tabular-nums}
 .pill{background:var(--card);color:var(--ink)}

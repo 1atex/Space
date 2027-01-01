@@ -4,7 +4,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const icon=i=>'<svg class="icon" aria-hidden="true"><use href="/space/icons.svg#'+i+'"></use></svg>'
 const act=(cmd,i,title,style='',hint=title)=>'<button type="button" class="'+(style||'square')+'" data-do="'+esc(cmd)+'" title="'+esc(hint)+'" aria-label="'+esc(title)+'">'+icon(i)+(style?esc(title):'')+'</button>'
 const logo='<a class="brand" href="#files"><img src="/space/orbit.svg" width="40" height="40" alt="">Veldisk</a>'
-const windows='<a class="windows" download href="/space/Space.exe"><svg width="16" height="16" viewBox="0 0 17 17" fill="currentColor"><path d="M0 0h8v8H0zm9 0h8v8H9zM0 9h8v8H0zm9 0h8v8H9z"/></svg> '+tr('Скачать для Windows')+'</a>'
+const windows=SpaceLang.desktop?'':'<a class="windows" download href="/space/Space.exe"><svg width="16" height="16" viewBox="0 0 17 17" fill="currentColor"><path d="M0 0h8v8H0zm9 0h8v8H9zM0 9h8v8H0zm9 0h8v8H9z"/></svg> '+tr('Скачать для Windows')+'</a>'
 const date=t=>t?new Date(t).toLocaleDateString(SpaceLang.locale,{day:'numeric',month:'short',year:'numeric'}):tr('Бессрочно')
 function size(n){let i=0;while(n>=1024&&i<4){i++;n/=1024}return n.toLocaleString(SpaceLang.locale,{maximumFractionDigits:1})+' '+[tr('Б'),tr('КБ'),tr('МБ'),tr('ГБ'),tr('ТБ')][i]}
 const role=r=>r==='write'?tr('Редактор'):tr('Читатель')
@@ -16,7 +16,7 @@ const inLog=()=>mode==='history'||mode==='trash'
 const screens={files:tr('Мой диск'),spaces:tr('Пространства'),people:tr('Участники'),links:tr('Ссылки'),history:tr('История'),trash:tr('Корзина'),backups:tr('Резервные копии')}
 const url=(op,p)=>base+op+'?path='+encodeURIComponent(p)
 const folderLink=p=>'#files'+p.split('/').map(encodeURIComponent).join('/')
-fetch('/space/Space.exe',{method:'HEAD'}).then(r=>document.body.classList.toggle('noexe',!r.ok)).catch(()=>{})
+if(!SpaceLang.desktop)fetch('/space/Space.exe',{method:'HEAD'}).then(r=>document.body.classList.toggle('noexe',!r.ok)).catch(()=>{})
 function toast(text){const el=$('#toast');el.hidden=false;el.textContent=text;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,3400)}
 async function api(name,payload,signal){
  const r=await fetch(base+name,payload?{method:'POST',headers:{'X-Space-Language':SpaceLang.locale,'X-Space':'1','Content-Type':'application/json'},body:JSON.stringify(payload)}:{signal,headers:{'X-Space-Language':SpaceLang.locale}})
@@ -48,7 +48,7 @@ function bind(f,fn){
 const mobileDevice=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||
  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
 function shortcutButton(){
- if(!mobileDevice||navigator.standalone||matchMedia('(display-mode: standalone)').matches)return ''
+ if(SpaceLang.desktop||!mobileDevice||navigator.standalone||matchMedia('(display-mode: standalone)').matches)return ''
  return act('mobile-help','smartphone',tr('Veldisk на главном экране'),'flat shortcut-help')
 }
 function shortcutHelp(){
@@ -67,8 +67,8 @@ function auth(inv,error,existing=false){
  document.title=(inv?tr('Приглашение'):tr('Вход'))+' · Veldisk'
  const loginFields='<label>'+tr('Логин')+'<input name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="63" placeholder="'+(join?tr('Латинские буквы и цифры'):tr('Ваш логин'))+'" required></label>'+
  '<label>'+tr('Пароль')+'<span class="password"><input type="password" name="password" autocomplete="'+(join?'new':'current')+'-password" '+(join?'minlength="12" maxlength="128"':'')+' placeholder="'+(join?tr('От 12 символов'):tr('Введите пароль'))+'" required>'+act('reveal','eye',tr('Показать пароль'))+'</span></label>'
- const invitation=inv?'<p class="muted">'+(workspace?tr('Пространство'):tr('Приглашение'))+' «'+esc(inv.workspaceName||inv.label)+'»</p><div class="invited">'+(inv.folders||[]).map(f=>'<div>'+icon('folder')+esc(f.name)+'<small>'+role(f.role)+'</small></div>').join('')+'</div>'+(workspace?notice(tr('Личная папка будет доступна только вам и владельцу диска.')):''):notice(tr('Файлы и общие папки на любом устройстве.'))
- const extra=mobileDevice?(!location.hash.includes('=')?shortcutButton():''):'<div class="divider">'+tr('или')+'</div>'+windows
+ const invitation=inv?'<p class="muted">'+(workspace?tr('Пространство'):tr('Приглашение'))+' «'+esc(inv.workspaceName||inv.label)+'»</p><div class="invited">'+(inv.folders||[]).map(f=>'<div>'+icon('folder')+esc(f.name)+'<small>'+role(f.role)+'</small></div>').join('')+'</div>'+(workspace?notice(tr('Личная папка будет доступна только вам и владельцу диска.')):''):notice(SpaceLang.desktop?tr('Войдите, чтобы управлять файлами и доступом в приложении.'):tr('Файлы и общие папки на любом устройстве.'))
+ const extra=SpaceLang.desktop?'':mobileDevice?(!location.hash.includes('=')?shortcutButton():''):'<div class="divider">'+tr('или')+'</div>'+windows
  const switchMode=inv?'<button type="button" class="back" id="switchLogin">'+(known?tr('Использовать другой аккаунт'):existing?tr('Создать новый аккаунт'):tr('У меня уже есть аккаунт'))+'</button>':extra
  const label=known?(me.owner?tr('Открыть на диске'):tr('Присоединиться как')+' '+esc(me.username)):existing?tr('Войти и присоединиться'):join?tr('Присоединиться'):tr('Войти')
  root.innerHTML='<div class="auth"><header>'+logo+SpaceLang.button+'</header><article>'+
@@ -89,9 +89,15 @@ function auth(inv,error,existing=false){
    me=await api('profile')
   }
   const destination=inv?.folders?.length===1?folderLink('/'+inv.folders[0].name):'#files'
-  history.replaceState(null,'','/space/'+(workspace?SpaceUI.link(inv.workspaceId):inv?destination:location.hash||'#files'))
+  history.replaceState(null,'',SpaceLang.route()+(workspace?SpaceUI.link(inv.workspaceId):inv?destination:location.hash||'#files'))
   await render()
-  if(inv&&me)modal(inv?.folders?.length===1?inv.folders[0].name:tr('Диск готов'),(inv?.folders?.length===1?notice(role(inv.folders[0].role)):'')+notice(tr('Если Veldisk уже подключён на этом ПК, папки появятся автоматически. Для первого подключения запустите Space.exe и подтвердите вход в браузере.'))+act('close','folder-open',tr('Открыть в браузере'),'flat')+SharedUI.connect()+windows)
+  if(inv&&me){
+   const folder=inv.folders?.length===1?inv.folders[0]:null
+   const actions=SpaceLang.desktop?act('close','folder-open',tr('Открыть папку'),'flat'):
+    notice(tr('Если Veldisk уже подключён на этом ПК, папки появятся автоматически. Для первого подключения запустите Space.exe и подтвердите вход в браузере.'))+
+    act('close','folder-open',tr('Открыть в браузере'),'flat')+SharedUI.connect()+windows
+   modal(folder?folder.name:tr('Диск готов'),(folder?notice(role(folder.role)):'')+actions)
+  }
  })
 }
 function shell(){
@@ -127,7 +133,7 @@ function inspectFolder(f){
 function storagePanel(){
  const used=me.folders.reduce((n,f)=>n+f.usedBytes,0)
  return '<div class="rail-foot"><section class="drive-storage"><h3>'+tr('Хранилище')+'</h3>'+meter(used,me.capacityBytes)+'<span class="host">'+icon('cloud')+esc(location.hostname)+'</span></section>'+
- '<section class="desktop-app">'+SharedUI.connect('flat connect-drive')+windows+'</section></div>'
+ (SpaceLang.desktop?'':'<section class="desktop-app">'+SharedUI.connect('flat connect-drive')+windows+'</section>')+'</div>'
 }
 function driveHome(ok,q){
  const collator=new Intl.Collator(SpaceLang.locale,{numeric:true,sensitivity:'base'})
@@ -195,6 +201,7 @@ function updateLabel(c){
  if(c.updateState==='idle'&&needsUpdate(c))return tr('Ожидает проверки')
  return Object.hasOwn(states,c.updateState)?states[c.updateState]:''
 }
+const logoutLabel=SpaceLang.desktop?tr('Выйти в этом окне'):tr('Выйти из аккаунта')
 const updateHelp=()=>act('updateHelp','info',tr('Как обновить Veldisk'),'update-help')
 function clientBar(filtered){
  const clients=info.members.flatMap(m=>m.clients||[])
@@ -346,13 +353,13 @@ async function render(){
  if(!me){auth();return}
  if(me.owner)BackupUI.resume()
  const transferring=me.owner&&hash==='team-transfer'
- if(transferring){hash='people';history.replaceState(null,'','/space/#people')}
+ if(transferring){hash='people';history.replaceState(null,'',SpaceLang.route()+'#people')}
  const shortcut=SharedUI.shortcut(hash)
  const selectedFile=shortcut&&['browse-file','share-file','send-file'].includes(shortcut.action)
  if(shortcut){
   hash=shortcut.action==='file-history'&&me.owner?'history':'files'
   if(selectedFile)hash=folderLink(shortcut.path.slice(0,shortcut.path.lastIndexOf('/'))).slice(1)
-  history.replaceState(null,'','/space/#'+hash)
+  history.replaceState(null,'',SpaceLang.route()+'#'+hash)
  }
  const reloading=mode===hash&&inLog()
  const versions=reloading&&$('[data-do=versions]')?.getAttribute('aria-pressed')==='true'
@@ -482,27 +489,38 @@ async function action(command){
  case 'notice-none':return Inbox.selectAll(false)
  case 'notice-file':return Inbox.send(p)
  case 'mobile-help':shortcutHelp();break
- case 'account':modal(me.username,notice((me.owner?tr('Владелец'):tr('Участник'))+' · '+location.hostname)+Inbox.button()+shortcutButton()+SharedUI.connect()+act('mfa','lock-keyhole',tr('Двухфакторная защита'),'flat')+(me.owner?'<a class="flat" href="#backups">'+icon('shield-check')+screens.backups+'</a>'+HealthUI.button():'')+windows+'<a class="flat" href="/space/connect.html">'+icon('monitor')+tr('Устройства')+'</a>'+updateHelp()+act('logout','log-out',tr('Выйти из аккаунта'),'flat'));break
+ case 'account':
+  modal(me.username,notice((me.owner?tr('Владелец'):tr('Участник'))+' · '+location.hostname)+
+   Inbox.button()+shortcutButton()+SharedUI.connect()+act('mfa','lock-keyhole',tr('Двухфакторная защита'),'flat')+
+   (me.owner?'<a class="flat" href="#backups">'+icon('shield-check')+screens.backups+'</a>'+HealthUI.button():'')+windows+
+   '<a class="flat" href="'+SpaceLang.route('connect.html')+'">'+icon('monitor')+tr('Устройства')+'</a>'+updateHelp()+
+   (SpaceLang.desktop?notice(tr('Диск в Проводнике останется подключён.')):'')+
+   act('logout','log-out',logoutLabel,'flat'))
+  break
  case 'attention':
  case 'updates':{
   const active=updateFilter()
   document.querySelectorAll('.client-bar .update-filter').forEach(button=>button.setAttribute('aria-pressed',String(active!==op&&button.dataset.do===op)))
   rows(openDevices());break
  }
- case 'updateHelp':
-  modal(tr('Как обновить Veldisk'),notice(tr('В меню Veldisk рядом с часами выберите «Проверить обновления». Для установки закройте файлы на диске и дождитесь завершения передач.'))+
-   notice(tr('При сбое Veldisk повторит проверку через 30 минут. Причина ожидания видна для клиентов с версии 0.12.0, которые выходили на связь в последние 10 минут.'))+
+ case 'updateHelp':{
+  const steps=notice(tr('В меню Veldisk рядом с часами выберите «Проверить обновления». Для установки закройте файлы на диске и дождитесь завершения передач.'))+
+   notice(tr('При сбое Veldisk повторит проверку через 30 минут. Причина ожидания видна для клиентов с версии 0.12.0, которые выходили на связь в последние 10 минут.'))
+  modal(tr('Как обновить Veldisk'),SpaceLang.desktop?steps:steps+
    notice(tr('Для версий до 0.5.0 и клиентов без автообновления установите новую версию вручную.'))+
    '<ol class="update-steps"><li>'+tr('Закройте открытые файлы и дождитесь, пока Veldisk отправит все изменения.')+'</li><li>'+tr('Нажмите правой кнопкой на значок Veldisk рядом с часами и выберите «Отключить и выйти».')+'</li><li>'+tr('Скачайте и запустите новую версию Space.exe.')+'</li></ol>'+windows+
    (document.body.classList.contains('noexe')?notice(tr('Скачать Space.exe с этого сервера пока нельзя. Попросите файл у владельца диска.')):'')+
    notice(tr('Старые клиенты не передают номер версии. Если вы пользуетесь только браузером, обновлять ничего не нужно.')));break
+ }
  case 'logout':
-  if(BackupUI.restoring()){
-   modal(tr('Выйти из аккаунта?'),notice(tr('Восстановление файла может прерваться.')),tr('Выйти из аккаунта'),()=>action('logout-confirmed'))
+  if(SpaceLang.desktop||BackupUI.restoring()){
+   const drive=SpaceLang.desktop?notice(tr('Диск в Проводнике останется подключён.'))+notice(tr('Чтобы отключить диск, выберите «Отключить и выйти» в меню Veldisk рядом с часами.')):''
+   modal(tr('Выйти из аккаунта?'),drive+(BackupUI.restoring()?notice(tr('Восстановление файла может прерваться.')):''),
+    logoutLabel,()=>action('logout-confirmed'))
    break
   }
   return action('logout-confirmed')
- case 'logout-confirmed':await api('logout',{});focusFolder='';sharedBudget=null;seq++;SpaceUI.reset();Inbox.reset();BackupUI.reset();me=null;info=null;links=null;logbook=null;items=[];$('#working').hidden=true;dlg.close();history.replaceState(null,'','/space/');auth();break
+ case 'logout-confirmed':await api('logout',{});focusFolder='';sharedBudget=null;seq++;SpaceUI.reset();Inbox.reset();BackupUI.reset();me=null;info=null;links=null;logbook=null;items=[];$('#working').hidden=true;dlg.close();history.replaceState(null,'',SpaceLang.route());auth();break
  case 'invite':invite();break
  case 'access':{
   const m=info.members[n]
@@ -594,6 +612,7 @@ document.ondragleave=e=>{if(!e.relatedTarget)$('.drop')?.classList.remove('over'
 document.ondrop=e=>{e.preventDefault();$('.drop')?.classList.remove('over');if(me&&!dlg.open&&!DiskSearch.active())Explorer.drop(e.dataTransfer).catch(showError)}
 dlg.addEventListener('click',e=>{if(e.target.closest('a[href="#backups"]'))dlg.close()})
 window.onhashchange=()=>{dlg.close();render()}
+if(SpaceLang.desktop)window.veldiskBusy=()=>uploading||restoring
 window.onbeforeunload=e=>{if(uploading||restoring){e.preventDefault();e.returnValue=''}}
 window.addEventListener('space-language-change',e=>{
  if(uploading||restoring){e.preventDefault();toast(uploading?tr('Дождитесь завершения загрузки.'):tr('Дождитесь окончания восстановления.'))}

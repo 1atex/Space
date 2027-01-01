@@ -1,6 +1,10 @@
 'use strict'
 const SpaceLang=(()=>{
  const translations={
+  "Войдите, чтобы управлять файлами и доступом в приложении.": "Sign in to manage files and sharing in the app.",
+  "Выйти в этом окне": "Sign out of this window",
+  "Диск в Проводнике останется подключён.": "The drive will stay connected in File Explorer.",
+  "Чтобы отключить диск, выберите «Отключить и выйти» в меню Veldisk рядом с часами.": "To disconnect the drive, choose “Disconnect and exit” in the Veldisk menu next to the clock.",
   "Нет на диске":"Missing from drive",
   "Размер или тип изменился":"Different size or type",
   "Дата изменения отличается":"Different modification date",
@@ -781,17 +785,21 @@ const SpaceLang=(()=>{
   "Восстановить копию файла?": "Restore a copy of this file?",
   "Новая копия появится в корне общей папки": "The copy will appear at the top level of the shared folder",
   "Текущий файл останется без изменений.": "The current file will stay unchanged.",
-  "Копию увидят все, у кого сейчас есть доступ к папке. Вкладку можно закрыть. Не выходите из аккаунта до завершения восстановления.": "Everyone with access to this folder will see the copy. You can close this tab. Stay signed in until the restore finishes.",
+  "Копию увидят все, у кого сейчас есть доступ к папке. Это окно можно закрыть. Не выходите из аккаунта до завершения восстановления.": "Everyone with access to this folder will see the copy. You can close this window. Stay signed in until the restore finishes.",
   "Восстановить копию": "Restore a copy",
   "Восстановление файла может прерваться.": "Signing out may interrupt the restore.",
   "Выйти из аккаунта?": "Sign out?"
 }
  const preference='space.language'
  const supported=value=>value==='ru'||value==='en'
- const query=new URL(location.href).searchParams.get('lang')
+ const params=new URLSearchParams(location.search)
+ const desktop=params.get('desktop')==='1'
+ const query=params.get('lang')
  let saved
  try{saved=localStorage.getItem(preference)}catch{}
- const locale=supported(saved)?saved:supported(query)?query:/^ru(?:-|$)/i.test(navigator.language)?'ru':'en'
+ const preferred=desktop?[query,saved]:[saved,query]
+ const locale=preferred.find(supported)||(/^ru(?:-|$)/i.test(navigator.language)?'ru':'en')
+ const route=(file='')=>'/space/'+file+(desktop?'?lang='+locale+'&desktop=1':'')
  const text=key=>locale==='en'&&Object.hasOwn(translations,key)?translations[key]:key
  document.documentElement.lang=locale
  const next=locale==='en'?'ru':'en'
@@ -817,15 +825,14 @@ const SpaceLang=(()=>{
  document.addEventListener('click',event=>{
   if(!event.target.closest('button.language-switch'))return
   if(!window.dispatchEvent(new Event('space-language-change',{cancelable:true})))return
-  try{
+  if(!desktop)try{
    localStorage.setItem(preference,next)
-   location.reload()
-  }catch{
-   const url=new URL(location.href)
-   url.searchParams.set('lang',next)
-   location.replace(url)
-  }
+   return location.reload()
+  }catch{}
+  const url=new URL(location.href)
+  url.searchParams.set('lang',next)
+  location.replace(url)
  })
- return {locale,text,button}
+ return {locale,text,button,desktop,route}
 })()
 const tr=SpaceLang.text

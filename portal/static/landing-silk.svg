@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 980" preserveAspectRatio="none">
+<defs>
+ <radialGradient id="light"><stop stop-color="#237df9" stop-opacity=".65"/><stop offset="1" stop-color="#1569cf" stop-opacity="0"/></radialGradient>
+ <linearGradient id="sail" x2=".28" y2="1">
+  <stop stop-color="#144695"/><stop offset=".23" stop-color="#1166cc"/>
+  <stop offset=".38" stop-color="#143575"/><stop offset=".8" stop-color="#07142d"/><stop offset="1" stop-color="#0b3373"/>
+ </linearGradient>
+ <linearGradient id="wing" x1=".2" x2="0" y2=".7">
+  <stop stop-color="#020d2e"/><stop offset=".37" stop-color="#2163ea"/><stop offset=".49" stop-color="#55ccff"/>
+  <stop offset=".54" stop-color="#1f8df3"/><stop offset=".75" stop-color="#0d3ca5"/><stop offset="1" stop-color="#05132d"/>
+ </linearGradient>
+ <linearGradient id="edge" x2=".8" y2=".2"><stop stop-color="#81f6ff"/><stop offset=".24" stop-color="#479dfa"/><stop offset="1" stop-color="#0a51c0" stop-opacity="0"/></linearGradient>
+ <linearGradient id="shade" x2="0" y2="1"><stop stop-color="#051c3d"/><stop offset=".4" stop-color="#0d4094"/><stop offset="1" stop-color="#080e16"/></linearGradient>
+ <g id="wave">
+  <ellipse cx="46" cy="480" rx="520" ry="455" fill="url(#light)"/>
+  <path d="M-50 212C245 326 207 616 677 615L626 980H-50" fill="url(#sail)"/>
+  <path d="M-50 212C245 326 207 616 677 615" stroke="url(#edge)" stroke-width="2" fill="none"/>
+  <path d="M-50 290C193 312 221 607 576 660L624 980H-50" fill="url(#wing)"/>
+  <path d="M-50 290C193 312 221 607 576 660" stroke="url(#edge)" stroke-width="2" fill="none"/>
+  <path d="M-40 407C168 324 335 654 581 680L560 980H-40" fill="url(#sail)" opacity=".74"/>
+  <path d="M-40 407C168 324 335 654 581 680" stroke="url(#edge)" stroke-width="2" fill="none"/>
+  <path d="M-40 615C168 390 315 675 620 649L560 980H-40" fill="url(#shade)"/>
+  <path d="M-40 615C168 390 315 675 620 649" stroke="url(#edge)" stroke-width="1.5" fill="none"/>
+ </g>
+</defs>
+<use href="#wave" transform="translate(-18 15)"/>
+<use href="#wave" transform="translate(1440 -104) scale(-.97 1.21)"/>
+</svg>

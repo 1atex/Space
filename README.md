@@ -32,6 +32,16 @@
 
 <sub>Backup calendar with demo data.</sub>
 
+## Desktop preview
+
+**Open drive** opens Explorer. **Open app** opens files, spaces, members, links, history, trash and backups in a centered Veldisk window. Available actions depend on your permissions. You can also right-click a file in Explorer and choose **Open in Veldisk**.
+
+The window uses Microsoft Edge WebView2 Runtime. Sign in once for each profile and server, including two-factor authentication when enabled. The app keeps its own session. Signing out of this window leaves the drive connected. Closing the window releases its renderer. The tray and mounted drive keep running.
+
+Run `Space.exe --app drive.example.org` to open the full interface without mounting a drive. This mode has a separate session. For a standalone executable, build with `client/build.ps1 -AppOnly -Output Veldisk.exe`. This build omits the driver installer and Explorer extension and does not auto-update. On a shared PC, sign out before leaving. The Windows build script downloads the pinned WebView2 SDK from NuGet and verifies its SHA-256 digest. Test locally with `client/tests/DesktopTests.ps1 -Smoke`.
+
+On a new self-hosted deployment, the browser home page opens the bilingual introduction. Bookmark `/space/` for the drive or `/space/landing.html` for the introduction. For existing deployments, update the browser-only root redirect in [Caddyfile](selfhost/Caddyfile) alongside the portal. Keep WebDAV requests on their existing route.
+
 ## Server backups in 0.17.0
 
 Space is now **Veldisk**. Keep your existing drive letter, profile and links. The launcher retains the name **Space.exe** for compatibility with the updater.

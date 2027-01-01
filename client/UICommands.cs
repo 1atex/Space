@@ -24,7 +24,8 @@ namespace SpaceDrive {
             try{
                 switch(op){
                     case ExplorerBridge.Verb.Send:ShowSend(path);return;
-                    case ExplorerBridge.Verb.Web:Go(folder?"files":"browse-file",path);return;
+                    case ExplorerBridge.Verb.OpenApp:Go(folder?"files":"browse-file",path);return;
+                    case ExplorerBridge.Verb.Web:Web(folder?"files":"browse-file",path);return;
                     case ExplorerBridge.Verb.Share:Go("share-file",path);return;
                     case ExplorerBridge.Verb.Properties:
                         if(bridge==null)return;

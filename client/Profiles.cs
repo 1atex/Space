@@ -135,6 +135,7 @@ namespace SpaceDrive {
                     ProfileList.Save(file,saved,next);
                     Program.Save(next);
                 }catch{if(fs!=null)fs.ReleaseUpdate();throw;}
+                DesktopApp.Close();
                 if(panel!=null)panel.Close();
                 Unmount();
                 p=next;warning="";wasBusy=false;

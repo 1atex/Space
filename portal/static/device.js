@@ -1,6 +1,7 @@
-window.connectWindows=function(){location.href='space-drive://connect/'+location.host}
+window.connectWindows=function(){if(!SpaceLang.desktop)location.href='space-drive://connect/'+location.host}
 ;(async function(){
 if(!document.querySelector('#device-page'))return
+for(const link of document.querySelectorAll('#device-page a[href="/space/"]'))link.href=SpaceLang.route()
 const s=document.querySelector('#screen'),err=document.querySelector('#err')
 const id=location.hash.slice(1)
 document.querySelector('#host').textContent=location.host
@@ -30,8 +31,8 @@ async function render(){
  s.querySelector('strong').textContent=info.username
  form(async data=>{
  await api('device-approve',{id,code:data.code})
- history.replaceState(null,'','/space/connect.html')
- s.innerHTML='<h1>'+tr('Подключение разрешено')+'</h1><p>'+tr('Вернитесь в Veldisk. Если Windows запросит установку WinFsp, подтвердите её для подключения диска.')+'</p><a href="/space/connect.html">'+tr('Управлять устройствами →')+'</a>'
+ history.replaceState(null,'',SpaceLang.route('connect.html'))
+ s.innerHTML='<h1>'+tr('Подключение разрешено')+'</h1><p>'+tr('Вернитесь в Veldisk. Если Windows запросит установку WinFsp, подтвердите её для подключения диска.')+'</p><a href="'+SpaceLang.route('connect.html')+'">'+tr('Управлять устройствами →')+'</a>'
  })
  return
  }
@@ -45,7 +46,7 @@ async function render(){
  try{await api('device-revoke',{id:d.id});await render()}catch(e){err.textContent=e.message}}
  row.append(label,btn);s.append(row)
  }
- s.insertAdjacentHTML('beforeend','<a href="/space/Space.exe">'+tr('Скачать для Windows ↓')+'</a>')
+ if(!SpaceLang.desktop)s.insertAdjacentHTML('beforeend','<a href="/space/Space.exe">'+tr('Скачать для Windows ↓')+'</a>')
 }
 try{await render()}catch(e){s.innerHTML='<h1>'+tr('Подключение не завершено')+'</h1>';err.textContent=e.message}
 })()

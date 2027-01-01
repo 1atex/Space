@@ -80,10 +80,12 @@ namespace SpaceDrive {
             ResizePanel(footer+(showUpdate?35:0));
         }
         void SetActions(){
-            bool usable=mounted&&(recent==null||!recent.Visible);
+            bool home=recent==null||!recent.Visible;
+            OpenApp.Enabled=home&&!readonlyMode;
+            bool usable=mounted&&home;
             Explorer.Enabled=Transfers.Enabled=OfflineButton.Enabled=usable;
             Alerts.Enabled=usable;
-            Search.Enabled=Invite.Enabled=CreateFolder.Enabled=ManageFolders.Enabled=usable&&!readonlyMode;
+            Search.Enabled=Invite.Enabled=CreateFolder.Enabled=usable&&!readonlyMode;
         }
         internal void ShowRecent(){
             if(recent==null)BuildRecent();

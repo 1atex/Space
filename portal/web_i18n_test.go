@@ -43,6 +43,20 @@ func TestWebTranslations(t *testing.T) {
 	}
 	for _, name := range names {
 		switch {
+		case name == "static/landing.html":
+			// The public page also runs as a standalone bundle without the portal dictionary.
+			doc := read(name)
+			paired := regexp.MustCompile(`data-(?:en|label)="[^"<>]+"[^>]*>[^<]*`)
+			for _, block := range paired.FindAllString(doc, -1) {
+				_, translation, _ := strings.Cut(block, `="`)
+				value, _, _ := strings.Cut(translation, `"`)
+				if cyrillic.MatchString(value) || strings.TrimSpace(value) == "" {
+					t.Errorf("invalid English landing text %q", value)
+				}
+			}
+			if left := markup.FindAllString(paired.ReplaceAllString(doc, ""), -1); len(left) != 0 {
+				t.Errorf("missing landing translations: %q", left)
+			}
 		case strings.HasSuffix(name, ".html"):
 			doc := read(name)
 			_, scripts, ok := strings.Cut(doc, "<script")

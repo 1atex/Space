@@ -136,6 +136,16 @@ namespace SpaceDrive {
             Lang.Load(Root);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+#if APP_ONLY
+            if (args.Length <= 1) DesktopApp.Standalone(args.Length == 1 ? args[0] : DefaultServer());
+#else
+#if DESKTOP_HOST
+            if (args.Length == 1 && args[0] == "--desktop-host") { DesktopApp.Child(); return; }
+            if (args.Length > 0 && args[0] == "--app") {
+                if (args.Length <= 2) DesktopApp.Standalone(args.Length == 2 ? args[1] : DefaultServer());
+                return;
+            }
+#endif
             if(args.Any(a=>a.StartsWith("--guest",StringComparison.OrdinalIgnoreCase))){
                 if(args[0].Equals("--guest",StringComparison.OrdinalIgnoreCase) && args.Length<=2){
                     string address=args.Length==2?args[1]:DefaultServer();
@@ -203,13 +213,14 @@ namespace SpaceDrive {
                     if(setup || !File.Exists(Link)) InstallShortcut();
                     BrowserLogin.Register();
                     if(!installed || args.Contains("--install"))Auto(true);
-                    Run(p,setup);
+                    try { Run(p,setup); } finally { DesktopApp.Close(); }
                 }catch(Exception e){
                     Directory.CreateDirectory(Root);
                     File.WriteAllText(Path.Combine(Root,"startup-error.txt"),DateTime.Now.ToString("s")+" "+e.GetType().Name+" "+e.Message);
                     if(!Quiet)MessageBox.Show(e.Message,"Veldisk",MessageBoxButtons.OK,MessageBoxIcon.Warning);
                 }
             }
+#endif
         }
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         static void Run(Profile p,bool open) {using(var ui=new Dashboard(p,open))Application.Run(ui);}

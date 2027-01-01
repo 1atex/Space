@@ -41,7 +41,7 @@ const RootUI=(()=>{
   sharedBudget=null
   dlg.close()
   me=await api('profile')
-  if(path&&!me.folders.some(f=>f.name===path.split('/')[1]))history.replaceState(null,'','/space/#files')
+  if(path&&!me.folders.some(f=>f.name===path.split('/')[1]))history.replaceState(null,'',SpaceLang.route()+'#files')
   await render()
   toast(text)
  }

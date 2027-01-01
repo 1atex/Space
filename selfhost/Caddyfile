@@ -20,7 +20,7 @@
 	@publicShare path /web/client/pubshares/* /static/*
 
 	route {
-		redir @browser /space/ 302
+		redir @browser /space/landing.html 302
 		reverse_proxy @portal portal:8090 {
 			header_up Host {http.request.hostport}
 			header_up X-Real-IP {remote_host}

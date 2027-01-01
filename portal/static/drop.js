@@ -139,6 +139,7 @@ zone.ondragover=e=>{e.preventDefault();zone.classList.add('over')}
 zone.ondragleave=()=>zone.classList.remove('over')
 window.addEventListener('dragover',e=>e.preventDefault())
 window.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('over');add(e.dataTransfer.files)})
+if(SpaceLang.desktop)window.veldiskBusy=()=>busy
 window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=''}})
 window.addEventListener('space-language-change',e=>{
  if(busy){e.preventDefault();alert(tr('Завершите отправку, прежде чем менять язык.'))}

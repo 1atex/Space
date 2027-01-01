@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru" data-type="software">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#090e16">
+<title data-en="Veldisk — a shared drive for your team">Veldisk — общий диск для команды</title>
+<meta name="description" data-en="A shared drive in Windows Explorer. Invite people by link, set folder permissions and keep files on your own server." content="Общий диск в Проводнике Windows. Приглашайте людей по ссылке, управляйте доступом к папкам и храните файлы на своём сервере.">
+<link rel="icon" href="orbit.svg">
+<link rel="stylesheet" href="landing.css">
+<script defer src="landing.js"></script>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="win" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 2h9v9H2zm11 0h9v9h-9zM2 13h9v9H2zm11 0h9v9h-9z"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M2.5 18V6a2 2 0 0 1 2-2h5l2.5 3h7a2 2 0 0 1 2 2v2M3 19l2-7a2 2 0 0 1 2-1.5h15L20 18a2 2 0 0 1-2 1.5H4z"/></symbol>
+<symbol id="history" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1.2 7M12 7v5l3 2"/></symbol>
+<symbol id="tray" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M7 6.5h.2M10 6.5h.2"/></symbol>
+</defs></svg>
+<header id="top" class="wrap">
+ <a class="wordmark" href="#top"><img src="orbit.svg" width="36" height="36" alt="">Veldisk</a>
+ <nav id="nav" data-label="Menu" aria-label="Меню">
+  <a href="#features" data-en="Features">Возможности</a>
+  <a href="#connect" data-en="Get started">Подключение</a>
+  <a href="#faq" data-en="FAQ">Вопросы</a>
+  <a href="https://github.com/1atex/Space" target="_blank" rel="noopener">GitHub <svg class="up"><use href="#arrow"/></svg></a>
+ </nav>
+ <div class="tools">
+  <button type="button" class="lang" aria-label="English" title="English"><svg><use href="#globe"/></svg><span>EN</span></button>
+  <a href="./" class="enter" data-drive><span data-en="Sign in">Войти</span><svg><use href="#arrow"/></svg></a>
+  <button class="burger" aria-controls="nav" aria-expanded="false" data-label="Menu" aria-label="Меню"><i></i><i></i></button>
+ </div>
+</header>
+<main>
+<section class="hero">
+ <div class="silk" aria-hidden="true"></div>
+ <div class="wrap hero-copy" data-enter>
+  <h1><span data-en="A shared drive">Общий диск</span> <em data-en="for your team">для команды</em></h1>
+  <p data-en="Drop a file into a Windows folder. Everyone with access sees it on their own drive. Your files stay on your server.">Перетащите файл в общую папку в Проводнике. Команда увидит его на своём диске, а данные останутся на вашем сервере.</p>
+  <div class="actions">
+   <a class="button main" href="Space.exe" data-download><svg><use href="#win"/></svg><span data-en="Download for Windows">Скачать для Windows</span></a>
+   <a class="button secondary" href="./" data-drive><span data-en="Open web drive">Открыть веб-диск</span><svg><use href="#arrow"/></svg></a>
+  </div>
+ </div>
+ <div class="showcase wrap" id="features">
+  <div class="frame" data-screen="files">
+   <div class="chrome" aria-hidden="true"><img src="orbit.svg" width="19" height="19" alt=""><b>Veldisk</b><span></span><i></i><i></i><i></i></div>
+   <div class="view">
+    <img id="product" fetchpriority="high" src="view-files-ru.png" width="1280" height="800" alt="Veldisk">
+    <img id="card" hidden src="view-tray-ru.png" alt="">
+   </div>
+  </div>
+  <div class="switch" role="group" data-label="Veldisk views" aria-label="Экраны Veldisk">
+   <button data-view="files" aria-pressed="true"><svg><use href="#folder"/></svg><span data-en="My drive">Мой диск</span></button>
+   <button data-view="tray" aria-pressed="false"><svg><use href="#tray"/></svg><span data-en="Tray">В трее</span></button>
+   <button data-view="backup" aria-pressed="false"><svg><use href="#history"/></svg><span data-en="Backups">Копии</span></button>
+  </div>
+ </div>
+</section>
+<section class="access wrap">
+ <h2 class="statement" data-en="Share a project folder with the whole team. Keep the rest between the people you choose.">Откройте папку проекта всей команде. Остальными файлами делитесь только с теми, кого выберете.</h2>
+ <div class="highlights">
+  <article><span aria-hidden="true">01</span><h3 data-en="One link to join">Вход по ссылке</h3><p data-en="Send an invite and select the folders to share. Each person signs in with their own account.">Выберите папки и отправьте приглашение. Каждый участник войдёт под своим именем.</p></article>
+  <article><span aria-hidden="true">02</span><h3 data-en="Room for large files">Большие файлы</h3><p data-en="Copy videos and project files in Explorer. If the connection drops, the app resumes the upload.">Копируйте видео и архивы через Проводник. После обрыва связи приложение продолжит отправку.</p></article>
+  <article><span aria-hidden="true">03</span><h3 data-en="A way back">Возврат к копии</h3><p data-en="With backups configured, the owner can restore an older file alongside the current one.">Когда на сервере настроены копии, владелец может вернуть старую версию файла рядом с текущей.</p></article>
+ </div>
+</section>
+<section class="setup" id="connect">
+ <div class="wrap setup-grid">
+  <div>
+   <h2 data-en="Connect your drive">Подключите диск</h2>
+   <div class="choices" role="group" data-label="Setup" aria-label="Сценарий">
+    <button data-route="invite" aria-pressed="true" data-en="I have an invite">Есть приглашение</button>
+    <button data-route="server" aria-pressed="false" data-en="I run the server">Свой сервер</button>
+   </div>
+   <div id="invite">
+    <ol><li data-en="Open the invitation and create your account.">Откройте ссылку из приглашения и создайте аккаунт.</li>
+     <li data-en="Download Veldisk from your server. Windows may ask to install the WinFsp driver the first time.">Скачайте Veldisk со своего сервера. При первом запуске Windows может попросить установить драйвер WinFsp.</li>
+     <li data-en="Sign in and choose a drive letter. Your folders appear in File Explorer.">Войдите и выберите букву диска. Папки появятся в Проводнике.</li></ol>
+    <a class="button main" data-download href="Space.exe"><svg><use href="#win"/></svg><span data-en="Download for Windows">Скачать для Windows</span></a>
+   </div>
+   <div id="server" hidden>
+    <ol><li data-en="Prepare a Linux server, a domain, Docker with Compose and Python 3.12 or later.">Подготовьте сервер Linux, домен, Docker с Compose и Python 3.12 или новее.</li>
+     <li data-en="Follow the setup guide. Create the owner account and check the folder permissions.">Запустите установку по инструкции. Войдите как владелец и проверьте доступ к папкам.</li>
+     <li data-en="Invite your team. Configure off-site backups separately.">Пригласите команду. Резервное копирование на второй сервер настраивается отдельно.</li></ol>
+    <a class="button main" href="https://github.com/1atex/Space/tree/main/selfhost" target="_blank" rel="noopener"><span data-en="Setup guide">Инструкция по установке</span><svg class="up"><use href="#arrow"/></svg></a>
+   </div>
+  </div>
+  <div class="stage">
+   <img id="welcome" src="view-welcome-ru.png" loading="lazy" alt="Veldisk">
+   <div class="terminal" hidden><div aria-hidden="true">Linux &nbsp; / &nbsp; bash</div><pre><code>git clone https://github.com/1atex/Space.git
+cd Space/selfhost
+sudo python3 bootstrap.py drive.example.org</code></pre>
+   <p data-en="Replace drive.example.org with your domain. Review the prerequisites before running the installer.">Замените drive.example.org своим доменом. Перед запуском проверьте требования в инструкции.</p></div>
+  </div>
+ </div>
+</section>
+<section id="faq" class="wrap faq">
+ <h2 data-en="Questions">Вопросы</h2>
+ <div>
+  <details><summary data-en="Can I open files without installing Veldisk?">Можно работать без установки?</summary><p data-en="Yes. Open the web drive on your server and sign in. On a shared computer, sign out before you leave.">Да. Откройте веб-диск своего сервера и войдите в аккаунт. На чужом компьютере не забудьте выйти после работы.</p></details>
+  <details><summary data-en="Which devices are supported?">Какие устройства поддерживаются?</summary><p data-en="Drive mounting works on 64-bit Windows 10 and 11. On iPhone and Android, open the web drive and add it to your home screen.">Диск в Проводнике работает на 64-разрядных Windows 10 и 11. На iPhone и Android откройте веб-диск и добавьте его на главный экран.</p></details>
+  <details><summary data-en="Who can see my folders?">Кто видит мои папки?</summary><p data-en="The owner manages access. Each shared folder can have a different set of members and separate read or write permissions.">Доступом управляет владелец. Для каждой общей папки можно выбрать участников и выдать им права на чтение или запись.</p></details>
+  <details><summary data-en="How much space do I get?">Сколько места доступно?</summary><p data-en="Capacity depends on your server and the quotas set by its owner. Check available space in the Windows tray panel.">Объём зависит от диска на сервере и квот, которые назначил владелец. Свободное место видно на панели Veldisk у часов.</p></details>
+  <details><summary data-en="What happens if I delete a file?">Что будет, если я удалю файл?</summary><p data-en="Other members lose access to the shared copy too. Check Trash first. If backups are enabled, ask the owner to restore a copy.">Файл исчезнет и у остальных участников общей папки. Сначала загляните в корзину. Если настроены резервные копии, попросите владельца восстановить файл из снимка.</p></details>
+ </div>
+</section>
+</main>
+<footer class="wrap"><a class="wordmark" href="#top"><img src="orbit.svg" width="30" height="30" alt="">Veldisk</a><a href="https://github.com/1atex/Space" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/1atex/Space/blob/main/LICENSE" target="_blank" rel="noopener" data-en="MIT License">Лицензия MIT</a><a data-drive href="./"><span data-en="Web drive">Веб-диск</span><svg class="up"><use href="#arrow"/></svg></a></footer>
+</body></html>

@@ -43,6 +43,18 @@ namespace SpaceDrive
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            const string host = "drive.example.org:8443";
+            string server = "https://" + host + "/space/";
+            Check(DesktopApp.Target(host,server,true)==server+"?lang=en&desktop=1#files","desktop default");
+            Check(DesktopApp.Target(host,server+"?lang=en#files/Studio%20A",false)==server+"?lang=ru&desktop=1#files/Studio%20A","desktop deep link");
+            foreach(string address in new[]{ "https://drive.example.org/space/", "http://"+host+"/space/",
+                server+"?token=secret", server+"../", "https://user@"+host+"/space/", server+"\n#files" })
+            {
+                bool blocked = false;
+                try { DesktopApp.Target(host,address,true); }
+                catch (InvalidDataException) { blocked = true; }
+                Check(blocked,"desktop rejects unrelated address");
+            }
             string root = AppDomain.CurrentDomain.BaseDirectory;
             string output = args.Length == 0 ? null : args[0];
             Check(Path.GetFileName(Program.Exe)=="Space.exe","compatible update image name");
@@ -67,6 +79,10 @@ namespace SpaceDrive
                 Check(Lang.Save(root, english), "save");
                 Lang.Load(root);
                 Check(Lang.English == english, "reload");
+                var portal = "https://drive.example.org/space/" + Lang.WebQuery + "#";
+                Check(Dashboard.PortalUrl(account, "files") == portal + "files", "open app at drive");
+                Check(Dashboard.PortalUrl(account, "send-file", "/Studio/Scene #1?.mov") ==
+                    portal + "send-file/Studio%2FScene%20%231%3F.mov", "escape file routes");
                 Check(Lang.WebQuery == (english ? "?lang=en" : "?lang=ru"), "browser language hint");
                 Lang.BeginMount();
                 var view = new WorkspaceView(account.folders, false);
@@ -263,9 +279,9 @@ namespace SpaceDrive
                     panel.Render(true, false, false, 0, Lang.T("Подключено", "Connected"),
                         -1, false, "", null, new[] { "alex" }, view, null);
                     Capture(panel, output, "panel-empty");
-                    Check(panel.ManageFolders.Enabled && panel.ManageFolders.Text == Lang.T("Управление папками", "Manage folders"),
-                        "manage folders button");
-                    Check(panel.Explorer.Right < panel.ManageFolders.Left && panel.ManageFolders.Right < panel.ClientSize.Width,
+                    Check(panel.OpenApp.Enabled && panel.OpenApp.Text == Lang.T("Открыть приложение", "Open app"),
+                        "open app button");
+                    Check(panel.Explorer.Right < panel.OpenApp.Left && panel.OpenApp.Right < panel.ClientSize.Width,
                         "drive actions overlap");
                     int compact = panel.Height;
                     panel.Render(true, false, false, 36L << 30, Lang.T("Подключено", "Connected"),

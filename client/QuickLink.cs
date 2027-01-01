@@ -94,7 +94,7 @@ namespace SpaceDrive {
                 });
                 if(exiting||files!=storage)return;
                 try{Clipboard.SetDataObject(link,true,5,80);}
-                catch{throw new InvalidOperationException(Lang.T("Буфер обмена занят. Откройте раздел «Ссылки» на сайте.", "Clipboard busy. Open Links on the website."));}
+                catch{throw new InvalidOperationException(Lang.T("Буфер обмена занят. Откройте раздел «Ссылки» в Veldisk.", "Clipboard busy. Open Links in Veldisk."));}
                 Note(Lang.T("Ссылка скопирована", "Link copied"),Lang.T("На 7 дней для участников с доступом к папке. До конца загрузки виден прогресс.", "Valid for 7 days for people with folder access. They can see upload progress."));
             }catch(Exception e){
                 if(!exiting)Note(Lang.T("Не удалось скопировать ссылку", "Could not copy link"),e is InvalidOperationException?e.Message:Lang.T("Проверьте подключение и повторите попытку.", "Check your connection and try again."));

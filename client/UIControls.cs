@@ -71,6 +71,9 @@ namespace SpaceDrive {
                         g.DrawLine(pen,6,3,6,16);g.DrawLine(pen,14,4,14,17);
                         g.DrawLines(pen,new[]{new Point(2,7),new Point(6,3),new Point(10,7)});
                         g.DrawLines(pen,new[]{new Point(10,13),new Point(14,17),new Point(18,13)});break;
+                    case "app":
+                        using(var window=Rounded(new RectangleF(2,3,16,14),2))g.DrawPath(pen,window);
+                        g.DrawLine(pen,2,7,18,7);g.DrawLine(pen,7,7,7,17);break;
                     case "browser":
                         g.DrawEllipse(pen,2,2,16,16);g.DrawEllipse(pen,6,2,8,16);
                         g.DrawLine(pen,2,10,18,10);break;

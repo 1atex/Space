@@ -12,7 +12,7 @@ namespace SpaceDrive {
             Text=settings?Lang.T("Уведомления · Veldisk", "Alerts · Veldisk"):Lang.T("Пригласить в папку · Veldisk", "Invite to folder · Veldisk");
             LabelAt(settings?Lang.T("Уведомления по папкам", "Folder alerts"):Lang.T("Куда пригласить?", "Which folder?"),24,107,407,38,16,true);
             LabelAt(settings?Lang.T("Отметьте папки, для которых нужны уведомления Windows. События останутся в панели Veldisk.", "Select folders for Windows notifications. Events will remain in the Veldisk panel."):
-                Lang.T("Выберите папку. Настроить права и скопировать приглашение можно на следующем шаге в браузере.", "Choose a folder. Set permissions and copy your invite in the browser in the next step."),26,146,396,47);
+                Lang.T("Выберите папку. На следующем шаге настройте доступ и скопируйте приглашение.", "Choose a folder, then set permissions and copy your invite."),26,146,396,47);
             string[] keys=folders.Select(f=>"/"+f.name).ToArray();
             var caption=settings?Lang.T("Папки с уведомлениями", "Folders with alerts"):Lang.T("Папка для приглашения", "Invitation folder");
             int height=VisibleHeight(folders);

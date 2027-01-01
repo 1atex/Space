@@ -82,6 +82,9 @@ namespace SpaceDrive {
                 Check(Query(b,Verb.Badge,file,false)==1&&Query(b,Verb.Web,file,false)==1&&Query(b,Verb.Properties,dir,true)==1,"cloud menu");
                 set("editor",new Func<string,string>(x=>"alice"));
                 Check(Query(b,Verb.Badge,file,false)==7&&Query(b,Verb.Root,file,false)==7,"active editor");
+                Check(Query(b,Verb.OpenApp,file,false)==1&&Query(b,Verb.OpenApp,dir,true)==1,"open in Veldisk");
+                Check(Query(b,Verb.Web,file,false)==1&&Query(b,Verb.Web,dir,true)==1,"explicit browser");
+                Check(Query(b,Verb.OpenApp,@"X:\Чужая",true)==0&&Query(b,Verb.OpenApp,@"C:\local",true)==0,"scoped to drive");
                 Check(Query(b,Verb.Share,file,false)==1&&Query(b,Verb.Share,dir,true)==0,"share file");
                 Check(Query(b,Verb.Favorite,dir,true)==2,"favorite state");
                 Check(Query(b,Verb.Favorite,dir+"а",true)==1,"add favorite");

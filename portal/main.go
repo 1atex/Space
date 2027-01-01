@@ -579,6 +579,10 @@ func static(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := r.URL.Path
+	if p == "/" && strings.Contains(r.Header.Get("Accept"), "text/html") {
+		http.Redirect(w, r, "/space/landing.html", http.StatusFound)
+		return
+	}
 	if p == "/" || p == "/web/client" || p == "/web/client/" || p == "/web/client/login" || p == "/space" {
 		http.Redirect(w, r, "/space/", 302)
 		return

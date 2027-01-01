@@ -440,6 +440,7 @@ namespace SpaceDrive {
             WakeEco();
             if(menu!=null)menu.Dispose();
             menu=Artwork.Menu();
+            menu.Items.Add(Lang.T("Открыть приложение", "Open app"),null,delegate{Go("files");});
             menu.Items.Add(Lang.T("Открыть диск", "Open drive"),null,delegate{Explore();});
             menu.Items.Add(Lang.T("Управление папками", "Manage folders"),null,delegate{Go("shared-manage");});
             menu.Items.Add(Lang.T("Veldisk Drop · Отправить файл", "Veldisk Drop · Send file"),null,delegate{ShowSend(null);}).Enabled=host!=null;
@@ -459,7 +460,8 @@ namespace SpaceDrive {
             if(storage!=null&&(storage.Busy||storage.Paused))
                 menu.Items.Add(storage.Paused?Lang.T("Продолжить отправку", "Resume uploads"):Lang.T("Приостановить отправку", "Pause uploads"),null,delegate{Pause();});
             menu.Items.Add(Lang.T("Пространства", "Workspaces"),null,delegate{Go("spaces");});
-            menu.Items.Add(Lang.T("Файлы и ссылки", "Files and links"),null,delegate{Web();});
+            menu.Items.Add(Lang.T("Ссылки", "Links"),null,delegate{Go("links");});
+            menu.Items.Add(Lang.T("Открыть в браузере", "Open in browser"),null,delegate{Web("files");});
             if(p.owner){
                 menu.Items.Add(Lang.T("Корзина", "Trash"),null,delegate{Go("trash");});
                 menu.Items.Add(Lang.T("История изменений", "File history"),null,delegate{Go("history");});
@@ -526,7 +528,9 @@ namespace SpaceDrive {
                 using(var f=new Welcome(next,true)){
                     if(f.ShowDialog()!=DialogResult.OK)return;
                     if(storage!=null && storage.Busy){Note(Lang.T("Идёт отправка", "Uploading"),Lang.T("Повторите вход после отправки.", "Sign in again after the upload finishes."));return;}
-                    next.drive=p.drive;Program.Save(next);p=next;
+                    next.drive=p.drive;Program.Save(next);
+                    DesktopApp.Close();
+                    p=next;
                     if(panel!=null)panel.Close();
                     Unmount();retry=DateTime.MinValue;
                 }
@@ -544,7 +548,7 @@ namespace SpaceDrive {
                 window.Options.Click+=delegate{ShowOptions();};
                 window.OfflineButton.Click+=delegate{ShowOffline();};
                 window.Explorer.Click+=delegate{Explore();};
-                window.ManageFolders.Click+=delegate{Go("shared-manage");};
+                window.OpenApp.Click+=delegate{Go("files");};
                 window.CreateFolder.Click+=delegate{Go("shared-create");};
                 window.Invite.Click+=delegate{Invite();};
                 window.Transfers.Click+=delegate{ShowTransfers();};
@@ -575,10 +579,14 @@ namespace SpaceDrive {
                 connected?DownloadRate():"",connected?Activity():null,connected?Online():null,
                 fs==null?null:fs.View,update=="idle"||update=="manual"||update=="trial"?null:updateStatus);
         }
-        void Go(string anchor,string path=null){
+        internal static string PortalUrl(Profile profile,string anchor,string path=null){
             if(path!=null)anchor+="/"+Uri.EscapeDataString(path.TrimStart('/'));
-            Program.Open("https://"+p.server+"/space/"+Lang.WebQuery+"#"+anchor);
+            return "https://"+profile.server+"/space/"+Lang.WebQuery+"#"+anchor;
         }
+        void Go(string anchor,string path=null){
+            if(!exiting)DesktopApp.Open(p,PortalUrl(p,anchor,path));
+        }
+        void Web(string anchor,string path=null){Program.Open(PortalUrl(p,anchor,path));}
         void Invite(){
             var sources=(p.folders??new FolderQuota[0]).Where(f=>String.IsNullOrEmpty(f.workspaceId)).ToArray();
             if(sources.Length==0){Go(p.owner?"people":"files");return;}
@@ -598,7 +606,6 @@ namespace SpaceDrive {
             }finally{editing=false;}
         }
         void Explore(){WakeEco();if(host!=null)Program.Open(p.drive+@":\");else ShowPanel();}
-        void Web(){Program.Open("https://"+p.server+"/space/"+Lang.WebQuery);}
         void Note(string title,string body){activityTarget=noticeFile=null;tray.ShowBalloonTip(3800,title,body,ToolTipIcon.Info);}
         void ExitDrive(){
             if(MovingFiles){
@@ -611,6 +618,7 @@ namespace SpaceDrive {
                 if(!storage.Paused&&String.IsNullOrEmpty(storage.Error)){Note(Lang.T("Есть неотправленные файлы", "Pending uploads"),Lang.T("Откройте Veldisk и дождитесь завершения.", "Open Veldisk and wait for uploads to finish."));ShowPanel();return;}
                 if(MessageBox.Show(Lang.T("На диске остались неотправленные изменения. Закройте открытые файлы. Готовые файлы останутся в очереди до следующего запуска. Выйти?", "The drive has changes waiting to upload. Close open files first. Pending files will remain queued until you start Veldisk again. Quit?"),"Veldisk",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             }
+            DesktopApp.Close();
             exiting=true;ExitThread();
         }
         void Unmount(){

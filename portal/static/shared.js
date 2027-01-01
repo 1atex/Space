@@ -2,7 +2,7 @@
 // A drive root is a server-side mount. Never expand a nested-folder request
 // into an invitation for the whole mount.
 const SharedUI=(()=>{
- const connect=(style='primary')=>act('sh-connect','monitor',tr('Подключить в Windows'),style)
+ const connect=(style='primary')=>SpaceLang.desktop?'':act('sh-connect','monitor',tr('Подключить в Windows'),style)
  const num=(title,name,value,max,min=1)=>'<label>'+title+'<input type="number" name="'+name+'" required min="'+min+'" max="'+max+'" value="'+value+'"></label>'
  const choices=(selected='write',remove=false)=>'<label>'+tr('Права')+'<select name="role">'+[['write',tr('Редактор')],['read',tr('Читатель')],...(remove?[['',tr('Отключить')]]:[])].map(([value,label])=>'<option value="'+value+'" '+(selected===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'
  const roles=()=>notice(tr('Редактор может добавлять, изменять и удалять файлы. Читатель может смотреть и скачивать.'))
@@ -33,7 +33,7 @@ const SharedUI=(()=>{
     const f=await api('shared-create',{name:d.name.trim(),gib:+d.gib,templateId:d.templateId||undefined})
     sharedBudget=null
     me=await api('profile')
-    history.replaceState(null,'','/space/#files')
+    history.replaceState(null,'',SpaceLang.route()+'#files')
     await render()
     const n=me.folders.findIndex(v=>v.id===f.id)
     modal(tr('Папка создана'),notice('«'+f.name+tr('» появится в корне диска Veldisk.'))+act('sh-invite:'+n,'user-plus',tr('Пригласить людей'),'primary')+
