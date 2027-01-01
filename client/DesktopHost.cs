@@ -14,11 +14,17 @@ namespace SpaceDrive
         static byte[] Resource(string name)
         {
             using (var stream = typeof(DesktopHost).Assembly.GetManifestResourceStream("desktop." + name))
-            using (var copy = new MemoryStream())
             {
                 if (stream == null) throw new InvalidDataException();
-                stream.CopyTo(copy);
-                return copy.ToArray();
+                byte[] bytes = new byte[checked((int)stream.Length)];
+                int offset = 0;
+                while (offset < bytes.Length)
+                {
+                    int read = stream.Read(bytes, offset, bytes.Length - offset);
+                    if (read == 0) throw new EndOfStreamException();
+                    offset += read;
+                }
+                return bytes;
             }
         }
 
@@ -52,8 +58,11 @@ namespace SpaceDrive
             var stream = File.Open(filename, FileMode.Open, FileAccess.Read, FileShare.Read);
             try
             {
-                if (stream.Length != bytes.Length || Hash(File.ReadAllBytes(filename)) != hash)
-                    throw new InvalidDataException();
+                using (var sha = SHA256.Create())
+                {
+                    if (stream.Length != bytes.Length || BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "") != hash)
+                        throw new InvalidDataException();
+                }
                 foreach (string doc in new[] { "LICENSE.txt", "NOTICE.txt" })
                 {
                     string path = Path.Combine(folder, doc);

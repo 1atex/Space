@@ -386,7 +386,8 @@ dialog .flat{overflow-wrap:anywhere}
  .ws-tabs button span{font-size:10px;padding:1px 3px}
  .ws-limits{font-size:12px;grid-template-columns:1fr 1fr}
  .ws-limits label:last-child{grid-column:1/-1}
- nav:has(a:nth-child(6)) a{height:49px;gap:3px}
+ nav:has(a:nth-child(6)) a{height:54px;padding:2px 0 4px;gap:0}
+ nav:has(a:nth-child(6)) a .icon{width:36px;padding:5px 8px}
  nav:has(a:nth-child(6)) a.on{flex:1.8}
  nav:has(a:nth-child(6)) a:not(.on) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }

@@ -23,23 +23,24 @@ namespace SpaceDrive {
         // Keep only one immutable identity tuple. A concurrent old connection
         // may replace the cache but cannot reuse a different account's ID.
         sealed class DeviceIdentity {
-            internal string Scope,Value;
+            internal string Install,Authority,Username,Value;
         }
         static volatile DeviceIdentity recent;
         internal static string Device(string install,string authority,string username){
-            var scope=authority.ToLowerInvariant()+"\n"+username;
             var value=recent;
-            string key=install+"\n"+scope;
-            if(value!=null&&value.Scope==key)return value.Value;
+            if(value!=null && value.Install==install && value.Username==username &&
+                String.Equals(value.Authority,authority,StringComparison.OrdinalIgnoreCase))return value.Value;
+            string key=install+"\n"+authority.ToLowerInvariant()+"\n"+username;
             using(var hash=SHA256.Create()){
                 byte[] digest=hash.ComputeHash(Encoding.UTF8.GetBytes(key));
-                value=new DeviceIdentity{Scope=key,Value=BitConverter.ToString(digest,0,16).Replace("-","").ToLowerInvariant()};
+                value=new DeviceIdentity{Install=install,Authority=authority,Username=username,Value=BitConverter.ToString(digest,0,16).Replace("-","").ToLowerInvariant()};
                 recent=value;
                 return value.Value;
             }
         }
+        static readonly string Agent="SpaceDrive/"+Version;
         internal static void Identify(HttpWebRequest req,string username){
-            req.UserAgent="SpaceDrive/"+Version;
+            req.UserAgent=Agent;
             req.Headers["X-Space-Version"]=Version;
             req.Headers["X-Space-Language"]=Lang.English?"en":"ru";
             // A login probe may run while the old drive is still mounted.

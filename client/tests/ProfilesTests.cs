@@ -32,6 +32,35 @@ namespace SpaceDrive {
                 first!=Installation.Device("demo","two.example.test","jo")&&first==Installation.Device("demo","one.example.test","jo"),"origin-based identity");
             Console.WriteLine("OK HTTPS origin, port, publisher and per-account installation identity");
         }
+        static void IdleAllocations(){
+            var sample=Encoding.UTF8.GetBytes("{\"name\":\"Общая " + new string('a',503) + "\"}");
+            string text=Encoding.UTF8.GetString(sample);
+            foreach(long size in new long[]{-1,0,1,sample.Length,sample.Length+3})
+                using(var input=new MemoryStream(sample))
+                    Check(AccountApi.ReadUtf8(input,size,8192,"limit")==text,"profile length handling");
+            using(var input=new MemoryStream(new byte[0]))
+                Check(AccountApi.ReadUtf8(input,0,32,"limit")=="","empty response");
+            using(var input=new MemoryStream(new byte[8193]))
+                Check(AccountApi.ReadUtf8(input,-1,8193,"limit").Length==8193,"bounded growth");
+            foreach(long size in new long[]{-1,1,sample.Length-1,sample.Length})
+                using(var input=new MemoryStream(sample)){
+                    try{AccountApi.ReadUtf8(input,size,sample.Length-1,"limit");throw new Exception("response exceeded limit");}
+                    catch(InvalidDataException){}
+                }
+            const int count=100;
+            long mark=GC.GetAllocatedBytesForCurrentThread();
+            for(int i=0;i<count;i++)
+                using(var input=new MemoryStream(sample))
+                    Check(AccountApi.ReadUtf8(input,sample.Length,2<<20,"limit")==text,"decoder");
+            long bytes=GC.GetAllocatedBytesForCurrentThread()-mark;
+            Check(bytes < count * 2500,"redundant profile buffers");
+            Installation.Device("demo","one.example.test","jo");
+            mark=GC.GetAllocatedBytesForCurrentThread();
+            for(int i=0;i<count;i++)Installation.Device("demo","one.example.test","jo");
+            long device=GC.GetAllocatedBytesForCurrentThread()-mark;
+            Check(device==0,"identity cache hit allocations");
+            Console.WriteLine("OK 100 reads of "+sample.Length+" bytes, "+bytes+" managed bytes, 100 cached device IDs "+device+" bytes");
+        }
         static void Archive(string file,string images){
             var a=Sample("one.example.test","mira");var b=Sample("two.example.test:9443","alex");
             var c=Sample("one.example.test","ivan");var list=ProfileList.Read(file,a);
@@ -128,7 +157,7 @@ namespace SpaceDrive {
         [STAThread] static void Main(string[] args){
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Origin();Archive(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profiles.bin"),args.Length==0?null:args[0]);Feed();
+            Origin();IdleAllocations();Archive(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profiles.bin"),args.Length==0?null:args[0]);Feed();
         }
     }
 }

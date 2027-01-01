@@ -52,7 +52,10 @@
   <div class="frame" data-screen="files">
    <div class="chrome" aria-hidden="true"><img src="orbit.svg" width="19" height="19" alt=""><b>Veldisk</b><span></span><i></i><i></i><i></i></div>
    <div class="view">
-    <img id="product" fetchpriority="high" src="view-files-ru.png" width="1280" height="800" alt="Veldisk">
+    <picture>
+     <source id="mobile-product" media="(max-width:620px)" srcset="view-mobile-files-ru.png">
+     <img id="product" fetchpriority="high" src="view-files-ru.png" width="1280" height="800" alt="Veldisk">
+    </picture>
     <img id="card" hidden src="view-tray-ru.png" alt="">
    </div>
   </div>

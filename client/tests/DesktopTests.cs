@@ -139,6 +139,26 @@ namespace SpaceDrive
                     }
                     try
                     {
+                        if (passed)
+                        {
+                            var form = Application.OpenForms[0];
+                            form.Invoke(new Action(delegate {
+                                foreach (Control control in form.Controls)
+                                {
+                                    var property = control.GetType().GetProperty("CoreWebView2");
+                                    if (property == null) continue;
+                                    var core = property.GetValue(control, null);
+                                    var target = core.GetType().GetProperty("MemoryUsageTargetLevel");
+                                    form.WindowState = FormWindowState.Minimized;
+                                    Check(target.GetValue(core, null).ToString() == "Low");
+                                    form.WindowState = FormWindowState.Normal;
+                                    Check(target.GetValue(core, null).ToString() == "Normal");
+                                    Console.WriteLine("OK minimized memory target Low, restored Normal");
+                                    return;
+                                }
+                                throw new Exception("No live WebView2 control.");
+                            }));
+                        }
                         if (passed && ProfileProcesses(profile, processes) == 0)
                             throw new Exception("No WebView2 processes found for the live smoke profile.");
                     }

@@ -18,7 +18,9 @@
     screen = view
     const picture = name => 'view-' + name + '-' + lang + '.png'
     $('.frame').dataset.screen = view
-    $('#product').src = picture(view === 'backup' ? 'backup' : 'files')
+    const name = view === 'backup' ? 'backup' : 'files'
+    $('#mobile-product').srcset = picture('mobile-' + name)
+    $('#product').src = picture(name)
     $('#card').hidden = view !== 'tray'
     $('#card').src = picture('tray')
     $('#welcome').src = picture('welcome')
@@ -27,6 +29,20 @@
     $('#welcome').alt = $('.setup h2').textContent
     for (const b of all('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view)
   }
+
+  const actions = $('.actions')
+  const download = actions.querySelector('[data-download]')
+  const web = actions.querySelector('[data-drive]')
+  const mobile = matchMedia('(max-width:620px)')
+  function primaryAction() {
+    const first = mobile.matches ? web : download
+    const second = mobile.matches ? download : web
+    actions.prepend(first)
+    first.classList.replace('secondary', 'main')
+    second.classList.replace('main', 'secondary')
+  }
+  mobile.addEventListener('change', primaryAction)
+  primaryAction()
 
   const statement = $('.statement')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')

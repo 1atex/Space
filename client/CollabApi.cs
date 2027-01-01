@@ -50,18 +50,14 @@ namespace SpaceDrive {
                         Lang.T("Проверьте доступ и версию сервера.","Check permissions and server version."):reason,(int)error.StatusCode);
                     throw new IOException(String.IsNullOrEmpty(reason)||reason.Length>250?Lang.T("Сервер не выполнил запрос. Проверьте версию Veldisk и права.", "Request failed. Check your Veldisk version and permissions."):reason);
                 }
-            }catch(ArgumentException e){throw new IOException(Lang.T("Неверный ответ сервера.", "Invalid server response."),e);}
+            }catch(InvalidDataException e){throw new IOException(e.Message,e);}
+            catch(ArgumentException e){throw new IOException(Lang.T("Неверный ответ сервера.", "Invalid server response."),e);}
         }
         static JavaScriptSerializer Serializer(){return new JavaScriptSerializer{MaxJsonLength=2<<20,RecursionLimit=14};}
         static string Read(WebResponse r,int max){
-            using(var s=r.GetResponseStream())using(var bytes=new MemoryStream()){
-                var chunk=new byte[r.ContentLength>0&&r.ContentLength<8192?(int)r.ContentLength:8192];int n;
-                while((n=s.Read(chunk,0,chunk.Length))>0){
-                    if(bytes.Length+n>max)throw new IOException(Lang.T("Слишком большой ответ сервера.", "Server response too large."));
-                    bytes.Write(chunk,0,n);
-                }
-                return Encoding.UTF8.GetString(bytes.GetBuffer(),0,(int)bytes.Length);
-            }
+            using(var s=r.GetResponseStream())
+                return AccountApi.ReadUtf8(s,r.ContentLength,max,
+                    Lang.T("Слишком большой ответ сервера.", "Server response too large."));
         }
     }
 }

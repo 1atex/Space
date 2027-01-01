@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.17.0 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
+  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.18.0 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
@@ -25,28 +25,32 @@
 
 <p align="center">
   <picture>
-    <source media="(max-width: 600px)" srcset="assets/readme/mobile-en.png">
-    <img src="assets/readme/web-en.png" width="100%" alt="Veldisk backup calendar">
+    <source media="(max-width: 600px)" srcset="portal/static/view-tray-en.png">
+    <img src="portal/static/view-files-en.png" width="100%" alt="My drive in the Veldisk app">
   </picture>
 </p>
 
-<sub>Backup calendar with demo data.</sub>
+<sub>Veldisk with demo data.</sub>
 
-## Desktop preview
+## Windows app in 0.18.0
 
-**Open drive** opens Explorer. **Open app** opens files, spaces, members, links, history, trash and backups in a centered Veldisk window. Available actions depend on your permissions. You can also right-click a file in Explorer and choose **Open in Veldisk**.
+Choose **Open app** in the tray panel to upload files and folders, invite members, manage workspaces and links, or browse history, trash and backups. Available actions depend on your permissions. **Open drive** still opens File Explorer. To jump to a specific file, right-click it and choose **Veldisk → Open in Veldisk**.
 
-The window uses Microsoft Edge WebView2 Runtime. Sign in once for each profile and server, including two-factor authentication when enabled. The app keeps its own session. Signing out of this window leaves the drive connected. Closing the window releases its renderer. The tray and mounted drive keep running.
+| What you need | What to open |
+| --- | --- |
+| Explorer drive and app window | **Space.exe** from your server’s `/space/` page. The drive requires WinFsp. Builds with the publisher key receive signed updates. |
+| App window only, without installing a driver | **Veldisk.exe** from the [GitHub release](https://github.com/1atex/Space/releases/tag/v0.18.0). Enter your server domain. Update this file manually. You can also run `Space.exe --app drive.example.org`. |
+| Phone or browser access | Open `/space/` on your server. The English and Russian setup guide is at `/space/landing.html`. |
 
-Run `Space.exe --app drive.example.org` to open the full interface without mounting a drive. This mode has a separate session. For a standalone executable, build with `client/build.ps1 -AppOnly -Output Veldisk.exe`. This build omits the driver installer and Explorer extension and does not auto-update. On a shared PC, sign out before leaving. The Windows build script downloads the pinned WebView2 SDK from NuGet and verifies its SHA-256 digest. Test locally with `client/tests/DesktopTests.ps1 -Smoke`.
+The app window requires Microsoft Edge WebView2 Runtime. Sign in the first time you open it and complete two-factor authentication if enabled. Each drive profile has its own session. Window-only mode keeps a separate session on this PC. On a shared computer, sign out before closing the window.
 
-On a new self-hosted deployment, the browser home page opens the bilingual introduction. Bookmark `/space/` for the drive or `/space/landing.html` for the introduction. For existing deployments, update the browser-only root redirect in [Caddyfile](selfhost/Caddyfile) alongside the portal. Keep WebDAV requests on their existing route.
+Closing the window releases WebView2. A mounted drive and its tray icon stay available. If an update is waiting, let transfers finish and close the app window and any open files on the drive.
 
 ## Server backups in 0.17.0
 
 Space is now **Veldisk**. Keep your existing drive letter, profile and links. The launcher retains the name **Space.exe** for compatibility with the updater.
 
-As the owner, open **Server backups** from the Windows tray or **Backups** on the website. Check server availability, the latest snapshot, data verification and the next scheduled run. Storage use is estimated from compressed bytes added. Status refreshes about every five minutes.
+As the owner, open **Server backups** from the Windows tray or **Backups** in the app or browser. Check server availability, the latest snapshot, data verification and the next scheduled run. Storage use is estimated from compressed bytes added. Status refreshes about every five minutes.
 
 1. Choose a day and snapshot time. Browse a shared folder. The view flags missing entries and differences in size, type or modification time. Matching metadata cannot prove identical contents.
 2. Choose **Restore** on a file and confirm who will see it. A new copy appears at the top level of the original shared folder. Everyone with access can see it. The current file stays in place.
@@ -55,7 +59,6 @@ As the owner, open **Server backups** from the Windows tray or **Backups** on th
 Only active ordinary shared folders with matching IDs are eligible. Limits are 64 GiB per file and 10,000 entries per directory. Workspaces, personal areas and deleted roots are excluded. Self-hosters must [connect the restic worker](selfhost/VAULT.md). Snapshots provide point-in-time recovery. Server failover remains a manual operation.
 
 ## Access and memory
-
 
 - **Guest PC.** Choose **Just this session** on first connection or run `Space.exe --guest drive.example.org`. Veldisk opens the HTTPS web drive without installing a client, mounting a disk or saving a Veldisk profile. The browser may keep cookies. Sign out on the website when you finish.
 - **Phone.** Open your server’s `/space/` page. Select **Add Veldisk to Home Screen** on the sign-in page or in the account menu for iPhone or Android instructions. The shortcut opens the web drive and requires a connection. You may need to sign in again.
@@ -80,11 +83,11 @@ Only active ordinary shared folders with matching IDs are eligible. Limits are 6
 | Move to another PC | Use **Transfer settings** to export server addresses, usernames, active profile preferences, favorites and offline paths. Choose **Import settings** on the new PC's sign-in screen. Sign in again and confirm. Keep the file private as it contains readable paths and usernames. Passwords, keys and cache data stay on the original PC. |
 | Move a team | As the owner, open **People → Transfer team** in the browser. Import CSV or JSON up to 1 MiB, match existing accounts and review the permission changes. Import adds groups, shared folders and access. Move files, workspaces and user accounts separately. |
 
-In **People**, search by name or username, see who accepted new invitations and check when a Windows client last confirmed mounting the drive. Mount confirmations require client 0.16.0. Upgrade the portal to 0.17.0 before distributing the new client.
+In **Members**, search by name or username, see who accepted new invitations and check when a Windows client last confirmed mounting the drive. Mount confirmations require client 0.16.0. Upgrade the portal to 0.18.0 before distributing the new client.
 
-## Manage folders in 0.15.0
+## Manage folders
 
-Open **Manage folders** in the Windows tray panel or **My drive** in your browser. Choose **Create shared folder** for a separate list of members. Inside a folder, **New folder** creates a subfolder that inherits its parent's access.
+Choose **Open app** in the Windows tray panel. Select **My drive** in the app or browser. Choose **Create shared folder** for a separate list of members. Inside a folder, **New folder** creates a subfolder that inherits its parent's access.
 
 | Task | How to do it |
 | --- | --- |
@@ -96,7 +99,7 @@ Open **Manage folders** in the Windows tray panel or **My drive** in your browse
 
 Archiving revokes access and closes links and entire invitations that included the folder. Downloaded copies may remain on devices. If a member would lose their last folder, give them access to another one first. You can hide the last shared folder on a drive. New installations start with one folder and its owner.
 
-### Files in the browser
+### Files in the app and browser
 
 Inside a folder, switch between list and tile views and sort by name, date or size. Drag a folder from Explorer or choose **Upload folder**. Browser folder pickers can omit empty directories. To keep them, use drag and drop in a supported browser or File Explorer.
 
@@ -175,7 +178,7 @@ For the standard Linux Docker Compose installation, run `sudo python3 backup.py 
 ## Connect a Windows PC
 
 1. Open the invitation from your host. Sign up or choose **I already have an account** to add the folder to an existing account.
-2. Download **Space.exe** from that host's `/space/` page for signed automatic updates. Everyone on the same server uses the same build. The [generic GitHub build](https://github.com/1atex/Space/releases/tag/v0.17.0) lets you enter a server address and requires manual updates. Windows may ask to install the bundled WinFsp driver on first use.
+2. Download **Space.exe** from that host's `/space/` page for signed automatic updates. Everyone on the same server uses the same build. The [generic GitHub build](https://github.com/1atex/Space/releases/tag/v0.18.0) lets you enter a server address and requires manual updates. Windows may ask to install the bundled WinFsp driver on first use.
 3. Enter the six digits shown by Veldisk on **your own PC** in the browser. Confirm the account name and server. You can revoke a browser-paired device at `/space/connect.html`.
 4. Open **This PC → Veldisk**. Windows assigns the first available letter starting at D. Copy a file into a shared folder. Other members see it after the server finishes publishing it.
 
@@ -197,7 +200,7 @@ Right-click the Veldisk drive, choose **Create shared folder**, give the folder 
 A nested folder inherits its parent's access. Create separate shared folders for separate audiences. Closing a link prevents new joins. Remove a member to revoke their existing access. Copies already downloaded can remain on their PC.
 
 <p align="center">
-  <img src="assets/readme/panel-en.png" width="30.1%" alt="Veldisk tray panel">
+  <img src="portal/static/view-tray-en.png" width="30.1%" alt="Veldisk tray panel">
   <img src="assets/readme/ready-en.png" width="33.5%" alt="Choose recipients">
   <img src="assets/readme/alerts-en.png" width="33.5%" alt="Notification preferences">
 </p>
@@ -283,6 +286,8 @@ Veldisk Drop stores outgoing files in `$SPACE_SPOOL/send`. The defaults are 128 
 
 In a private terminal, read the initial owner's entry in `selfhost/secrets/users.json`. Sign in at `https://drive.example.org/space/`. To upgrade an existing host, preserve the current configuration, volumes, policy, secrets and spool. Back them up together. Deploy the portal **before** updating clients and drain active transfers before a rollback. See [server operations in Russian](selfhost/README.md).
 
+For 0.18.0, update the browser redirect in [Caddyfile](selfhost/Caddyfile) to `redir @browser /space/landing.html 302`. Keep the HTML request filter so WebDAV still reaches the drive. Apply the updated Caddy configuration and check both the landing page and the mounted drive before publishing the Windows update.
+
 <a id="build"></a>
 
 ## Build and publish the Windows client
@@ -290,10 +295,12 @@ In a private terminal, read the initial owner's entry in `selfhost/secrets/users
 Use Windows x64, .NET Framework 4.8, [WinFsp 2.2](https://winfsp.dev/rel/) and Visual Studio Build Tools with MSVC x64 and the Windows SDK. The first release creates the publisher key on the build PC.
 
 ~~~powershell
-.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.17.0 -InitializeKey
+.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.18.0 -InitializeKey
 ~~~
 
 For future releases, omit `-InitializeKey`, keep the same publisher profile and choose a fresh output directory. Copy **Space.exe** and **update.json** from one build into `selfhost/downloads/` on the server. Publish the executable first and the manifest last. Never upload the signing key. The update signature verifies the release for installed clients. Windows Authenticode signing is separate.
+
+The build script downloads a pinned WebView2 SDK from NuGet and verifies its SHA-256 digest. Run `.\client\build.ps1 -AppOnly -Output Veldisk.exe` to build the window-only version. It omits the WinFsp installer and Explorer extension. To test the window against a local test server, run `.\client\tests\DesktopTests.ps1 -Smoke` on a PC with WebView2 Runtime.
 
 <a id="tests"></a>
 

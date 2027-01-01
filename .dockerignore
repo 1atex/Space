@@ -9,6 +9,8 @@
 !portal/static/*.css
 !portal/static/*.js
 !portal/static/*.svg
+!portal/static/*.png
+!portal/static/*.webmanifest
 !portal/static/*.woff2
 !portal/static/*-license.txt
 !transfer/

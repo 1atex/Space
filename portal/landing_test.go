@@ -23,7 +23,7 @@ func TestLanding(t *testing.T) {
 	}
 	files := map[string]string{"": "text/html", "landing.html": "text/html", "landing.js": "application/javascript", "landing.css": "text/css", "landing-silk.svg": "image/svg+xml", "orbit.svg": "image/svg+xml", "latin.woff2": "font/woff2", "cyrillic.woff2": "font/woff2"}
 	for _, lang := range []string{"en", "ru"} {
-		for _, view := range []string{"tray", "files", "backup", "welcome"} {
+		for _, view := range []string{"tray", "files", "backup", "welcome", "mobile-files", "mobile-backup"} {
 			files["view-"+view+"-"+lang+".png"] = "image/png"
 		}
 	}

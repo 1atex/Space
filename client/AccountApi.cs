@@ -95,20 +95,9 @@ namespace SpaceDrive
                 {
                     if (response.StatusCode != HttpStatusCode.OK || response.ResponseUri != url)
                         throw new InvalidDataException(Lang.T("Проверьте адрес сервера. Переадресация входа запрещена.", "Check the server address. Redirects are blocked during sign-in."));
-                    if (response.ContentLength > Limit)
-                        throw new InvalidDataException(Lang.T("Профиль слишком большой.", "The profile is too large."));
                     using (var body = response.GetResponseStream())
-                    using (var bytes = new MemoryStream())
-                    {
-                        byte[] chunk = new byte[8192];
-                        int n;
-                        while ((n = body.Read(chunk, 0, chunk.Length)) > 0)
-                        {
-                            if (bytes.Length + n > Limit) throw new InvalidDataException(Lang.T("Профиль слишком большой.", "The profile is too large."));
-                            bytes.Write(chunk, 0, n);
-                        }
-                        return Parse(Encoding.UTF8.GetString(bytes.ToArray()), username);
-                    }
+                        return Parse(ReadUtf8(body, response.ContentLength, Limit,
+                            Lang.T("Профиль слишком большой.", "The profile is too large.")), username);
                 }
             }
             catch (WebException ex)
@@ -128,6 +117,31 @@ namespace SpaceDrive
                         Lang.T("Не удалось загрузить профиль. Проверьте адрес сервера и подключение.", "Could not load your profile. Check the server address and connection."));
                 }
             }
+        }
+
+        // A declared size can avoid both the scratch buffer and a full payload copy.
+        // Chunked responses grow only while there is more data to read.
+        internal static string ReadUtf8(Stream body, long declared, int limit, string tooLarge)
+        {
+            if (declared > limit) throw new InvalidDataException(tooLarge);
+            var bytes = new byte[declared >= 0 ? (int)declared : Math.Min(4096, limit)];
+            int used = 0;
+            while (true)
+            {
+                if (used == bytes.Length)
+                {
+                    int next = body.ReadByte();
+                    if (next < 0) break;
+                    if (used == limit) throw new InvalidDataException(tooLarge);
+                    Array.Resize(ref bytes, Math.Min(limit, Math.Max(256, used * 2)));
+                    bytes[used++] = (byte)next;
+                    continue;
+                }
+                int n = body.Read(bytes, used, bytes.Length - used);
+                if (n == 0) break;
+                used += n;
+            }
+            return Encoding.UTF8.GetString(bytes, 0, used);
         }
 
         internal static AccountInfo Parse(string json, string expected)

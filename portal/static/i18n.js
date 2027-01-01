@@ -1,6 +1,11 @@
 'use strict'
 const SpaceLang=(()=>{
  const translations={
+  "Только в этом профиле Veldisk.": "Only in this Veldisk profile.",
+  "Не удалось сохранить настройки Veldisk.": "Could not save your Veldisk settings.",
+  "Выйти из последней папки нельзя. Её можно скрыть в приложении.": "You cannot leave the last folder. You can hide it in the app.",
+  "Папка скрыта только в приложении. Доступ сохранён.": "Folder hidden in the app. You still have access.",
+  "Эти папки скрыты в приложении. В Проводнике они остаются видны.": "These folders are hidden in the app. They are still visible in File Explorer.",
   "Войдите, чтобы управлять файлами и доступом в приложении.": "Sign in to manage files and sharing in the app.",
   "Выйти в этом окне": "Sign out of this window",
   "Диск в Проводнике останется подключён.": "The drive will stay connected in File Explorer.",

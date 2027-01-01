@@ -51,6 +51,7 @@ h1 em{font-style:normal;color:var(--blue);background:linear-gradient(105deg,#80e
 .chrome i:nth-of-type(2){border:1px solid;border-radius:2px}
 .chrome i:last-child{background:linear-gradient(45deg,transparent 45%,currentColor 48% 52%,transparent 55%),linear-gradient(-45deg,transparent 45%,currentColor 48% 52%,transparent 55%)}
 .view{position:relative;overflow:hidden;border-radius:0 0 16px 16px;background:#1f242a;aspect-ratio:1.61;display:grid;place-items:center}
+.view picture{display:contents}
 #product{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:center top;transition:filter .25s,opacity .25s}
 #card{position:relative;display:block;width:min(398px,65%);max-height:90%;object-fit:contain;filter:drop-shadow(0 18px 26px #0008)}
 .frame[data-screen=tray] #product{opacity:.42;filter:blur(9px)}
@@ -119,7 +120,7 @@ footer .wordmark{font-size:22px;margin-right:auto}
  body.menu{overflow:hidden}
  .menu header{background:#080e16}
  .menu header:before{position:absolute;content:"";inset:0 calc(-1*var(--side));z-index:-1;background:#080e16}
- .menu nav{display:flex;position:fixed;inset:76px 0 0;flex-direction:column;background:#080e16;align-items:start;padding:40px var(--side);font-size:28px}
+ .menu nav{display:flex;position:fixed;inset:76px 0 0;flex-direction:column;background:#080e16;align-items:start;padding:24px var(--side);font-size:28px;overflow:auto}
  .enter{padding:0 12px;font-size:14px}
  .enter svg{display:none}
  .hero{padding-top:142px}
@@ -145,13 +146,11 @@ footer .wordmark{font-size:22px;margin-right:auto}
  .button{width:100%;min-height:52px;font-size:15px}
  .showcase{margin-top:45px}
  .silk{background-size:190% 100%;height:770px}
- .frame{border-radius:15px;padding:4px}
- .chrome{border-radius:11px 11px 0 0;height:26px;font-size:10px;gap:5px}
- .chrome img{width:14px}
- .chrome i{width:8px;height:8px;margin-left:12px}
- .view{aspect-ratio:1.07;border-radius:0 0 11px 11px}
- #product{object-position:left top}
- .switch{margin-top:20px;width:100%;justify-content:space-between}
+ .frame{border-radius:15px;padding:4px;max-width:400px;margin-inline:auto}
+ .chrome{display:none}
+ .view{aspect-ratio:360/625;border-radius:11px}
+ #card{width:90%}
+ .switch{margin-top:20px;width:100%;max-width:400px;justify-content:space-between}
  .switch button{padding:0 9px;flex:1;font-size:13px;white-space:nowrap;gap:5px}
  .switch button svg{width:16px}
  .statement{font-size:clamp(32px,8.3vw,42px)}

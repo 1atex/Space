@@ -33,7 +33,7 @@ const RootUI=(()=>{
    command('save-template:'+n,'layout-grid',tr('Сохранить как шаблон')):''
   const personal=hidden(f)?command('show:'+n,'eye',tr('Показать на диске')):command('hide:'+n,'eye-off',tr('Скрыть у меня'))
   const end=me.owner?command('archive:'+n,'inbox',tr('В архив')):
-   me.folders.length>1?command('leave:'+n,'log-out',tr('Выйти из папки'),'flat red'):notice(tr('Выйти из последней папки нельзя. Её можно скрыть в этом браузере.'))
+   me.folders.length>1?command('leave:'+n,'log-out',tr('Выйти из папки'),'flat red'):notice(SpaceLang.desktop?tr('Выйти из последней папки нельзя. Её можно скрыть в приложении.'):tr('Выйти из последней папки нельзя. Её можно скрыть в этом браузере.'))
   const creator=target?notice(tr('Создатель')+' · '+(target.manager||tr('Владелец'))):''
   modal(f.name,summary+creator+actions(controls)+actions(manage+personal+end))
  }
@@ -53,15 +53,15 @@ const RootUI=(()=>{
   try{
    if(hide)localStorage.setItem(key(f),'1')
    else localStorage.removeItem(key(f))
-  }catch{throw Error(tr('Разрешите браузеру сохранять настройки.'))}
+  }catch{throw Error(SpaceLang.desktop?tr('Не удалось сохранить настройки Veldisk.'):tr('Разрешите браузеру сохранять настройки.'))}
   dlg.close()
-  if(hide)toast(tr('Папка скрыта только в этом браузере. Доступ сохранён.'))
+  if(hide)toast(SpaceLang.desktop?tr('Папка скрыта только в приложении. Доступ сохранён.'):tr('Папка скрыта только в этом браузере. Доступ сохранён.'))
   return render()
  }
  function hiddenList(){
   const list=hiddenFolders().map(f=>listRow(f.name,role(f.role),
    act('sh-show:'+me.folders.indexOf(f),'eye',tr('Показать на диске')+' · '+f.name)))
-  modal(tr('Скрытые папки'),notice(tr('Здесь собраны папки, скрытые на главной странице в этом браузере. В Проводнике они остаются видны.'))+list.join(''))
+  modal(tr('Скрытые папки'),notice(SpaceLang.desktop?tr('Эти папки скрыты в приложении. В Проводнике они остаются видны.'):tr('Здесь собраны папки, скрытые на главной странице в этом браузере. В Проводнике они остаются видны.'))+list.join(''))
  }
  function leave(f){
   modal(tr('Выйти из папки?'),notice(f.name)+note(tr('Вы потеряете личный доступ к папке. Для повторного входа потребуется приглашение.'))+

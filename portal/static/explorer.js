@@ -17,13 +17,13 @@ const Explorer=(()=>{
   if(!root)return
   const list=saved(k).filter(x=>x.path!==p)
   if(!remove)list.unshift({id:root.id,path:p,dir})
-  try{localStorage.setItem(key(k),JSON.stringify(list.slice(0,k==='recent'?24:200)))}catch{if(k!=='recent')toast(tr('Разрешите браузеру сохранять настройки.'))}
+  try{localStorage.setItem(key(k),JSON.stringify(list.slice(0,k==='recent'?24:200)))}catch{if(k!=='recent')toast(SpaceLang.desktop?tr('Не удалось сохранить настройки Veldisk.'):tr('Разрешите браузеру сохранять настройки.'))}
  }
  const shortcuts=()=>button('recent','clock-3',tr('Недавние'))+button('favorites','star',tr('Избранное'))
  function library(k){
   const list=saved(k)
   const buttons=list.map((f,i)=>'<div class="fm-shortcut"><a class="flat" href="'+(f.dir?folderLink(f.path):url('download',f.path))+'">'+icon(f.dir?'folder':'download')+esc(f.path)+'</a>'+button('forget-'+k+':'+i,'x',tr('Убрать из списка'),'')+'</div>').join('')
-  modal(k==='recent'?tr('Недавние'):tr('Избранное'),notice(tr('Только в этом браузере.'))+(buttons||notice(tr('Список пуст.'))))
+  modal(k==='recent'?tr('Недавние'):tr('Избранное'),notice(SpaceLang.desktop?tr('Только в этом профиле Veldisk.'):tr('Только в этом браузере.'))+(buttons||notice(tr('Список пуст.'))))
  }
  function toolbar(){
   return '<div id="fm-bar"><input id="fm-all" type="checkbox" aria-label="'+tr('Выбрать всё')+'"><div id="fm-count"></div><div id="fm-batch"></div><div id="fm-view"></div></div>'

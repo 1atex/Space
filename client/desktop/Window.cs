@@ -107,6 +107,7 @@ namespace Veldisk
                 retry.Location = new Point((ClientSize.Width - retry.Width) / 2, ClientSize.Height / 2 + (int)(20 * dpi));
             };
             Resize += layout;
+            Resize += delegate { SetMemoryTarget(); };
             layout(this, EventArgs.Empty);
 #if DESKTOP_SMOKE
             ShowInTaskbar = false;
@@ -153,10 +154,30 @@ namespace Veldisk
             catch (InvalidOperationException) { }
         }
 
+        CoreWebView2MemoryUsageTargetLevel memoryTarget;
+
+        // This is a hint only. Suspending the renderer would interrupt transfers.
+        void SetMemoryTarget()
+        {
+            if (!available || view == null || view.IsDisposed) return;
+            var target = WindowState == FormWindowState.Minimized
+                ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal;
+            if (memoryTarget == target) return;
+            try
+            {
+                view.CoreWebView2.MemoryUsageTargetLevel = target;
+                memoryTarget = target;
+            }
+            catch (NotImplementedException) { } // Older Evergreen runtime.
+            catch (InvalidOperationException) { }
+            catch (COMException) { }
+        }
+
         async Task Connect()
         {
             retry.Visible = false;
             message.Text = L("Открываем Veldisk…", "Opening Veldisk…");
+            available = false;
             if (view != null) view.Dispose();
             var browser = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
             view = browser;
@@ -217,7 +238,9 @@ namespace Veldisk
                         Error(browser, L("Не удалось открыть сервер. Проверьте подключение и повторите попытку.",
                                          "Could not reach the server. Check your connection and try again."));
                 };
+                memoryTarget = CoreWebView2MemoryUsageTargetLevel.Normal;
                 available = true;
+                SetMemoryTarget();
                 core.Navigate(target);
             }
             catch (Exception)

@@ -513,6 +513,8 @@ async function action(command){
    notice(tr('Старые клиенты не передают номер версии. Если вы пользуетесь только браузером, обновлять ничего не нужно.')));break
  }
  case 'logout':
+  if(uploading)return toast(tr('Дождитесь завершения загрузки.'))
+  if(restoring)return toast(tr('Дождитесь окончания восстановления.'))
   if(SpaceLang.desktop||BackupUI.restoring()){
    const drive=SpaceLang.desktop?notice(tr('Диск в Проводнике останется подключён.'))+notice(tr('Чтобы отключить диск, выберите «Отключить и выйти» в меню Veldisk рядом с часами.')):''
    modal(tr('Выйти из аккаунта?'),drive+(BackupUI.restoring()?notice(tr('Восстановление файла может прерваться.')):''),
@@ -612,7 +614,7 @@ document.ondragleave=e=>{if(!e.relatedTarget)$('.drop')?.classList.remove('over'
 document.ondrop=e=>{e.preventDefault();$('.drop')?.classList.remove('over');if(me&&!dlg.open&&!DiskSearch.active())Explorer.drop(e.dataTransfer).catch(showError)}
 dlg.addEventListener('click',e=>{if(e.target.closest('a[href="#backups"]'))dlg.close()})
 window.onhashchange=()=>{dlg.close();render()}
-if(SpaceLang.desktop)window.veldiskBusy=()=>uploading||restoring
+if(SpaceLang.desktop)window.veldiskBusy=()=>uploading||restoring||BackupUI.restoring()
 window.onbeforeunload=e=>{if(uploading||restoring){e.preventDefault();e.returnValue=''}}
 window.addEventListener('space-language-change',e=>{
  if(uploading||restoring){e.preventDefault();toast(uploading?tr('Дождитесь завершения загрузки.'):tr('Дождитесь окончания восстановления.'))}
