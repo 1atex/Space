@@ -17,22 +17,34 @@ namespace SpaceDrive {
     internal sealed class NoticePage {
         public Notice[] items {get;set;}
         public Notice ready {get;set;}
+        public Notice file {get;set;}
+        public bool filePrefs {get;set;}
         public long seen {get;set;}
         public int muted {get;set;}
         public int unread {get;set;}
         public bool more {get;set;}
         public string cursor {get;set;}
+        internal bool ActivityAlert(ActivityEntry item,bool watch){
+            if((muted&1)!=0)return false;
+            if(!filePrefs||item.Dir||item.Action!="create")return true;
+            return watch&&(muted&128)!=0;
+        }
+        bool Fresh(Notice n,long after){
+            return n!=null&&n.kind!=1&&(muted&n.kind)==0&&n.id>seen&&n.id>after;
+        }
         internal Notice Popup(long previous){
-            var top=ready!=null&&ready.kind==32&&ready.id>previous&&ready.id>seen
-                ?ready:items==null||items.Length==0?null:items[0];
-            return top!=null&&top.kind!=1&&top.id>seen&&top.id>previous?top:null;
+            if(Fresh(file,previous)&&file.kind==64)return file;
+            if(Fresh(ready,previous)&&ready.kind==32)return ready;
+            if(Fresh(file,previous)&&file.kind==128)return file;
+            var top=items==null||items.Length==0?null:items[0];
+            return Fresh(top,previous)?top:null;
         }
         internal string Revision {
             get{return cursor!=null&&cursor.Length==64&&cursor.All(Uri.IsHexDigit)?cursor:"0";}
         }
         internal NoticePage Summary(){
             if(items.Length<=1)return this;
-            return new NoticePage{seen=seen,unread=unread,muted=muted,
+            return new NoticePage{seen=seen,unread=unread,muted=muted,filePrefs=filePrefs,
                 items=new[]{items[0]},more=true};
         }
     }
@@ -53,18 +65,39 @@ namespace SpaceDrive {
         }
     }
     internal sealed class NoticeOptions:Surface {
-        readonly CheckBox[] options=new CheckBox[6];
+        readonly CheckBox[] options;
         internal int Mask {get{int n=0;for(int i=0;i<options.Length;i++)if(!options[i].Checked)n|=1<<i;return n;}}
-        internal NoticeOptions(int mask):base(476){
-            LabelAt(Lang.T("Что показывать", "What to show"),26,108,390,36,16,true);
-            string[] labels={Lang.T("Изменения файлов и папок", "File and folder changes"),Lang.T("Участники и доступ", "Members and access"),Lang.T("Ошибки передачи", "Transfer errors"),Lang.T("Скачивания по ссылке", "Link downloads"),Lang.T("Мало места в папке", "Low folder space"),Lang.T("Готовность папок","Folder ready")};
-            for(int i=0;i<options.Length;i++){
-                options[i]=new SpaceToggle{Checked=(mask&(1<<i))==0,Bounds=new Rectangle(28,153+i*36,392,32),Text=labels[i]};
-                Controls.Add(options[i]);
+        internal NoticeOptions(int mask,bool files=true):base(files?556:484){
+            LabelAt(Lang.T("Что показывать", "What to show"),26,107,237,42,16,true);
+            var all=Btn("",265,107,157);
+            string[] labels={
+                Lang.T("Изменения файлов и папок", "File and folder changes"),
+                Lang.T("Участники и доступ", "Members and access"),
+                Lang.T("Ошибки передачи", "Transfer errors"),
+                Lang.T("Скачивания по ссылке", "Link downloads"),
+                Lang.T("Мало места в папке", "Low folder space"),
+                Lang.T("Готовность папок","Folder ready"),
+                Lang.T("Файлы для меня","Files for me"),
+                Lang.T("Все новые файлы","All new files")
+            };
+            var order=files?new[]{6,7,5,0,1,2,3,4}:new[]{0,1,2,3,4,5};
+            options=new CheckBox[order.Length];
+            int y=161;
+            foreach(int i in order){
+                options[i]=new SpaceToggle{Checked=(mask&(1<<i))==0,Bounds=new Rectangle(28,y,392,32),Text=labels[i]};
+                Controls.Add(options[i]);y+=36;
             }
-            LabelAt(Lang.T("Для этого аккаунта на всех устройствах", "Applies to this account on all devices"),26,370,398,27,9).ForeColor=muted;
-            Btn(Lang.T("Отмена", "Cancel"),26,414,185).DialogResult=DialogResult.Cancel;
-            Btn(Lang.T("Сохранить", "Save"),221,414,201,true).DialogResult=DialogResult.OK;
+            int off=(1<<order.Length)-1;
+            Action refresh=()=>all.Text=Mask==off?Lang.T("Включить все","Turn all on"):Lang.T("Отключить все","Turn all off");
+            foreach(var option in options)option.CheckedChanged+=delegate{refresh();};
+            all.Click+=delegate{
+                bool enable=Mask==off;
+                foreach(var option in options)option.Checked=enable;
+            };
+            refresh();
+            LabelAt(Lang.T("Для этого аккаунта на всех устройствах", "Applies to this account on all devices"),26,y+1,398,27,9).ForeColor=muted;
+            Btn(Lang.T("Отмена", "Cancel"),26,y+45,185).DialogResult=DialogResult.Cancel;
+            Btn(Lang.T("Сохранить", "Save"),221,y+45,201,true).DialogResult=DialogResult.OK;
         }
     }
     internal sealed class NotificationCenter:Surface {
@@ -90,8 +123,11 @@ namespace SpaceDrive {
             older.Click+=delegate{Request(page.items.Last().id,null);};
             read.Click+=delegate{Request(0,new{action="read",through=page.items[0].id.ToString()});};
             options.Click+=delegate{
-                using(var dialog=new NoticeOptions(page.muted)){
-                    if(dialog.ShowDialog(this)==DialogResult.OK)Request(0,new{action="mute",mask=dialog.Mask.ToString()});
+                using(var dialog=new NoticeOptions(page.muted,page.filePrefs)){
+                    if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+                    string mask=dialog.Mask.ToString();
+                    if(page.filePrefs)Request(0,new{action="mute",mask,filePrefs=true});
+                    else Request(0,new{action="mute",mask});
                 }
             };
             Busy(true);
@@ -178,10 +214,13 @@ namespace SpaceDrive {
                 if(value.items==null)value.items=new Notice[0];
                 if(before==0){
                     var old=notices;notices=value.Summary();
-                    if(old!=null&&inbox==null&&!editing){
+                    if(old!=null&&inbox==null&&!editing&&!storage.Offline){
                         var top=value.Popup(previous);
                         if(top!=null){
+                            bool upload=top.kind==64||top.kind==128;
+                            if(upload&&(!ActivitySnapshot.Valid(top.path)||Muted(top.path)))return;
                             Note(top.title,top.detail);
+                            if(upload)noticeFile=top.path;
                             if(top.kind==32&&fs!=null){
                                 var shown=Shortcuts.Visible(top.path,fs.View);
                                 if(shown!=null)activityTarget=p.drive+@":\"+shown;

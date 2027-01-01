@@ -336,7 +336,7 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 		if strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0])) != "application/json" {
 			return bad
 		}
-		if !ready {
+		if !ready && !strings.HasPrefix(op, "team-") {
 			data, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 32768))
 			if e != nil || json.Unmarshal(data, &d) != nil || d == nil {
 				return bad
@@ -405,7 +405,7 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 	c, ok := sessions[sid(r)]
 	authMu.Unlock()
 	basic := false
-	collab := ready || method == "GET" && (op == "search" || op == "versions" || op == "notifications") || method == "POST" && (op == "recover-version" || op == "editing" || op == "notifications")
+	collab := ready || method == "GET" && (op == "search" || op == "versions" || op == "notifications") || method == "POST" && (op == "recover-version" || op == "editing" || op == "notify-file" || op == "notifications")
 	if collab || method == "GET" && (op == "profile" || op == "events") {
 		if u, p, yes := r.BasicAuth(); yes {
 			c = credentials{u: u, p: p}
@@ -432,6 +432,8 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 		switch op {
 		case "ready-people", "ready-folder":
 			return readyAPI(w, r, c, op)
+		case "notify-file":
+			return notifyFileAPI(w, r, c, d)
 		case "notifications":
 			return noticeAPI(w, r, c, d)
 		case "search":
@@ -488,6 +490,9 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 	}
 	if op == "shared" || strings.HasPrefix(op, "shared-") {
 		return sharedAPI(w, r, c, op, d)
+	}
+	if strings.HasPrefix(op, "team-") {
+		return teamAPI(w, r, c, op)
 	}
 	if op == "groups" || strings.HasPrefix(op, "group-") {
 		return groupAPI(w, r, c, op, d)
@@ -621,6 +626,7 @@ func handler() http.Handler {
 		p.Out.Header.Del("Cookie")
 		p.Out.Header.Del("X-Space-Update-State")
 		p.Out.Header.Del("X-Space-Device")
+		p.Out.Header.Del("X-Space-Mounted")
 		if dst := p.In.Header.Get("Destination"); dst != "" {
 			if u, e := url.Parse(dst); e == nil && strings.EqualFold(u.Host, domain) {
 				u.Host = upstream.Host
@@ -687,7 +693,7 @@ func handler() http.Handler {
 	})
 }
 
-const serverVersion = "0.15.0"
+const serverVersion = "0.16.0"
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--health" {

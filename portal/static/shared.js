@@ -13,7 +13,7 @@ const SharedUI=(()=>{
  const rootAt=p=>me.folders.find(f=>f.name===p.split('/')[1])
  const disabled=()=>modal(tr('Управление недоступно'),notice(tr('Попросите владельца диска или создателя папки изменить доступ.')))
  function shortcut(hash){
-  const found=/^(shared-create|shared-manage|shared-invite|shared-access|request-files|folder-link|file-history|browse-file|share-file)(?:\/(.*))?$/.exec(hash)
+  const found=/^(shared-create|shared-manage|shared-invite|shared-access|request-files|folder-link|file-history|browse-file|share-file|send-file)(?:\/(.*))?$/.exec(hash)
   if(!found)return null
   let relative=''
   try{relative=decodeURIComponent(found[2]||'')}catch{}

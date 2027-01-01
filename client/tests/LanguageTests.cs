@@ -52,8 +52,8 @@ namespace SpaceDrive
             Check(!Lang.UseEnglish("invalid", ru), "invalid preference");
             var account = new Profile { drive = "X", username = "alex", server = "drive.example.org",
                 capacityBytes = 120L << 30, folders = new[] {
-                    new FolderQuota { name = "Studio", role = "write" },
-                    new FolderQuota { name = "physical", workspaceId = "ws", workspaceName = "Films", kind = "ready" }
+                    new FolderQuota { id = "shared-id", name = "Studio", role = "write" },
+                    new FolderQuota { id = "view-id", name = "physical", workspaceId = "ws", workspaceName = "Films", kind = "ready" }
                 }
             };
             foreach (bool english in new[] { false, true })
@@ -118,6 +118,40 @@ namespace SpaceDrive
                     folders.AcceptButton.PerformClick();
                     Check(changed == "/Studio+", "only selected folder toggled");
                 }
+                using (var migration = new MigrationPanel(account,true,null,null,null,null,null,null))
+                {
+                    Capture(migration, output, "migration");
+                    migration.SamplePreview(output);
+                    string folder;
+                    Check(MigrationRequest.Resolve(account,view,@"X:\Studio\Design",true,out folder)=="/Studio/Design" &&
+                           folder=="shared-id","transfer resolves a mounted folder");
+                    Check(MigrationRequest.Resolve(account,view,"X:"+visible.Replace('/','\\'),false,out folder)=="/physical" &&
+                           folder=="view-id","transfer resolves a workspace");
+                    bool refused = false;
+                    try { MigrationRequest.Resolve(account,view,@"X:\Films",false,out folder); }
+                    catch (UnauthorizedAccessException) { refused=true; }
+                    Check(refused,"transfer refuses a virtual workspace");
+                    refused=false;
+                    try { MigrationRequest.Resolve(account,view,"X:"+visible.Replace('/','\\'),true,out folder); }
+                    catch (UnauthorizedAccessException) { refused=true; }
+                    Check(refused,"transfer refuses a read-only destination");
+                    refused=false;
+                    try { MigrationRequest.LocalPath(@"X:\Studio","X",false); }
+                    catch (IOException) { refused=true; }
+                    Check(refused,"transfer refuses the Space drive as a local path");
+                    refused=false;
+                    try { MigrationRequest.LocalPath(Program.Root,"X",false); }
+                    catch (IOException) { refused=true; }
+                    Check(refused,"transfer refuses app data");
+                    string marker=Path.Combine(root,"migration.fixture");
+                    var options=new MigrationRequest { Remote="/Studio", FolderId="shared-id", Local=@"C:\Demo", Mode=1, Conflict=1 };
+                    options.Save(marker);
+                    options.Save(marker);
+                    var saved=MigrationRequest.Read(marker);
+                    Check(saved.FolderId=="shared-id" && !saved.Import && saved.Local==options.Local && saved.Conflict==1,
+                        "protected resumable selection");
+                    File.Delete(marker);
+                }
                 using (var settings = new TransferSettings())
                 {
                     Capture(settings, output, "speed");
@@ -151,7 +185,7 @@ namespace SpaceDrive
                 using (var inbox = new NotificationCenter())
                 {
                     var events = new[] {
-                        Lang.T("Папка готова", "Folder ready"), Lang.T("sam добавил файл", "sam added a file"),
+                        Lang.T("Папка готова", "Folder ready"), Lang.T("sam загрузил файл для вас", "sam uploaded a file for you"),
                         Lang.T("Вам открыт доступ", "You were granted access"), Lang.T("nina обновила файл", "nina updated a file"),
                         Lang.T("Скачали файл Space Drop", "Space Drop file downloaded"), Lang.T("sam создал папку", "sam created a folder")
                     };
@@ -161,7 +195,15 @@ namespace SpaceDrive
                     ).ToArray() }, false);
                     Capture(inbox, output, "notifications-content");
                 }
-                using (var notices = new NoticeOptions(23)) Capture(notices, output, "alerts");
+                using (var notices = new NoticeOptions(128))
+                {
+                    Capture(notices, output, "alerts");
+                    var all=notices.Controls.OfType<Button>().Single(b=>b.Text==Lang.T("Отключить все","Turn all off"));
+                    all.PerformClick();
+                    Check(notices.Mask==255 && all.Text==Lang.T("Включить все","Turn all on"),"Disable alerts");
+                    all.PerformClick();
+                    Check(notices.Mask==0,"Enable alerts");
+                }
                 using (var panel = new DrivePanel(account))
                 {
                     var items = new[] {
@@ -190,6 +232,20 @@ namespace SpaceDrive
                 Check(new WorkspaceView(account.folders, false).Show("/physical") == visible, "stable paths until remount");
             }
             Console.WriteLine("OK RU and EN forms, persistent selection, system fallback and workspace path stability");
+        }
+    }
+
+    internal sealed partial class MigrationPanel
+    {
+        internal void SamplePreview(string output)
+        {
+            mode.SelectedIndex=1;
+            source.Text=@"X:\Studio\Summer";
+            destination.Text=@"C:\Projects\Summer";
+            ResetPlan();
+            ShowPreview(new PortablePlan { Files=428, Folders=12, CanRun=true, Bytes=9L<<30, AvailableBytes=82L<<30,
+                Warnings=new string[0], Remote="/Studio/Summer" },new MigrationRequest{Mode=1, FolderId="shared-id"});
+            LanguageTests.Capture(this, output, "migration-preview");
         }
     }
 

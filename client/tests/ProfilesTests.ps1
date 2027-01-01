@@ -14,7 +14,7 @@ $parameters=[Security.Cryptography.CspParameters]::new(24)
 $parameters.Flags=[Security.Cryptography.CspProviderFlags]::CreateEphemeralKey
 $rsa=[Security.Cryptography.RSACryptoServiceProvider]::new(2048,$parameters)
 try{[IO.File]::WriteAllText($public,$rsa.ToXmlString($false))}finally{$rsa.Dispose()}
-& $compiler /nologo /target:exe /main:SpaceDrive.ProfilesTests /platform:x86 /optimize+ /codepage:65001 "/out:$exe" "/r:$ref" /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Xml.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll "/resource:$server,default-server.txt" "/resource:$public,update-key.xml" $files "$PSScriptRoot\ProfilesTests.cs"
+& $compiler /nologo /target:exe /main:SpaceDrive.ProfilesTests /platform:x86 /optimize+ /codepage:65001 "/out:$exe" "/r:$ref" /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Xml.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll "/resource:$server,default-server.txt" "/resource:$public,update-key.xml" $files "$PSScriptRoot\ProfilesTests.cs"
 if($LASTEXITCODE){throw 'Compilation failed.'}
 if($Images){& $exe (Resolve-Path $Images).Path}else{& $exe}
 if($LASTEXITCODE){throw 'Profile tests failed.'}

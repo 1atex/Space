@@ -80,16 +80,16 @@ namespace SpaceDrive {
             if(shortcuts==null||shortcuts.Rules.Count==0||fs==null||exiting)return false;
             long previous=before.Items.Length==0?0:before.Items[0].Seq;
             int count=0;
-            string first=null;
+            string first=null,author=null;
             foreach(var item in after.Items){
                 if(item.Seq<=previous)break;
-                if(String.Equals(item.User,p.username,StringComparison.OrdinalIgnoreCase)||!shortcuts.Matches(item))continue;
+                if(String.Equals(item.User,p.username,StringComparison.OrdinalIgnoreCase)||!notices.ActivityAlert(item,true)||Muted(item.Path)||!shortcuts.Matches(item))continue;
                 string path=Shortcuts.Visible(item.Destination,fs.View);
                 if(path==null||path.LastIndexOf('\\')<0)continue;
-                if(++count==1)first=path;
+                if(++count==1){first=path;author=item.User;}
             }
             if(first==null)return false;
-            string label=first.Substring(first.LastIndexOf('\\')+1);
+            string label=author+" · "+first.Substring(first.LastIndexOf('\\')+1);
             Note(Lang.T("Space · По подписке", "Space · File alert"),label+(count>1?Lang.T("  ·  ещё ", "  ·  more ")+(count-1):""));
             activityTarget=p.drive+@":\"+first.Substring(0,first.LastIndexOf('\\'));
             toastAfter=DateTime.UtcNow.AddSeconds(4);

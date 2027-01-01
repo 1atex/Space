@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS invites (
  expires INTEGER NOT NULL, grants TEXT NOT NULL, revoked INTEGER DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS taken (login TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS accepted_invitations (
+ invite TEXT NOT NULL, login TEXT NOT NULL, PRIMARY KEY(invite,login)
+);
 CREATE TABLE IF NOT EXISTS pending (
  singleton INTEGER PRIMARY KEY CHECK(singleton=1), login TEXT NOT NULL,
  grants TEXT NOT NULL, invite TEXT, stamp TEXT, account_id INTEGER
@@ -195,7 +198,27 @@ func people() (map[string]any, error) {
 		if err = s.describeGroups(members); err != nil {
 			return nil, err
 		}
-		return map[string]any{"members": members, "invites": invites}, nil
+		// The owner view alone can correlate an invitation with a member.
+		byID := make(map[string]map[string]any, len(invites))
+		for _, v := range invites {
+			byID[field(v, "id")] = v
+		}
+		rows, e := s.db.Query("SELECT a.invite,a.login FROM accepted_invitations a JOIN invites i ON a.invite=i.id WHERE i.revoked=0 ORDER BY a.login")
+		if e != nil {
+			return nil, e
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id, login string
+			if e = rows.Scan(&id, &login); e != nil {
+				return nil, e
+			}
+			if v := byID[id]; v != nil {
+				users, _ := v["accepted"].([]string)
+				v["accepted"] = append(users, login)
+			}
+		}
+		return map[string]any{"members": members, "invites": invites}, rows.Err()
 	}))
 }
 
@@ -421,6 +444,11 @@ func (s *memberStore) finish() (bool, error) {
 		return false, err
 	}
 	err = s.transaction(func(tx *sql.Tx) error {
+		if invite.Valid {
+			if _, err := tx.Exec("INSERT OR IGNORE INTO accepted_invitations(invite,login) VALUES(?,?)", invite.String, name); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec("INSERT OR IGNORE INTO taken(login) VALUES(?)", name); err != nil {
 			return err
 		}

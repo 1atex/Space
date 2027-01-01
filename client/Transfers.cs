@@ -41,7 +41,7 @@ namespace SpaceDrive {
         readonly Func<bool> canShutdown;
         readonly Func<string> dropStatus;
         readonly Label totals,rates,detail;
-        readonly Button toggle,all,hold,retry,priority,more,drop;
+        readonly Button toggle,all,hold,retry,priority,more,drop,migrate;
         readonly CheckBox group,power;
         readonly ListBox list;
         readonly QueuePower plan=new QueuePower();
@@ -58,6 +58,8 @@ namespace SpaceDrive {
         string notice="";
         bool history,paused;
         internal Action<string> NotifyReady;
+        internal Action OpenMigration;
+        internal Func<string> MigrationStatus;
         internal bool PowerArmed {get{return plan.Armed;}}
 
         internal Transfers(Storage s,SpaceFs fs,Action<string> shareFile,Action settings,
@@ -85,8 +87,10 @@ namespace SpaceDrive {
             Controls.Add(power);
             hint.SetToolTip(power,Lang.T("Только после завершения записи файлов. Пауза, ошибка, новая передача или закрытие этого окна отменяют выключение.", "Only after all writes finish. A pause, error, new transfer or closing this window cancels shutdown."));
             hint.SetToolTip(totals,Lang.T("Объём успешно отправленных файлов и чтений из сети на этом ПК. Не включает повторы отправки.", "Successful uploads and network reads on this PC. Retries excluded."));
-            var limits=Btn(Lang.T("Скорость и кеш", "Speed and cache"),24,633,177);
-            drop=Btn("Space Drop  ↗",209,633,215);
+            var limits=Btn(Lang.T("Скорость", "Speed"),24,633,102);
+            migrate=Btn(Lang.T("Перенос", "Transfer files"),134,633,132);
+            migrate.Click+=delegate{plan.Cancel();if(OpenMigration!=null)OpenMigration();};
+            drop=Btn("Space Drop  ↗",274,633,150);
             toggle.Click+=delegate{history=!history;list.ClearSelected();RefreshData();};
             all.Click+=delegate{
                 plan.Cancel();
@@ -266,6 +270,10 @@ namespace SpaceDrive {
             if(seconds>=0.5||rates.Text.Length==0){
                 rates.Text="↑ "+Bytes((long)((up-sentBytes)/Math.Max(seconds,.5)))+Lang.T("/с     ↓ ", "/s     ↓ ")+Bytes((long)((down-readBytes)/Math.Max(seconds,.5)))+Lang.T("/с", "/s");
                 sentBytes=up;readBytes=down;clock.Restart();
+            }
+            if(MigrationStatus!=null){
+                string status=MigrationStatus();
+                if(migrate.Text!=status)migrate.Text=status;
             }
             string activity=dropStatus();
             drop.Text=String.IsNullOrEmpty(activity)?"Space Drop  ↗":activity;

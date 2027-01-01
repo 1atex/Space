@@ -52,7 +52,7 @@ namespace SpaceDrive {
             if(exiting||starting)return;
             if(!Updater.ForServer(p.server)){Installation.UpdateState="manual";return;}
             if(Updater.Trial){Installation.UpdateState="trial";return;}
-            bool blocked=SendingBusy||(transfers!=null&&!transfers.IsDisposed&&transfers.PowerArmed)||editing;
+            bool blocked=migration!=null||SendingBusy||(transfers!=null&&!transfers.IsDisposed&&transfers.PowerArmed)||editing;
             if(blocked&&checking==null){
                 if(readyVersion!=null){
                     Installation.UpdateState="deferred";

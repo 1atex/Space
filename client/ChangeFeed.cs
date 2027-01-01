@@ -89,6 +89,7 @@ namespace SpaceDrive {
                         var req=(HttpWebRequest)WebRequest.Create("https://"+p.server+"/_space/api/events?live=1&since="+revision);
                         req.Proxy=null;req.AllowAutoRedirect=false;req.Timeout=req.ReadWriteTimeout=48000;
                         Installation.Identify(req,p.username);
+                        req.Headers["X-Space-Mounted"]="1";
                         if(!refresh&&Latest!=null&&Latest.Cursor==revision)req.Headers["X-Space-Compact"]="1";
                         req.Headers[HttpRequestHeader.Authorization]=auth;active=req;
                         if(eco){

@@ -194,6 +194,11 @@ namespace SpaceDrive {
             var other=new LinkLabel{Bounds=new Rectangle(251,374,170,26),Text=Lang.T("Другой сервер", "Other server"),Visible=!change,LinkColor=accent,Font=Type(10),TextAlign=ContentAlignment.MiddleRight,LinkBehavior=LinkBehavior.HoverUnderline};
             Controls.Add(other);
             var saved=LabelAt(Lang.T("Доступ сохраняется в профиле Windows.", "Access is saved in your Windows profile."),25,405,398,23,9);
+            var importSettings=new LinkLabel{Bounds=new Rectangle(26,401,395,28),Text=Lang.T("Импорт настроек","Import settings"),
+                Visible=!change,LinkColor=accent,Font=Type(10),TextAlign=ContentAlignment.MiddleLeft,LinkBehavior=LinkBehavior.HoverUnderline};
+            Controls.Add(importSettings);
+            saved.Visible=change;
+            PortableProfileData imported=null;
             bool password=false,switchRequested=false,chooseServer=false;
             System.Threading.CancellationTokenSource attempt=null;
             if(allowLanguage){
@@ -221,7 +226,7 @@ namespace SpaceDrive {
                 int delta=(int)Math.Round(next*ScaleFactor)-(int)Math.Round(extra*ScaleFactor);
                 extra=next;
                 SuspendLayout();
-                foreach(var c in new Control[]{info,submit,toggle,other,saved})c.Top+=delta;
+                foreach(var c in new Control[]{info,submit,toggle,other,saved,importSettings})c.Top+=delta;
                 int height=(int)Math.Round((441-24+extra)*ScaleFactor);
                 if(IsHandleCreated){
                     var area=Screen.FromControl(this).WorkingArea;
@@ -246,7 +251,25 @@ namespace SpaceDrive {
                     another?Lang.T("После входа Space переподключит диск. Можно вернуться через меню «Серверы и аккаунты».", "Space will reconnect the drive. Switch back in Servers and accounts."):Lang.T("Диск будет подключаться при входе в Windows.", "Space will connect the drive when you sign in to Windows.");
             };
             show();
+            importSettings.LinkClicked+=delegate{
+                if(!submit.Enabled||attempt!=null||change)return;
+                using(var d=new OpenFileDialog{Filter=ProfileTransferWindow.Filter}){
+                    if(d.ShowDialog(this)!=DialogResult.OK)return;
+                    try{
+                        var data=PortableProfileData.Read(d.FileName);
+                        using(var chooser=new PortableProfilePicker(data)){
+                            if(chooser.ShowDialog(this)!=DialogResult.OK)return;
+                            var account=data.Accounts[chooser.Selected];
+                            field.Clear();
+                            server.Text=account.Server;login.Text=account.Username;
+                            imported=chooser.Selected==0?data:null;
+                            info.Text=account.ToString();
+                        }
+                    }catch(Exception){ProfileTransferWindow.Invalid(this);}
+                }
+            };
             Action clearServer=delegate{
+                imported=null;
                 password=false;server.Clear();login.Clear();field.Clear();show();server.Focus();
             };
             other.LinkClicked+=delegate{
@@ -306,6 +329,10 @@ namespace SpaceDrive {
                     if(IsDisposed||Disposing)return;
                     p.secret=temp.secret;p.server=temp.server;p.username=temp.username;
                     if(account!=null)p.Apply(account);
+                    if(!change&&imported!=null&&imported.Accounts[0].Matches(p)){
+                        if(!another)p.drive=Letter(imported.Drive);
+                        Dashboard.PendingSettings=imported;
+                    }
                     field.Clear();DialogResult=DialogResult.OK;Close();
                 }catch(Exception e){
                     if(IsDisposed||Disposing)return;
@@ -361,9 +388,11 @@ namespace SpaceDrive {
             if(storage==null){ShowPanel();return;}
             if(transfers==null||transfers.IsDisposed){
                 var window=transfers=new Transfers(storage,fs,ShareFile,ShowLimits,
-                    ()=>readyJobs.Count==0&&checking==null&&!Updater.RollbackRequested&&!SendingBusy&&!editing&&!starting&&!exiting&&host!=null&&!storage.Offline&&(offline==null||!offline.Busy)&&(lan==null||!lan.Active),
+                    ()=>!MovingFiles&&readyJobs.Count==0&&checking==null&&!Updater.RollbackRequested&&!SendingBusy&&!editing&&!starting&&!exiting&&host!=null&&!storage.Offline&&(offline==null||!offline.Busy)&&(lan==null||!lan.Active),
                     ()=>ShowSend(null),()=>SendQueue.Display);
                 window.NotifyReady=QueueReadyFolder;
+                window.OpenMigration=ShowMigration;
+                window.MigrationStatus=MigrationSummary;
                 window.FormClosed+=delegate{if(transfers==window)transfers=null;};
             }
             transfers.Show();transfers.Activate();
@@ -406,6 +435,7 @@ namespace SpaceDrive {
             DeliveryMenu(menu);
             menu.Items.Add(Lang.T("Поиск по диску", "Search drive"),null,delegate{SearchDisk();}).Enabled=host!=null&&!storage.Offline;
             menu.Items.Add(Lang.T("Передачи", "Transfers"),null,delegate{ShowTransfers();});
+            menu.Items.Add(MigrationPanel.Title,null,delegate{ShowMigration();}).Enabled=host!=null;
             menu.Items.Add(Lang.T("Скорость и кеш", "Speed and cache"),null,delegate{ShowLimits();});
             menu.Items.Add(Lang.T("Кеш на диске", "Disk cache"),null,delegate{CacheSettings();}).Enabled=host!=null;
             menu.Items.Add(Lang.T("Офлайн и локальная сеть", "Offline and local network"),null,delegate{ShowOffline();}).Enabled=host!=null;
@@ -472,6 +502,7 @@ namespace SpaceDrive {
             });
         }
         void Login(){
+            if(MovingFiles){ShowMigration();return;}
             if(starting||editing){Note(Lang.T("Подождите", "Please wait"),Lang.T("Сейчас проверяем подключение.", "Checking connection."));return;}
             if(storage!=null && storage.Busy){Note(Lang.T("Идёт отправка", "Uploading"),Lang.T("Дождитесь её завершения.", "Wait for the upload to finish."));return;}
             var next=Program.Json.Deserialize<Profile>(Program.Json.Serialize(p));
@@ -520,10 +551,12 @@ namespace SpaceDrive {
             string message=warning.Length>0?warning:storage==null?Lang.T("Проверяем сервер", "Checking server"):storage.Status;
             if(warning.Length==0&&storage!=null&&!storage.Busy&&offline!=null&&offline.Busy)
                 message=offline.Status;
+            bool showMove=connected&&MovingFiles&&warning.Length==0&&!storage.Busy;
+            if(showMove)message=migration.Status;
             string update=Installation.UpdateState;
             panel.Badge(notices==null?0:notices.unread);
             panel.Render(connected,starting,connected&&storage.Offline,connected?storage.Used:0,
-                message,connected&&storage.Busy?storage.Percent:-1,warning.Length>0,
+                message,showMove?migration.Progress:connected&&storage.Busy?storage.Percent:-1,warning.Length>0,
                 connected?DownloadRate():"",connected?Activity():null,connected?Online():null,
                 fs==null?null:fs.View,update=="idle"||update=="manual"||update=="trial"?null:updateStatus);
         }
@@ -551,8 +584,13 @@ namespace SpaceDrive {
         }
         void Explore(){WakeEco();if(host!=null)Program.Open(p.drive+@":\");else ShowPanel();}
         void Web(){Program.Open("https://"+p.server+"/space/"+Lang.WebQuery);}
-        void Note(string title,string body){activityTarget=null;tray.ShowBalloonTip(3800,title,body,ToolTipIcon.Info);}
+        void Note(string title,string body){activityTarget=noticeFile=null;tray.ShowBalloonTip(3800,title,body,ToolTipIcon.Info);}
         void ExitDrive(){
+            if(MovingFiles){
+                ShowMigration();
+                Note("Space",Lang.T("Остановите перенос или дождитесь его окончания.", "Stop the transfer or wait for it to finish."));
+                return;
+            }
             if(SendingBusy&&MessageBox.Show(Lang.T("Сейчас работает Space Drop. Прервать отправку и выйти?", "Space Drop is active. Interrupt the upload and quit?"),"Space",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             if(storage!=null && storage.Busy){
                 if(!storage.Paused&&String.IsNullOrEmpty(storage.Error)){Note(Lang.T("Есть неотправленные файлы", "Pending uploads"),Lang.T("Откройте Space и дождитесь завершения.", "Open Space and wait for uploads to finish."));ShowPanel();return;}
@@ -561,6 +599,7 @@ namespace SpaceDrive {
             exiting=true;ExitThread();
         }
         void Unmount(){
+            if(migration!=null){migration.Dispose();migration=null;}
             WakeEco();
             StopInbox();
             readyJobs.Clear();
@@ -580,7 +619,7 @@ namespace SpaceDrive {
             if(exiting)return;
             TransferLimits.Refresh();
             if(menu!=null&&!menu.Visible&&!editing){menu.Dispose();menu=null;passwords=null;}
-            if(Updater.RollbackRequested && !starting && !editing && (fs==null||fs.ReserveUpdate())){
+            if(Updater.RollbackRequested && !MovingFiles && !starting && !editing && (fs==null||fs.ReserveUpdate())){
                 exiting=true;ExitThread();return;
             }
             if(Program.Signal.WaitOne(0)){if(feed!=null)feed.RefreshNow();ShowPanel();}
@@ -596,7 +635,7 @@ namespace SpaceDrive {
             if(err.Length==0)err=fs.LastError;
             if(err.Length==0&&feed!=null)err=feed.Error;
             bool busy=storage.Busy;
-            bool visible=panel!=null&&!panel.IsDisposed&&panel.Visible;
+            bool visible=(panel!=null&&!panel.IsDisposed&&panel.Visible)||(migration!=null&&migration.Visible);
             PollEco(visible);
             timer.Interval=busy||visible?400:eco.Sleeping?2000:1200;
             if(!busy&&DateTime.UtcNow>=trimAfter){
@@ -609,6 +648,7 @@ namespace SpaceDrive {
             warning=err;wasBusy=busy;
             string hint=storage.Offline?Lang.T("Space · Без сети · Только чтение", "Space · Offline · Read-only"):busy?"Space · "+storage.Status:eco.Sleeping?mountedHint+Lang.T(" · Экономичный режим", " · Eco mode"):mountedHint;
             if(busy&&!storage.Offline&&!storage.Paused&&err.Length==0&&readyProgress!=null)hint="Space · "+readyProgress;
+            if(MovingFiles&&!busy&&!storage.Offline)hint="Space · "+migration.Status;
             if(hint.Length>62)hint=hint.Substring(0,62);
             if(tray.Text!=hint)tray.Text=hint;
             UpdatePanel();
@@ -668,6 +708,7 @@ namespace SpaceDrive {
                 try{bridge=new ExplorerBridge(letter,storage,fs,p.owner,RunCommand,IsFavorite,EditorFor);}catch(Exception){Note(Lang.T("Меню Проводника недоступно", "Explorer menu unavailable"),Lang.T("Откройте настройки Space через значок рядом с часами.", "Open settings from the Space tray icon."));}
                 feed=new ChangeFeed(p,storage,fs);
                 StartActivity();
+                ImportedSettings();
                 StartSending();
                 StartInbox();
                 StartDeliveries();

@@ -87,6 +87,8 @@ namespace SpaceDrive {
                 Check(Query(b,Verb.Favorite,dir+"а",true)==1,"add favorite");
                 Check(Query(b,Verb.Favorite,file,false)==0&&Query(b,Verb.Versions,dir,true)==0,"file/folder");
                 Check(Query(b,Verb.Watch,dir,true)==1&&Query(b,Verb.Watch,file,false)==1,"subscriptions");
+                Check(Query(b,Verb.NotifyFile,file,false)==1&&Query(b,Verb.NotifyFile,dir,true)==0,"notify writable files only");
+                Check(Query(b,Verb.NotifyFile,@"X:\Архив\Отчёт.docx",false)==0,"notify denies readers");
                 Check(Query(b,Verb.NotifyReady,dir,true)==1&&Query(b,Verb.NotifyReady,file,false)==0,"ready folders only");
                 Check(Query(b,Verb.NotifyReady,@"X:\Архив",true)==0,"ready denies readers");
                 Check(Query(b,Verb.Versions,file,false)==1&&Query(b,Verb.History,file,false)==0,"editor");
@@ -95,6 +97,7 @@ namespace SpaceDrive {
                 Check(Query(b,Verb.Watch,@"X:\Команда\..\foo.zip",false)==0&&Query(b,Verb.Watch,@"C:\local",true)==0,"invalid path");
                 storage.Offline=true;
                 Check(Query(b,Verb.Versions,file,false)==0,"offline");
+                Check(Query(b,Verb.NotifyFile,file,false)==0,"notify offline");
                 Check(Query(b,Verb.NotifyReady,dir,true)==0,"ready offline");
             }
         }
@@ -135,7 +138,16 @@ namespace SpaceDrive {
             for(int i=0;i<6;i++)demo.items[i]=new Notice{id=6-i,title=titles[i],detail=detail[i],at=DateTimeOffset.Now.AddMinutes(-11*i).ToUnixTimeMilliseconds()};
             inbox.Render(demo,false);
             Check(inbox.Controls.OfType<ExplorerList>().Single().Items.Count==6,"inbox");
-            using(var prefs=new NoticeOptions(23))Check(prefs.Mask==23,"notification mask");
+            using(var prefs=new NoticeOptions(23,false))Check(prefs.Mask==23,"legacy notification mask");
+            using(var prefs=new NoticeOptions(128)){
+                Check(prefs.Mask==128,"personal alerts enabled by default");
+                var bits=prefs.Controls.OfType<SpaceToggle>().ToArray();
+                Check(bits.Length==8&&bits[0].Checked&&!bits[1].Checked,"file preference order");
+                foreach(var bit in bits)bit.Checked=false;
+                Check(prefs.Mask==255,"mute all alerts");
+                bits[0].Checked=true;
+                Check(prefs.Mask==191,"allow only personal file alerts");
+            }
             Capture(inbox,output,"notifications",false);
             var view=new WorkspaceView(mounts,false);
             Capture(new WatchPanel(store,view,folder,true),output,"watch",false);

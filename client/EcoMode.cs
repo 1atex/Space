@@ -9,6 +9,9 @@ namespace SpaceDrive
     {
         private readonly string disabledFlag;
         private int lastUse;
+        private int lastProbe, lastRelease;
+        private bool pressure;
+        private bool retried;
         internal bool Enabled { get; private set; }
         internal bool Sleeping { get; private set; }
 
@@ -44,7 +47,28 @@ namespace SpaceDrive
         {
             if (!Enabled || Sleeping || unchecked((uint)(now - lastUse)) < 60000) return false;
             Sleeping = release();
+            if (Sleeping) {
+                lastProbe = lastRelease = now;
+                pressure = retried = false;
+            }
             return Sleeping;
+        }
+
+        // Networking and shell notifications can bring pages back during long idle
+        // sessions. Check at most once per minute and never trim on a short spike.
+        internal bool Recheck(int now, Func<long> resident)
+        {
+            if (!Enabled || !Sleeping || unchecked((uint)(now-lastProbe)) < 60000) return false;
+            lastProbe = now;
+            bool high = resident() > 30000000L;
+            bool due = high && pressure && (!retried || unchecked((uint)(now-lastRelease)) >= 600000);
+            pressure = high;
+            if (due) {
+                lastRelease = now;
+                pressure = false;
+                retried = true;
+            }
+            return due;
         }
     }
 
@@ -89,6 +113,9 @@ namespace SpaceDrive
             return false;
         }
 
+        static long ResidentBytes() { return Environment.WorkingSet; }
+        private static readonly Func<long> resident = ResidentBytes;
+
         private void PollEco(bool visible)
         {
             if (!eco.Enabled) return;
@@ -104,7 +131,12 @@ namespace SpaceDrive
                 if (eco.Sleeping) WakeEco();
                 return;
             }
-            if (eco.Sleeping || !eco.TrySleep(Environment.TickCount, ReleaseIdleCaches)) return;
+            if (eco.Sleeping) {
+                if (eco.Recheck(Environment.TickCount,resident) && ReleaseIdleCaches() && !fs.RecentAccess)
+                    EmptyWorkingSet(GetCurrentProcess());
+                return;
+            }
+            if (!eco.TrySleep(Environment.TickCount, ReleaseIdleCaches)) return;
             SetFeedEco(true);
             // Once per idle transition. Windows can immediately page the client back in.
             if (!fs.RecentAccess) EmptyWorkingSet(GetCurrentProcess());

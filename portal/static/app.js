@@ -22,7 +22,7 @@ async function api(name,payload,signal){
  const r=await fetch(base+name,payload?{method:'POST',headers:{'X-Space-Language':SpaceLang.locale,'X-Space':'1','Content-Type':'application/json'},body:JSON.stringify(payload)}:{signal,headers:{'X-Space-Language':SpaceLang.locale}})
  const data=await r.json().catch(()=>({error:tr('Нет ответа от сервера')}))
  if(r.status===428&&name==='login')SpaceMFA.prompt($('.auth form'))
- if(r.status===401&&me&&name!=='login'){seq++;SpaceUI.reset();me=null;logbook=null;links=null;items=[];info=null;$('#working').hidden=true;dlg.close();auth()}
+ if(r.status===401&&me&&name!=='login'){seq++;SpaceUI.reset();Inbox.reset();me=null;logbook=null;links=null;items=[];info=null;$('#working').hidden=true;dlg.close();auth()}
  if(!r.ok||data.error)throw Error(data.error||tr('Запрос не выполнен'))
  return data
 }
@@ -75,7 +75,7 @@ function auth(inv,error,existing=false){
   const destination=inv?.folders?.length===1?folderLink('/'+inv.folders[0].name):'#files'
   history.replaceState(null,'','/space/'+(workspace?SpaceUI.link(inv.workspaceId):inv?destination:location.hash||'#files'))
   await render()
-  if(inv&&me)modal(tr('Диск готов'),notice(tr('Если Space уже подключён на этом ПК, папки появятся автоматически. Для первого подключения запустите Space.exe и подтвердите вход в браузере.'))+SharedUI.connect()+windows+act('close','folder',tr('Открыть в браузере'),'flat'))
+  if(inv&&me)modal(inv?.folders?.length===1?inv.folders[0].name:tr('Диск готов'),(inv?.folders?.length===1?notice(role(inv.folders[0].role)):'')+notice(tr('Если Space уже подключён на этом ПК, папки появятся автоматически. Для первого подключения запустите Space.exe и подтвердите вход в браузере.'))+act('close','folder-open',tr('Открыть в браузере'),'flat')+SharedUI.connect()+windows)
  })
 }
 function shell(){
@@ -169,7 +169,8 @@ function needsUpdate(client){
  return false
 }
 const hasUpdate=m=>m.clients?.some(needsUpdate)
-const needsHelp=c=>c.updateState==='failed'||(c.updateState==='manual'&&needsUpdate(c))
+const pendingDrive=c=>!c.mountedAt&&/^0\.(1[6-9]|[2-9]\d)\./.test(c.version)&&c.lastSeen>0
+const needsHelp=c=>pendingDrive(c)||c.updateState==='failed'||(c.updateState==='manual'&&needsUpdate(c))
 const updateFilter=()=>document.querySelector('.client-bar .update-filter[aria-pressed=true]')?.dataset.do||''
 function updateLabel(c){
  const states={manual:tr('Обновление вручную'),checking:tr('Идёт проверка'),downloading:tr('Скачивается обновление'),
@@ -189,11 +190,12 @@ function clientBar(filtered){
   filter('attention',tr('Требуют внимания'),clients.filter(needsHelp).length)+updateHelp()+'</div>'
 }
 function devices(clients){
- if(!clients?.length)return '<small class="devices">'+tr('Нет данных о версии')+'</small>'
+ if(!clients?.length)return '<small class="devices">'+tr('Нет данных о подключении ПК')+'</small>'
  function client(c){
   const date=new Date(c.lastSeen),known=c.lastSeen>0&&Number.isFinite(date.getTime())
   const seen=known?'<time datetime="'+date.toISOString()+'" title="'+tr('Последнее подключение')+'" aria-label="'+tr('Последнее подключение')+' '+seenAt.format(date)+'">'+icon('clock-3')+seenAt.format(date)+'</time>':''
-  const detail=updateLabel(c)
+  const mount=c.mountedAt?tr('Диск подключался')+' · '+seenAt.format(new Date(c.mountedAt)):pendingDrive(c)?tr('Подключение диска не подтверждено'):''
+  const detail=[mount,updateLabel(c)].filter(Boolean).join(' · ')
   const state=detail?'<span class="update-state'+(needsHelp(c)?' attention':'')+'">'+esc(detail)+'</span>':''
   return '<span class="device"><span class="version'+(needsUpdate(c)?' outdated':'')+'">'+icon('monitor')+esc(c.version)+'</span>'+state+seen+'</span>'
  }
@@ -301,7 +303,7 @@ function rows(opened=openDevices()){
   html=Explorer.rows(ok)
   if(!items.length&&!q)html=empty(writable?'cloud-upload':'folder-open',tr('В папке пока пусто'),writable?tr('Перетащите файлы сюда или нажмите «Загрузить».'):tr('Здесь появятся файлы от участников.'))
  }else if(mode==='people'){
-  const invites=info.invites.map((v,i)=>v.workspaceId||!ok(v.label)?'':'<div class="row"><b>'+icon('link-2')+'</b><div class="grow"><strong>'+esc(v.label)+'</strong><small>'+(v.expiresAt<=Date.now()?tr('Истекло'):v.used===v.limit?tr('Мест нет'):tr('До')+' '+date(v.expiresAt))+' · '+v.used+' '+tr('из')+' '+v.limit+'</small></div><div class="tags">'+memberPills(me.folders.filter(f=>v.grants?.[f.id]).map(f=>({...f,role:v.grants[f.id]})))+'</div>'+act('revoke:'+i,'link-2-off',tr('Закрыть приглашение'))+'</div>').join('')
+  const invites=info.invites.map((v,i)=>v.workspaceId||!ok([v.label,...(v.accepted||[])].join(' '))?'':'<div class="row"><b>'+icon('link-2')+'</b><div class="grow"><strong>'+esc(v.label)+'</strong><small>'+(v.expiresAt<=Date.now()?tr('Истекло'):v.used===v.limit?tr('Мест нет'):tr('До')+' '+date(v.expiresAt))+' · '+v.used+' '+tr('из')+' '+v.limit+'</small>'+(v.accepted?.length?'<details class="accepted"><summary>'+tr('Приняли приглашение')+' · '+v.accepted.length+'</summary>'+esc(v.accepted.join(', '))+'</details>':'')+'</div><div class="tags">'+memberPills(me.folders.filter(f=>v.grants?.[f.id]).map(f=>({...f,role:v.grants[f.id]})))+'</div>'+act('revoke:'+i,'link-2-off',tr('Закрыть приглашение'))+'</div>').join('')
   const filtered=updateFilter()
   if(invites&&!filtered)html+='<h3>'+tr('Приглашения')+'</h3>'+invites
   const users=info.members.map((m,i)=>ok(m.username)&&(!filtered||(filtered==='attention'?m.clients?.some(needsHelp):hasUpdate(m)))?memberRow(m,i):'').filter(Boolean)
@@ -326,8 +328,10 @@ async function render(){
   return
  }
  if(!me){auth();return}
+ const transferring=me.owner&&hash==='team-transfer'
+ if(transferring){hash='people';history.replaceState(null,'','/space/#people')}
  const shortcut=SharedUI.shortcut(hash)
- const selectedFile=shortcut&&['browse-file','share-file'].includes(shortcut.action)
+ const selectedFile=shortcut&&['browse-file','share-file','send-file'].includes(shortcut.action)
  if(shortcut){
   hash=shortcut.action==='file-history'&&me.owner?'history':'files'
   if(selectedFile)hash=folderLink(shortcut.path.slice(0,shortcut.path.lastIndexOf('/'))).slice(1)
@@ -358,7 +362,7 @@ async function render(){
   }else if(mode==='people'){
    const data=await api('people')
    if(id!==seq)return
-   info=data;v.innerHTML=title(tr('Участники'),HealthUI.button()+GroupsUI.buttons()+act('invite','user-plus',tr('Пригласить'),'primary'))+clientBar(filtered)+'<div id="rows"></div>'
+   info=data;v.innerHTML=title(tr('Участники'),TeamUI.button()+HealthUI.button()+GroupsUI.buttons()+act('invite','user-plus',tr('Пригласить'),'primary'))+clientBar(filtered)+'<div id="rows"></div>'
   }else if(inLog()){
    const data=await api(mode)
    if(id!==seq)return
@@ -374,10 +378,13 @@ async function render(){
    v.innerHTML=title(tr('Ссылки'))+notice(tr('Ссылками Space Drop можно управлять через значок Space рядом с часами в Windows.'))+warning+'<div id="rows"></div>'
   }
   $('.find input').oninput=()=>rows();rows(expanded)
+  Inbox.refresh()
+  if(transferring)await TeamUI.open()
   if(mode==='files')DiskSearch.bind()
   if(selectedFile){
    const index=items.findIndex(f=>!f.dir&&path+'/'+f.name===shortcut.path)
    if(index<0)modal(tr('Файл недоступен'),notice(tr('Проверьте, завершена ли отправка и есть ли у вас доступ к файлу.')))
+   else if(shortcut.action==='send-file')await Inbox.send(shortcut.path)
    else if(shortcut.action==='share-file')await action('share:'+index)
    else{
     const target=$('[data-do="share:'+index+'"]')?.closest('.row')
@@ -422,6 +429,7 @@ async function action(command){
  const [op,n]=command.split(':'),f=items[n],p=path+'/'+f?.name
  if(op.startsWith('fm-'))return Explorer.action(op,n)
  if(op.startsWith('ws-'))return SpaceUI.action(op,n)
+ if(op.startsWith('team-'))return TeamUI.action(op,n)
  if(op.startsWith('grp-'))return GroupsUI.action(op,n)
  if(op==='sh-create')sharedBudget=null
  if(op.startsWith('sh-'))return SharedUI.action(op,n)
@@ -448,6 +456,10 @@ async function action(command){
  case 'mfa':await SpaceMFA.settings();break
  case 'health':await HealthUI.open();break
  case 'notifications':await Inbox.open();break
+ case 'notice-prefs':return Inbox.settings()
+ case 'notice-all':return Inbox.selectAll(true)
+ case 'notice-none':return Inbox.selectAll(false)
+ case 'notice-file':return Inbox.send(p)
  case 'account':modal(me.username,notice((me.owner?tr('Владелец'):tr('Участник'))+' · '+location.hostname)+Inbox.button()+SharedUI.connect()+act('mfa','lock-keyhole',tr('Двухфакторная защита'),'flat')+(me.owner?HealthUI.button():'')+windows+'<a class="flat" href="/space/connect.html">'+icon('monitor')+tr('Устройства')+'</a>'+updateHelp()+act('logout','log-out',tr('Выйти из аккаунта'),'flat'));break
  case 'attention':
  case 'updates':{
@@ -462,7 +474,7 @@ async function action(command){
    '<ol class="update-steps"><li>'+tr('Закройте открытые файлы и дождитесь, пока Space отправит все изменения.')+'</li><li>'+tr('Нажмите правой кнопкой на значок Space рядом с часами и выберите «Отключить и выйти».')+'</li><li>'+tr('Скачайте и запустите новую версию Space.exe.')+'</li></ol>'+windows+
    (document.body.classList.contains('noexe')?notice(tr('Скачать Space.exe с этого сервера пока нельзя. Попросите файл у владельца диска.')):'')+
    notice(tr('Старые клиенты не передают номер версии. Если вы пользуетесь только браузером, обновлять ничего не нужно.')));break
- case 'logout':await api('logout',{});focusFolder='';sharedBudget=null;seq++;SpaceUI.reset();me=null;info=null;links=null;logbook=null;items=[];$('#working').hidden=true;dlg.close();history.replaceState(null,'','/space/');auth();break
+ case 'logout':await api('logout',{});focusFolder='';sharedBudget=null;seq++;SpaceUI.reset();Inbox.reset();me=null;info=null;links=null;logbook=null;items=[];$('#working').hidden=true;dlg.close();history.replaceState(null,'','/space/');auth();break
  case 'invite':invite();break
  case 'access':{
   const m=info.members[n]
@@ -477,7 +489,7 @@ async function action(command){
  case 'revoke':confirmAct(tr('Закрыть приглашение?'),info.invites[n].label+' '+tr('· Уже подключённые участники сохранят доступ.'),tr('Закрыть приглашение'),'revoke',{id:info.invites[n].id});break
  case 'upload':$('#pick').click();break
  case 'mkdir':nameModal();break
- case 'more':modal(f.name,Explorer.options(f,n)+(!f.dir?'<a class="flat" href="'+url('download',p)+'">'+icon('download')+tr('Скачать')+'</a>':'')+SpaceUI.publishButton(f,n,true)+(me.owner&&f.dir?act('sh-dropitem:'+n,'inbox',tr('Запросить файлы'),'flat'):'')+(writable?act('rename:'+n,'pencil',tr('Переименовать'),'flat')+act('delete:'+n,'trash-2',tr('Удалить'),'flat red'):''));break
+ case 'more':modal(f.name,(!f.dir&&writable?Inbox.sendButton(n):'')+Explorer.options(f,n)+(!f.dir?'<a class="flat" href="'+url('download',p)+'">'+icon('download')+tr('Скачать')+'</a>':'')+SpaceUI.publishButton(f,n,true)+(me.owner&&f.dir?act('sh-dropitem:'+n,'inbox',tr('Запросить файлы'),'flat'):'')+(writable?act('rename:'+n,'pencil',tr('Переименовать'),'flat')+act('delete:'+n,'trash-2',tr('Удалить'),'flat red'):''));break
  case 'preview':modal(f.name,'<img class="preview" alt="" src="'+url('preview',p)+'"><a class="flat" href="'+url('download',p)+'">'+icon('download')+tr('Скачать')+'</a>');break
  case 'rename':nameModal(f);break
  case 'delete':confirmAct(tr('Переместить в корзину?'),f.name+(f.dir?' '+tr('и всё содержимое папки'):'')+' '+tr('исчезнет у всех участников. Владелец диска сможет восстановить удалённое.'),tr('В корзину'),'delete',{path:p});break
@@ -541,7 +553,8 @@ async function upload(batch,folders=[],dest=path){
     x.onerror=()=>fail(Error(tr('Соединение прервано')));x.send(f)
    })
   }
-  toast(tr('Файлы загружены'))
+  if(batch.length===1&&me?.username===user)Inbox.uploaded(dest+'/'+(batch[0].relative||batch[0].name))
+  else toast(tr('Файлы загружены'))
  }catch(e){toast(e.message)}finally{box.hidden=true;uploading=false;if(me&&!dlg.open)action('refresh').catch(showError)}
 }
 document.addEventListener('click',e=>{
@@ -564,7 +577,7 @@ start()
 
 async function changes(){
  let cursor='',dirty=false
- let nextPeopleRefresh=Date.now()+60000
+ let nextPeopleRefresh=Date.now()+60000,lastInbox=0
  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
  for(;;){
   if(!me||document.hidden||!$('#rows')){await delay(2000);continue}
@@ -600,6 +613,7 @@ async function changes(){
    }
    const data=await api('events?since='+encodeURIComponent(cursor))
    dirty=!!cursor&&data.revision!==cursor;cursor=data.revision
+   if(!dirty||Date.now()-lastInbox>=5000){Inbox.refresh(dirty);lastInbox=Date.now()}
    if(dirty)await delay(780)
   }catch{await delay(10000)}
  }

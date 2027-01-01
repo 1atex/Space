@@ -1,0 +1,15 @@
+dialog:has(.team){width:min(560px,calc(100vw - 24px))}
+.team{overflow-wrap:anywhere}
+.team-buttons{display:flex;flex-wrap:wrap;gap:8px}
+.team-buttons button{flex:1;justify-content:center;min-width:145px;margin:0}
+.team-match,.team-review{max-height:min(46vh,440px);overflow:auto;border:1px solid var(--line);border-radius:8px;background:#0002}
+.team-match>div,.team-match label{display:grid;align-items:center;grid-template-columns:1fr 1.35fr;gap:12px;padding:8px 12px;margin:0}
+.team-match>div{position:sticky;top:0;background:var(--card);color:var(--secondary);font-size:13px}
+.team-match input{margin:0}
+.team-review section{padding:10px 14px}
+.team-review h3{margin:0 0 6px;font-size:14px;color:var(--accent)}
+.team-line{font-size:13px;padding:5px 0}
+.team-line+.team-line,.team-match label+label,.team-review section+section{border-top:1px solid var(--line)}
+.team .team-back{background:transparent}
+.team button.primary{margin-top:0}
+.team .flat+.primary{margin-top:12px}

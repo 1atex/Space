@@ -10,6 +10,9 @@ func english(r *http.Request) bool {
 }
 
 var englishMessages = map[string]string{
+	string(teamInvalid):               "Check the CSV or version 1 JSON format, folder names, roles and quotas.",
+	string(teamMapping):               "Match each person to a different active account or skip them.",
+	string(teamStale):                 "Team membership or permissions changed. Review the transfer again.",
 	string(rootBusy):                  "This folder is busy. Wait for the transfer to finish and try again.",
 	string(rootLast):                  "Keep at least one accessible folder.",
 	string(rootReserved):              "This name is reserved to protect older transfers. Choose another name.",
@@ -119,6 +122,15 @@ func messageEN(s string) string {
 // Translate only application-owned fields. Names, links and paths are user data.
 func translateNotice(n *noticeRow) {
 	switch n.Kind {
+	case fileDirect, fileFeed:
+		user := n.Actor
+		if user == "Гость" {
+			user = "Guest"
+		}
+		n.Title = user + " uploaded a file"
+		if n.Kind == fileDirect {
+			n.Title += " for you"
+		}
 	case 1:
 		user, verb, ok := strings.Cut(n.Title, " ")
 		if !ok {

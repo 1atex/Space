@@ -114,6 +114,21 @@ namespace SpaceDrive
             Check(notices.Popup(7)==notices.ready && notices.Popup(9)==null,"Ready alert behind a regular file event");
             notices.seen=8;
             Check(notices.Popup(7)==null,"Read alert repeated");
+            var create=new ActivityEntry{Action="create"};
+            Check(notices.ActivityAlert(create,false),"Legacy create alert");
+            notices.filePrefs=true;
+            notices.file=new Notice{id=10,kind=64,path="/Team/a.zip"};
+            notices.items=new[]{new Notice{id=11,kind=1},notices.file};
+            Check(notices.Popup(9)==notices.file&&notices.Popup(11)==null,"Direct file behind another event");
+            Check(notices.Summary().filePrefs&&!notices.ActivityAlert(create,false)&&!notices.ActivityAlert(create,true),"No duplicate create toasts");
+            notices.muted=64;
+            Check(notices.Popup(9)==null,"Muted direct file");
+            notices.file.kind=128;
+            Check(notices.Popup(9)==notices.file,"Shared file");
+            notices.muted=128;
+            Check(notices.Popup(9)==null&&notices.ActivityAlert(create,true)&&!notices.ActivityAlert(create,false),"Keep explicit file watches");
+            notices.muted=255;
+            Check(!notices.ActivityAlert(create,true)&&notices.Popup(9)==null,"Mute all suppresses local alerts");
             Check(Storage.UploadBufferSize(65536) == 65536 && Storage.UploadBufferSize(65537) == 131072 &&
                 Storage.UploadBufferSize(1 << 21) == (1 << 21), "Chunk size classes");
             Console.WriteLine("OK Ready snapshot, DPAPI, closed writers, versions, empty directories, retry and restart");

@@ -430,3 +430,18 @@ dialog header h2{min-width:0}
 .inbox-list .unread:before{content:"";position:absolute;left:0;top:21px;width:7px;height:7px;background:var(--accent);border-radius:50%}
 .inbox-list small{display:block;color:var(--secondary);margin-top:4px}
 .inbox-list .flat{color:var(--accent)}
+.accepted{margin:6px 0;color:var(--secondary);font-size:13px;overflow-wrap:anywhere}
+.accepted summary{cursor:pointer;color:var(--accent);width:fit-content}
+.device .update-state{white-space:normal;overflow-wrap:anywhere}
+.top .has-news{position:relative}
+.top .has-news:after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;background:var(--blue);border:2px solid var(--panel);border-radius:50%}
+.inbox-list .flat+.outline{margin-top:10px}
+.inbox-check,.inbox-quick,.file-note{display:flex;align-items:center;gap:12px}
+.inbox-check{padding:9px 5px}
+.inbox-check+.inbox-check{margin:0;border-top:1px solid var(--line)}
+.inbox-check input{width:18px;height:18px;min-height:18px;accent-color:var(--blue);margin:0;cursor:pointer}
+.inbox-quick{flex-wrap:wrap;margin-bottom:12px}
+.inbox-quick button{font-size:13px;padding:7px 10px}
+.file-note{overflow-wrap:anywhere}
+.file-note svg,#toast .flat{color:var(--accent)}
+#toast .flat{display:inline-flex;margin-left:10px;padding:4px 8px}

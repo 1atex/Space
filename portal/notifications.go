@@ -18,6 +18,7 @@ var grantSync sync.Mutex
 
 type noticeGrant struct{ user, space string }
 type noticeRow struct {
+	Actor  string `json:"actor,omitempty"`
 	ID     int64  `json:"id"`
 	At     int64  `json:"at"`
 	Kind   int    `json:"kind"`
@@ -26,13 +27,15 @@ type noticeRow struct {
 	Path   string `json:"path"`
 }
 type noticePage struct {
-	Items  []noticeRow `json:"items"`
-	Ready  *noticeRow  `json:"ready,omitempty"`
-	Seen   int64       `json:"seen"`
-	Muted  int         `json:"muted"`
-	Unread int         `json:"unread"`
-	More   bool        `json:"more"`
-	Cursor string      `json:"cursor,omitempty"`
+	File      *noticeRow  `json:"file,omitempty"`
+	FilePrefs bool        `json:"filePrefs"`
+	Items     []noticeRow `json:"items"`
+	Ready     *noticeRow  `json:"ready,omitempty"`
+	Seen      int64       `json:"seen"`
+	Muted     int         `json:"muted"`
+	Unread    int         `json:"unread"`
+	More      bool        `json:"more"`
+	Cursor    string      `json:"cursor,omitempty"`
 }
 
 func initNotices(db *sql.DB) error {
@@ -50,12 +53,13 @@ CREATE TABLE IF NOT EXISTS ready_receipts(
 CREATE INDEX IF NOT EXISTS ready_expiry ON ready_receipts(at);
 CREATE TABLE IF NOT EXISTS notice_grants(login TEXT,space TEXT,since INTEGER NOT NULL,role TEXT NOT NULL,PRIMARY KEY(login,space));
 CREATE TABLE IF NOT EXISTS notice_prefs(login TEXT PRIMARY KEY,seen INTEGER DEFAULT 0,muted INTEGER DEFAULT 0);
+` + fileNoticeSQL + `
 CREATE TRIGGER IF NOT EXISTS notice_files AFTER UPDATE OF pending ON events
- WHEN OLD.pending=1 AND NEW.pending=0 AND NEW.action IN ('create','replace','mkdir','move','copy','delete','restore')
+ WHEN OLD.pending=1 AND NEW.pending=0 AND NEW.action IN ('replace','mkdir','move','copy','delete','restore')
  BEGIN
  INSERT INTO notices(at,kind,recipient,space,actor,title,detail,path)
  VALUES(NEW.at,1,'',NEW.space,NEW.username,
- NEW.username||' '||CASE NEW.action WHEN 'create' THEN 'добавил файл' WHEN 'mkdir' THEN 'создал папку'
+ NEW.username||' '||CASE NEW.action WHEN 'mkdir' THEN 'создал папку'
  WHEN 'replace' THEN 'обновил файл' WHEN 'delete' THEN 'удалил' WHEN 'move' THEN 'переместил'
  WHEN 'copy' THEN 'скопировал' ELSE 'восстановил' END,'',
  CASE WHEN NEW.dest='' THEN NEW.path ELSE NEW.dest END);
@@ -181,20 +185,28 @@ func loadNotices(db *sql.DB, cfg *memberConfig, user string, before int64) (noti
 }
 
 func readNoticePage(db *sql.DB, cfg *memberConfig, user string, before int64, compact bool, readyAfter int64) (noticePage, error) {
-	page := noticePage{Items: []noticeRow{}}
+	return readNoticeSummary(db, cfg, user, before, compact, readyAfter, -1)
+}
+func readNoticeSummary(db *sql.DB, cfg *memberConfig, user string, before int64, compact bool, readyAfter, fileAfter int64) (noticePage, error) {
+	page := noticePage{Items: []noticeRow{}, FilePrefs: true}
 	grants := cfg.users[user]
 	if len(grants) == 0 {
 		return page, denied
 	}
-	e := db.QueryRow("SELECT seen,muted FROM notice_prefs WHERE login=?", user).Scan(&page.Seen, &page.Muted)
-	if e != nil && e != sql.ErrNoRows {
+	seen, mask, direct, feed, e := loadNoticePrefs(db, user)
+	page.Seen, page.Muted = seen, mask
+	if e != nil {
 		return page, e
 	}
 	// Match current and durable grants. Only return the destination of cross-root moves.
 	filter := ` FROM notices n LEFT JOIN notice_grants g ON g.login=? AND g.space=n.space
  WHERE (n.recipient=? OR (n.recipient='' AND n.actor<>?)) AND (n.kind & ?)=0 AND n.at>=?
+ AND (n.kind<>64 OR n.id>?)
+ AND (n.kind<>128 OR (n.id>? AND NOT EXISTS(SELECT 1 FROM notices target
+ WHERE target.kind=64 AND target.recipient=? AND target.actor=n.actor AND target.space=n.space AND target.path=n.path
+ AND target.at BETWEEN n.at AND n.at+60000 AND target.id>g.since AND target.id>? AND (?&64)=0)))
  AND (n.space='' OR (n.id>g.since AND n.space IN (?` + strings.Repeat(",?", len(grants)-1) + `)))`
-	args := []any{user, user, user, page.Muted, time.Now().Add(-30 * 24 * time.Hour).UnixMilli()}
+	args := []any{user, user, user, page.Muted, time.Now().Add(-30 * 24 * time.Hour).UnixMilli(), direct, feed, user, direct, mask}
 	for id := range grants {
 		args = append(args, id)
 	}
@@ -206,14 +218,14 @@ func readNoticePage(db *sql.DB, cfg *memberConfig, user string, before int64, co
 	if compact {
 		limit = 1
 	}
-	selectRows := "SELECT n.id,n.at,n.kind,n.title,n.detail,n.path" + filter
+	selectRows := "SELECT n.id,n.at,n.kind,n.title,n.detail,n.path,CASE WHEN n.kind IN (64,128) THEN n.actor ELSE '' END" + filter
 	rows, e := db.Query(selectRows+" AND n.id<? ORDER BY n.id DESC LIMIT ?", append(args, before, limit+1)...)
 	if e != nil {
 		return page, e
 	}
 	for rows.Next() {
 		var x noticeRow
-		if e = rows.Scan(&x.ID, &x.At, &x.Kind, &x.Title, &x.Detail, &x.Path); e != nil {
+		if e = rows.Scan(&x.ID, &x.At, &x.Kind, &x.Title, &x.Detail, &x.Path, &x.Actor); e != nil {
 			rows.Close()
 			return page, e
 		}
@@ -221,13 +233,27 @@ func readNoticePage(db *sql.DB, cfg *memberConfig, user string, before int64, co
 			page.More = true
 			break
 		}
+		fileNoticeText(&x)
 		page.Items = append(page.Items, x)
 	}
 	if e = rows.Close(); e != nil {
 		return page, e
 	}
-	if e = rows.Err(); e != nil || !compact || readyAfter < 0 || len(page.Items) == 0 || page.Muted&readyNotice != 0 {
+	if e = rows.Err(); e != nil || !compact || len(page.Items) == 0 {
 		return page, e
+	}
+	if after := max(page.Seen, fileAfter); fileAfter >= 0 && page.Items[0].ID > after && mask&(fileDirect|fileFeed) != (fileDirect|fileFeed) {
+		var x noticeRow
+		e = db.QueryRow(selectRows+" AND n.kind IN (64,128) AND n.id>? AND n.id<=? ORDER BY n.id DESC LIMIT 1", append(args, after, page.Items[0].ID)...).Scan(&x.ID, &x.At, &x.Kind, &x.Title, &x.Detail, &x.Path, &x.Actor)
+		if e == nil {
+			fileNoticeText(&x)
+			page.File = &x
+		} else if e != sql.ErrNoRows {
+			return page, e
+		}
+	}
+	if readyAfter < 0 || page.Muted&readyNotice != 0 {
+		return page, nil
 	}
 	// A later file event can hide a ready notice from the one-item tray summary.
 	top := page.Items[0]
@@ -238,7 +264,7 @@ func readNoticePage(db *sql.DB, cfg *memberConfig, user string, before int64, co
 		} else if page.More {
 			var x noticeRow
 			e = db.QueryRow(selectRows+" AND n.recipient=? AND n.kind=? AND n.id>? AND n.id<? ORDER BY n.id DESC LIMIT 1",
-				append(args, user, readyNotice, after, top.ID)...).Scan(&x.ID, &x.At, &x.Kind, &x.Title, &x.Detail, &x.Path)
+				append(args, user, readyNotice, after, top.ID)...).Scan(&x.ID, &x.At, &x.Kind, &x.Title, &x.Detail, &x.Path, &x.Actor)
 			if e == nil {
 				page.Ready = &x
 			} else if e != sql.ErrNoRows {
@@ -275,10 +301,11 @@ func noticeAPI(w http.ResponseWriter, r *http.Request, c credentials, d map[stri
 			}
 		case "mute":
 			mask, e := strconv.Atoi(field(d, "mask"))
-			if e != nil || mask < 0 || mask > 63 {
+			if e != nil {
 				return bad
 			}
-			if _, e = noticeDB.Exec("INSERT INTO notice_prefs(login,muted) VALUES(?,?) ON CONFLICT(login) DO UPDATE SET muted=excluded.muted", c.u, mask); e != nil {
+			modern, _ := d["filePrefs"].(bool)
+			if e = saveNoticePrefs(c.u, mask, modern); e != nil {
 				return e
 			}
 		case "failed":
@@ -311,7 +338,14 @@ func noticeAPI(w http.ResponseWriter, r *http.Request, c credentials, d map[stri
 			return bad
 		}
 	}
-	out, e := readNoticePage(noticeDB, cfg, c.u, before, compact, readyAfter)
+	fileAfter := int64(-1)
+	if h := r.Header.Values("X-Space-File-After"); compact && len(h) != 0 {
+		fileAfter, e = strconv.ParseInt(h[0], 10, 64)
+		if len(h) != 1 || e != nil || fileAfter < 0 {
+			return bad
+		}
+	}
+	out, e := readNoticeSummary(noticeDB, cfg, c.u, before, compact, readyAfter, fileAfter)
 	if e != nil {
 		return e
 	}
@@ -319,6 +353,9 @@ func noticeAPI(w http.ResponseWriter, r *http.Request, c credentials, d map[stri
 	if english(r) {
 		for i := range out.Items {
 			translateNotice(&out.Items[i])
+		}
+		if out.File != nil {
+			translateNotice(out.File)
 		}
 		if out.Ready != nil {
 			translateNotice(out.Ready)

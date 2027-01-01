@@ -111,7 +111,7 @@ namespace SpaceDrive {
         readonly HashSet<string> silenced=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         static readonly string[] NoUsers=new string[0];
         static readonly ActivityEntry[] NoEntries=new ActivityEntry[0];
-        string muteFile,activityTarget;
+        string muteFile,activityTarget,noticeFile;
         ActivitySnapshot lastSeen;
         long rateStamp,bytesAt;
         string down="";
@@ -119,12 +119,12 @@ namespace SpaceDrive {
         void SetFeedEco(bool enabled){if(feed!=null)feed.SetEco(enabled);}
         internal void StartActivity(){
             LoadShortcuts();
-            lastSeen=null;activityTarget=null;silenced.Clear();
+            lastSeen=null;activityTarget=noticeFile=null;silenced.Clear();
             rateStamp=Stopwatch.GetTimestamp();bytesAt=TransferLimits.Download.Bytes;
             muteFile=p.Cache()+".muted";
             try{if(File.Exists(muteFile))foreach(string line in File.ReadAllLines(muteFile))silenced.Add(line);}catch(IOException){}catch(UnauthorizedAccessException){}
         }
-        internal void StopActivity(){shortcuts=null;lastSeen=null;activityTarget=null;down="";}
+        internal void StopActivity(){shortcuts=null;lastSeen=null;activityTarget=noticeFile=null;down="";}
         internal ActivityEntry[] Activity(){return lastSeen==null?NoEntries:lastSeen.Display;}
         internal string[] Online(){return lastSeen==null?NoUsers:lastSeen.Online;}
         internal bool Muted(string path){
@@ -150,8 +150,11 @@ namespace SpaceDrive {
         }
         internal bool OpenActivity(){
             var dir=activityTarget;
-            activityTarget=null;
-            if(dir==null||host==null||storage==null||storage.Offline)return false;
+            var file=noticeFile;
+            activityTarget=noticeFile=null;
+            if(host==null||storage==null||storage.Offline)return false;
+            if(file!=null){Locate(new ActivityEntry{Path=file,Action="create"},true);return true;}
+            if(dir==null)return false;
             if(!Directory.Exists(dir))return false;
             Program.Open(dir);return true;
         }
@@ -184,20 +187,20 @@ namespace SpaceDrive {
         }
         void PollActivity(){
             var snapshot=feed==null?null:feed.Latest;
-            if(storage==null||storage.Offline||snapshot==null){lastSeen=null;activityTarget=null;return;}
+            if(storage==null||storage.Offline||snapshot==null){lastSeen=null;activityTarget=noticeFile=null;return;}
             var previous=lastSeen;
             if(previous==snapshot)return;
             lastSeen=snapshot;
             if(previous==null||previous.Policy!=snapshot.Policy){
                 if(previous!=null){StopInbox();StartInbox();}
-                activityTarget=null;return;
+                activityTarget=noticeFile=null;return;
             }
             if(snapshot.Items.Length==0||previous.Items.Length!=0&&snapshot.Items[0].Seq==previous.Items[0].Seq)return;
+            if(notices==null||(notices.muted&1)!=0)return;
             if(NotifyWatched(previous,snapshot))return;
-            if(notices!=null&&(notices.muted&1)!=0)return;
             if(DateTime.UtcNow<toastAfter||editing)return;
             long last=previous.Items.Length==0?0:previous.Items[0].Seq;
-            var hits=snapshot.Items.Where(item=>item.Seq>last&&item.User!=p.username&&!Muted(item.Path)).ToArray();
+            var hits=snapshot.Items.Where(item=>item.Seq>last&&item.User!=p.username&&!Muted(item.Path)&&notices.ActivityAlert(item,false)).ToArray();
             if(hits.Length==0)return;
             var first=hits[0];
             string shown=fs.View.Show(String.IsNullOrEmpty(first.To)?first.Path:first.To).Replace('/','\\');
@@ -206,8 +209,8 @@ namespace SpaceDrive {
             if(hits.Length>1)label+=Lang.T(" · ещё ", " · more ")+(hits.Length-1);
             Note("Space · "+shown.TrimStart('\\').Split('\\')[0],label);
             try{activityTarget=Path.GetDirectoryName(path);}
-            catch(ArgumentException){activityTarget=null;}
-            catch(IOException){activityTarget=null;}
+            catch(ArgumentException){activityTarget=noticeFile=null;}
+            catch(IOException){activityTarget=noticeFile=null;}
             toastAfter=DateTime.UtcNow.AddSeconds(4);
         }
     }

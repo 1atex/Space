@@ -91,7 +91,7 @@ namespace SpaceDrive {
 
     internal sealed partial class Dashboard {
         bool SwitchBusy(){
-            return starting||exiting||Updater.Trial||checking!=null||sharing||SendingBusy||
+            return starting||exiting||MovingFiles||Updater.Trial||checking!=null||sharing||SendingBusy||
                 (transfers!=null&&!transfers.IsDisposed&&transfers.PowerArmed)||
                 (storage!=null&&storage.Busy)||(lan!=null&&lan.Active)||(offline!=null&&offline.Busy);
         }

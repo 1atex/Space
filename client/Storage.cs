@@ -13,6 +13,7 @@ namespace SpaceDrive
         private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
         private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
         private readonly Dav dav;
+        internal Dav MigrationClient { get { return dav; } }
         private readonly string cache;
         private readonly object gate = new object();
         private readonly Dictionary<string, Pending> pending = new Dictionary<string, Pending>(Names);

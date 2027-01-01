@@ -39,6 +39,25 @@ namespace SpaceDrive {
             var saved=ProfileList.Read(file,b);
             Check(saved.Count==2&&saved[0]==b&&ProfileList.Same(saved[1],a)&&!saved[1].owner,"restoring active and untrusted roles");
             Check(Program.Reveal(saved[1].secret)=="test-mira"&&!Encoding.UTF8.GetString(File.ReadAllBytes(file)).Contains(a.server),"encrypted records");
+            using(var local=new OfflineStore(file+".cache",null)){
+                var shortcuts=Shortcuts.Load(file+".favorites");
+                shortcuts.Toggle("/Film/Демо");
+                var prefs=PortableProfileData.Capture(b,local,shortcuts,saved.ToArray());
+                var output=file+".space.json";
+                prefs.Write(output);
+                var doc=File.ReadAllText(output);
+                Check(!doc.Contains(a.secret)&&!doc.Contains(b.secret)&&!doc.Contains("test-alex")&&!doc.Contains("secret")&&!doc.Contains("owner"),"settings leak");
+                var back=PortableProfileData.Read(output);
+                Check(back.Accounts[0].Matches(b)&&back.Accounts[1].Matches(a)&&back.Favorites[0]=="/Film/Демо","preferences round trip");
+                if(images!=null){
+                    Capture(new PortableProfilePicker(back),images,"import-settings");
+                    Capture(new ProfileTransferWindow(b,local,shortcuts,delegate{}),images,"settings-transfer");
+                }
+                foreach(var invalid in new[]{doc.Replace(b.server,"https://wrong.invalid"),doc.Replace("/Film/Демо","/Film/../bad"),doc.Replace("space-preferences/1","space-preferences/2")}){
+                    File.WriteAllText(output,invalid);
+                    try{PortableProfileData.Read(output);throw new Exception("accepted invalid settings");}catch(InvalidDataException){}
+                }
+            }
             ProfileList.Save(file,saved,c);
             saved=ProfileList.Read(file,c);
             Check(saved.Count==3&&saved[0]==c,"new login");

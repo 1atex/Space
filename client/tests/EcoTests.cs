@@ -21,6 +21,16 @@ namespace SpaceDrive
             Check(!eco.TrySleep(unchecked(start + 60000), release) && attempts == 1);
             Check(eco.TrySleep(unchecked(start + 61200), release));
             Check(eco.Sleeping && !eco.TrySleep(0, release) && attempts == 2);
+            int checks=0;
+            Func<long> high=()=>{checks++;return 31000000L;};
+            int sleep=unchecked(start+61200);
+            Check(!eco.Recheck(sleep+59999,high)&&checks==0);
+            Check(!eco.Recheck(sleep+60000,high)&&checks==1);
+            Check(!eco.Recheck(sleep+120000,()=>12000000));
+            Check(!eco.Recheck(sleep+180000,high));
+            Check(eco.Recheck(sleep+240000,high));
+            Check(!eco.Recheck(sleep+300000,high)&&!eco.Recheck(sleep+360000,high));
+            Check(eco.Recheck(sleep+840000,high));
             Check(eco.Wake(1000) && !eco.Sleeping);
             Check(!eco.Wake(3000) && !eco.TrySleep(62000, release));
             Check(eco.SetEnabled(false) && !eco.TrySleep(64000, release));

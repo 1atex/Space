@@ -34,6 +34,13 @@ namespace SpaceDrive {
                         return;
                     case ExplorerBridge.Verb.Favorite:ToggleFavorite(path);return;
                     case ExplorerBridge.Verb.Watch:ShowWatches(path,folder);return;
+                    case ExplorerBridge.Verb.NotifyFile:
+                        if(folder||storage.Offline||!storage.CanWrite(path))return;
+                        if(storage.LinkState(path)!=1){
+                            Note("Space",Lang.T("Дождитесь загрузки файла и повторите.", "Wait for the upload to finish and try again."));
+                            ShowTransfers();
+                        }else Go("send-file",path);
+                        return;
                     case ExplorerBridge.Verb.NotifyReady:if(folder)QueueReadyFolder(path);return;
                     case ExplorerBridge.Verb.Versions:ShowVersions(path);return;
                     case ExplorerBridge.Verb.Create:Go("shared-create");return;

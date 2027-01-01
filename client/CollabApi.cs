@@ -16,7 +16,11 @@ namespace SpaceDrive {
             if(noticeCursor!=null){
                 request.Headers["X-Space-Compact"]="1";
                 request.Headers["X-Space-Notice-Cursor"]=noticeCursor;
-                if(readyAfter>=0)request.Headers["X-Space-Ready-After"]=readyAfter.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if(readyAfter>=0){
+                    var after=readyAfter.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    request.Headers["X-Space-Ready-After"]=after;
+                    request.Headers["X-Space-File-After"]=after;
+                }
             }
             request.Headers[HttpRequestHeader.Authorization]="Basic "+Convert.ToBase64String(
                 Encoding.UTF8.GetBytes(p.username+":"+Program.Reveal(p.secret)));

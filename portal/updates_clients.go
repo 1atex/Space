@@ -21,6 +21,7 @@ const maxInstallations = 8192
 const maxPerMember = 32
 
 type clientVersion struct {
+	MountedAt   int64  `json:"mountedAt,omitempty"`
 	Version     string `json:"version"`
 	LastSeen    int64  `json:"lastSeen"`
 	UpdateState string `json:"updateState,omitempty"`
@@ -74,6 +75,12 @@ func (s *clientRegistry) open(now time.Time) error {
 		if e == nil && columns == 0 {
 			_, e = db.Exec("ALTER TABLE clients ADD COLUMN update_state TEXT NOT NULL DEFAULT ''")
 		}
+		if e == nil {
+			e = db.QueryRow("SELECT count(*) FROM pragma_table_info('clients') WHERE name='mounted_at'").Scan(&columns)
+			if e == nil && columns == 0 {
+				_, e = db.Exec("ALTER TABLE clients ADD COLUMN mounted_at INTEGER NOT NULL DEFAULT 0")
+			}
+		}
 		if e != nil {
 			db.Close()
 			return e
@@ -116,12 +123,16 @@ func (s *clientRegistry) observe(user string, h http.Header, now time.Time) bool
 	}
 	var old clientVersion
 	state := updateState(h)
-	err := s.db.QueryRow("SELECT version,last_seen,update_state FROM clients WHERE username=? AND device=?", user, digest[:]).Scan(&old.Version, &old.LastSeen, &old.UpdateState)
+	err := s.db.QueryRow("SELECT version,last_seen,update_state,mounted_at FROM clients WHERE username=? AND device=?", user, digest[:]).Scan(&old.Version, &old.LastSeen, &old.UpdateState, &old.MountedAt)
 	fresh := err == sql.ErrNoRows
 	if !fresh && err != nil {
 		return false
 	}
-	if !fresh && old.Version == version && old.UpdateState == state && now.UnixMilli()-old.LastSeen < heartbeat.Milliseconds() {
+	mounted := old.MountedAt
+	if len(h.Values("X-Space-Mounted")) == 1 && h.Get("X-Space-Mounted") == "1" {
+		mounted = now.UnixMilli()
+	}
+	if mounted-old.MountedAt < heartbeat.Milliseconds() && !fresh && old.Version == version && old.UpdateState == state && now.UnixMilli()-old.LastSeen < heartbeat.Milliseconds() {
 		return false
 	}
 	// Bound new IDs, spoofed version churn, and aggregate writes per minute.
@@ -146,9 +157,9 @@ func (s *clientRegistry) observe(user string, h http.Header, now time.Time) bool
 			return false
 		}
 	}
-	_, err = tx.Exec("INSERT INTO clients(username,device,version,last_seen,update_state) VALUES (?,?,?,?,?) "+
-		"ON CONFLICT(username,device) DO UPDATE SET version=excluded.version,last_seen=excluded.last_seen,update_state=excluded.update_state",
-		user, digest[:], version, now.UnixMilli(), state)
+	_, err = tx.Exec("INSERT INTO clients(username,device,version,last_seen,update_state,mounted_at) VALUES (?,?,?,?,?,?) "+
+		"ON CONFLICT(username,device) DO UPDATE SET version=excluded.version,last_seen=excluded.last_seen,update_state=excluded.update_state,mounted_at=excluded.mounted_at",
+		user, digest[:], version, now.UnixMilli(), state, mounted)
 	// Do not wake every connected drive for a private state transition.
 	return err == nil && tx.Commit() == nil && (fresh || old.Version != version)
 }
@@ -164,7 +175,7 @@ func (s *clientRegistry) versions(now time.Time) map[string][]clientVersion {
 	if s.open(now) != nil {
 		return nil
 	}
-	rows, e := s.db.Query("SELECT username,version,last_seen,update_state FROM clients WHERE last_seen>? ORDER BY last_seen DESC,version,device LIMIT ?", now.Add(-retention).UnixMilli(), maxInstallations)
+	rows, e := s.db.Query("SELECT username,version,last_seen,update_state,mounted_at FROM clients WHERE last_seen>? ORDER BY last_seen DESC,version,device LIMIT ?", now.Add(-retention).UnixMilli(), maxInstallations)
 	if e != nil {
 		return nil
 	}
@@ -173,7 +184,7 @@ func (s *clientRegistry) versions(now time.Time) map[string][]clientVersion {
 	for rows.Next() {
 		var username string
 		var c clientVersion
-		if rows.Scan(&username, &c.Version, &c.LastSeen, &c.UpdateState) != nil {
+		if rows.Scan(&username, &c.Version, &c.LastSeen, &c.UpdateState, &c.MountedAt) != nil {
 			return nil
 		}
 		if now.UnixMilli()-c.LastSeen > (2 * heartbeat).Milliseconds() {

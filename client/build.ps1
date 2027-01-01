@@ -13,7 +13,7 @@ if(!$Installer){
 $Installer=(Resolve-Path -LiteralPath $Installer).Path
 if((Get-FileHash $Installer).Hash -ne '36ce01f9eedbbe6842b7fb4bedc79d7d4f71983e8aceb6877b46a07b331c7e19' -or
    (Get-AuthenticodeSignature $Installer).Status -ne 'Valid'){throw 'Invalid WinFsp installer.'}
-$build=@('/nologo','/target:winexe','/optimize+','/platform:x86','/codepage:65001',"/out:$Output","/r:$ref",'/r:System.Web.Extensions.dll','/r:System.Security.dll','/r:System.Xml.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:Microsoft.CSharp.dll',"/win32manifest:$PSScriptRoot\app.manifest","/win32icon:$PSScriptRoot\space.ico","/resource:$Installer,winfsp.msi")
+$build=@('/nologo','/target:winexe','/optimize+','/platform:x86','/codepage:65001',"/out:$Output","/r:$ref",'/r:System.Web.Extensions.dll','/r:System.Security.dll','/r:System.Xml.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:Microsoft.CSharp.dll',"/win32manifest:$PSScriptRoot\app.manifest","/win32icon:$PSScriptRoot\space.ico","/resource:$Installer,winfsp.msi")
 $file=$null
 $native=Join-Path (Split-Path -Parent $Output) ([IO.Path]::GetRandomFileName()+'.dll')
 try {
