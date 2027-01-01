@@ -14,9 +14,9 @@ using System.Web.Script.Serialization;
 using Microsoft.Win32;
 
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly: AssemblyTitle("Space")]
-[assembly: AssemblyProduct("Space Drive")]
-[assembly: AssemblyVersion("0.16.0.0")]
+[assembly: AssemblyTitle("Veldisk")]
+[assembly: AssemblyProduct("Veldisk Drive")]
+[assembly: AssemblyVersion("0.17.0.0")]
 
 namespace SpaceDrive {
     internal class Profile {
@@ -36,7 +36,7 @@ namespace SpaceDrive {
         public void Validate() {
             AccountApi.Validate(server,username);
             if(capacityBytes<=0 || String.IsNullOrWhiteSpace(secret))
-                throw new InvalidDataException(Lang.T("Не удалось прочитать сохранённый профиль Space.", "Could not read the saved Space profile."));
+                throw new InvalidDataException(Lang.T("Не удалось прочитать сохранённый профиль Veldisk.", "Could not read the saved Veldisk profile."));
             drive=(drive??"").Trim().ToUpperInvariant();
             if(drive!="" && (drive.Length!=1 || drive[0]<'D' || drive[0]>'Z')) throw new InvalidDataException(Lang.T("Буква диска должна быть от D до Z.", "Choose a drive letter from D to Z."));
         }
@@ -49,7 +49,11 @@ namespace SpaceDrive {
         internal static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SpaceDrive");
         internal static readonly string Exe=Path.Combine(Root,"Space.exe");
         internal static readonly string State=Path.Combine(Root,"profile.json");
-        internal static readonly string Link=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Space.lnk");
+        internal static readonly string Link=ShortcutPath(Environment.GetFolderPath(Environment.SpecialFolder.Programs));
+        internal static string ShortcutPath(string programs) {
+            var legacy=Path.Combine(programs,"Space.lnk");
+            return File.Exists(legacy)?legacy:Path.Combine(programs,"Veldisk.lnk");
+        }
         internal static readonly string Driver=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),"WinFsp","bin","winfsp-msil.dll");
         internal static readonly JavaScriptSerializer Json=new JavaScriptSerializer();
         internal static bool Quiet;
@@ -87,9 +91,13 @@ namespace SpaceDrive {
                 object shell=Activator.CreateInstance(t),link=null;
                 try{
                     link=t.InvokeMember("CreateShortcut",BindingFlags.InvokeMethod,null,shell,new object[]{Link});
+                    if(File.Exists(Link)){
+                        var target=(string)link.GetType().InvokeMember("TargetPath",BindingFlags.GetProperty,null,link,null);
+                        if(!String.Equals(target,Exe,StringComparison.OrdinalIgnoreCase))return;
+                    }
                     Action<string,string> set=(name,value)=>link.GetType().InvokeMember(name,BindingFlags.SetProperty,null,link,new object[]{value});
                     set("TargetPath",Exe);set("IconLocation",Exe+",0");set("WorkingDirectory",Root);
-                    set("Description",Lang.T("Открыть панель диска Space", "Open Space drive panel"));
+                    set("Description",Lang.T("Открыть панель диска Veldisk", "Open Veldisk drive panel"));
                     link.GetType().InvokeMember("Save",BindingFlags.InvokeMethod,null,link,null);
                 }finally{
                     if(link!=null)System.Runtime.InteropServices.Marshal.ReleaseComObject(link);
@@ -122,7 +130,7 @@ namespace SpaceDrive {
                 using(Process.Start(new ProcessStartInfo(target){UseShellExecute=true,WindowStyle=ProcessWindowStyle.Normal})){}
                 return true;
             }
-            catch(Exception e){ MessageBox.Show(e.Message,"Space");return false; }
+            catch(Exception e){ MessageBox.Show(e.Message,"Veldisk");return false; }
         }
         [STAThread] static void Main(string[] args) {
             Lang.Load(Root);
@@ -146,7 +154,7 @@ namespace SpaceDrive {
                 BrowserRequested=true;
             }
             try{if(Updater.HandleArgs(args))return;}
-            catch(Exception e){if(!Quiet)MessageBox.Show(e.Message,"Space");return;}
+            catch(Exception e){if(!Quiet)MessageBox.Show(e.Message,"Veldisk");return;}
             bool first;
             using(var mutex=new Mutex(true,@"Local\SpaceDrive-user-panel",out first)) {
                 if(!first){if(!Quiet)try{using(var ev=EventWaitHandle.OpenExisting(@"Local\SpaceDrive-open"))ev.Set();}catch{}return;}
@@ -162,7 +170,7 @@ namespace SpaceDrive {
                         Version current=null;
                         try {current=AssemblyName.GetAssemblyName(Exe).Version;}catch(BadImageFormatException){}
                         if(current!=null && current>Assembly.GetExecutingAssembly().GetName().Version)
-                            throw new IOException(Lang.T("На компьютере уже установлена более новая версия Space. Откройте её из меню «Пуск».", "A newer Space version is already installed. Open it from the Start menu."));
+                            throw new IOException(Lang.T("На компьютере уже установлена более новая версия Veldisk. Откройте её из меню «Пуск».", "A newer Veldisk version is already installed. Open it from the Start menu."));
                     }
                     bool installed=File.Exists(State);
                     if(Updater.Trial && (!installed || !File.Exists(Driver)))return;
@@ -183,7 +191,7 @@ namespace SpaceDrive {
                         p.Validate();
                         Save(p);
                         if(!installed&&Lang.English!=initialEnglish&&!Lang.Save(Root,Lang.English))
-                            MessageBox.Show(Lang.T("Не удалось сохранить язык.","Could not save your language."),"Space");
+                            MessageBox.Show(Lang.T("Не удалось сохранить язык.","Could not save your language."),"Veldisk");
                     }
                     if(!local){
                         string stage=Path.Combine(Root,"setup-"+Guid.NewGuid().ToString("N")+".tmp");
@@ -199,7 +207,7 @@ namespace SpaceDrive {
                 }catch(Exception e){
                     Directory.CreateDirectory(Root);
                     File.WriteAllText(Path.Combine(Root,"startup-error.txt"),DateTime.Now.ToString("s")+" "+e.GetType().Name+" "+e.Message);
-                    if(!Quiet)MessageBox.Show(e.Message,"Space",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                    if(!Quiet)MessageBox.Show(e.Message,"Veldisk",MessageBoxButtons.OK,MessageBoxIcon.Warning);
                 }
             }
         }

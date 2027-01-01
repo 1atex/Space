@@ -1,7 +1,7 @@
 {
   "id": "/space/",
-  "name": "Space",
-  "short_name": "Space",
+  "name": "Veldisk",
+  "short_name": "Veldisk",
   "start_url": "/space/",
   "scope": "/space/",
   "display": "standalone",

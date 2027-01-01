@@ -16,7 +16,8 @@ namespace SpaceDrive
         internal Dav MigrationClient { get { return dav; } }
         private readonly string cache;
         private readonly object gate = new object();
-        private readonly Dictionary<string, Pending> pending = new Dictionary<string, Pending>(Names);
+        private bool largeQueue;
+        private Dictionary<string, Pending> pending = new Dictionary<string, Pending>(Names);
         // Editors frequently close the original and save through a temporary
         // file. Retain the last version actually read, even after invalidation.
         private readonly Dictionary<string,string> observed=new Dictionary<string,string>(Names);
@@ -127,6 +128,7 @@ namespace SpaceDrive
         private void UpdateStatus()
         {
             countPending = pending.Count;
+            if (countPending >= 1024) largeQueue = true;
             string message = recovery;
             long total = 0;
             if(policy==null){foreach(long n in totals.Values) total+=n;}

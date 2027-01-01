@@ -18,7 +18,7 @@ namespace SpaceDrive {
         internal static void Register(){
             try {
                 using(var root=Registry.CurrentUser.CreateSubKey(@"Software\Classes\space-drive")){
-                    root.SetValue("","URL:Space Drive");
+                    root.SetValue("","URL:Veldisk Drive");
                     root.SetValue("URL Protocol","");
                     using(var key=root.CreateSubKey(@"shell\open\command"))
                         key.SetValue("","\""+Program.Exe+"\" --from-browser \"%1\"");

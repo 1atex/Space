@@ -66,7 +66,7 @@ window.GroupsUI=(()=>{
   if(me!==owner||!me?.owner)return
   devices=data.items
   const lines=devices.map((v,i)=>'<div class="grp-line">'+icon('monitor')+'<span>'+esc(v.username)+' · '+esc(v.id.slice(0,8))+
-   '<small>'+tr('Подключён')+' '+stamp(v.created)+'</small><small>'+(v.lastSeen?'Space '+esc(v.version)+' · '+stamp(v.lastSeen):tr('Нет данных о последней связи'))+'</small></span>'+
+   '<small>'+tr('Подключён')+' '+stamp(v.created)+'</small><small>'+(v.lastSeen?'Veldisk '+esc(v.version)+' · '+stamp(v.lastSeen):tr('Нет данных о последней связи'))+'</small></span>'+
    act('grp-revoke:'+i,'x',tr('Отключить устройство'))+'</div>').join('')
   modal(tr('Устройства ·')+' '+devices.length,notice(tr('Здесь показаны ПК, подключённые через браузер. Отзыв остановит новые обращения с выбранного устройства. Скачанные файлы останутся на ПК.'))+
    (devices.length?'<input id="grp-filter" type="search" placeholder="'+tr('Логин или код устройства')+'" aria-label="'+tr('Фильтр устройств')+'"><div class="grp-machines">'+lines+'<p class="muted" hidden>'+tr('Ничего не найдено')+'</p></div>':notice(tr('Пока нет подключённых устройств.'))))

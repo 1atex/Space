@@ -81,7 +81,7 @@ namespace SpaceDrive {
         protected static Font Type(float size,bool strong=false) {return new Font(strong?"Segoe UI Semibold":"Segoe UI",size,GraphicsUnit.Point);}
         protected Surface(int h) {
             Font=Type(10); AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-            Text="Space";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            Text="Veldisk";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             BackColor=surface;ForeColor=ink;ClientSize=new Size(448,h);
             StartPosition=FormStartPosition.CenterScreen; FormBorderStyle=FormBorderStyle.FixedSingle;
             MaximizeBox=false;DoubleBuffered=true;
@@ -92,11 +92,11 @@ namespace SpaceDrive {
                 using(var pen=new Pen(divider))e.Graphics.DrawLine(pen,26*s,top.Height-1,top.Width-26*s,top.Height-1);
             };
             Controls.Add(top);
-            var title=LabelAt("Space",63,10,110,42,14,true);title.Parent=top;
+            var title=LabelAt("Veldisk",63,10,110,42,14,true);title.Parent=top;
             var about=new LinkLabel{Bounds=new Rectangle(185,19,235,26),Text=Lang.T("О приложении  ↗", "About  ↗"),
                 TextAlign=ContentAlignment.MiddleRight,LinkColor=accent,Font=Type(9.5f),LinkBehavior=LinkBehavior.HoverUnderline};
             about.LinkClicked+=delegate{
-                if(MessageBox.Show("Space "+Installation.Version+Lang.T("   ·   MIT\r\n\r\nWinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos\r\nWinFsp 2.2   ·   GPLv3 с исключением для FLOSS\r\nhttps://github.com/winfsp/winfsp\r\n\r\nОткрыть страницу WinFsp?", "   ·   MIT\r\n\r\nWinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos\r\nWinFsp 2.2   ·   GPLv3 with FLOSS exception\r\nhttps://github.com/winfsp/winfsp\r\n\r\nOpen the WinFsp website?"),Lang.T("О приложении", "About"),MessageBoxButtons.YesNo)==DialogResult.Yes) Program.Open("https://github.com/winfsp/winfsp");
+                if(MessageBox.Show("Veldisk "+Installation.Version+Lang.T("   ·   MIT\r\n\r\nWinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos\r\nWinFsp 2.2   ·   GPLv3 с исключением для FLOSS\r\nhttps://github.com/winfsp/winfsp\r\n\r\nОткрыть страницу WinFsp?", "   ·   MIT\r\n\r\nWinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos\r\nWinFsp 2.2   ·   GPLv3 with FLOSS exception\r\nhttps://github.com/winfsp/winfsp\r\n\r\nOpen the WinFsp website?"),Lang.T("О приложении", "About"),MessageBoxButtons.YesNo)==DialogResult.Yes) Program.Open("https://github.com/winfsp/winfsp");
             };top.Controls.Add(about);
             Backdrop.Attach(this);
         }
@@ -178,7 +178,7 @@ namespace SpaceDrive {
         public Welcome(Profile p, bool change=false,bool another=false,bool allowLanguage=false):base(441){
             if(!change&&!another)p.drive=Letter(p.drive);
             LabelAt(change?Lang.T("Войти заново", "Sign in again"):another?Lang.T("Новое подключение", "New connection"):Lang.T("Подключить диск ", "Connect drive ")+p.drive+":",24,105,allowLanguage?296:407,38,18,true);
-            var server=Input(change?Lang.T("Сервер", "Server"):Lang.T("Адрес сервера или ссылка Space", "Server address or Space link"),p.server,150,change,false);
+            var server=Input(change?Lang.T("Сервер", "Server"):Lang.T("Адрес сервера или ссылка Veldisk", "Server address or Veldisk link"),p.server,150,change,false);
             server.MaxLength=4096;
             var credentials=new List<Control>();
             var login=Input(Lang.T("Логин", "Username"),p.username,223,change,false,credentials);
@@ -221,7 +221,7 @@ namespace SpaceDrive {
                     if(!submit.Enabled&&attempt==null)return;
                     if(!change)Lang.SwitchForSession();
                     else if(!Lang.Save(Program.Root,!Lang.English)){
-                        MessageBox.Show(Lang.T("Не удалось сохранить язык.","Could not save your language."),"Space");
+                        MessageBox.Show(Lang.T("Не удалось сохранить язык.","Could not save your language."),"Veldisk");
                         return;
                     }
                     p.server=server.Text;
@@ -262,7 +262,7 @@ namespace SpaceDrive {
                 info.ForeColor=muted;
                 info.Text=!File.Exists(Program.Driver)?Lang.T("Windows попросит разрешить установку драйвера WinFsp.", "Windows will ask for permission to install WinFsp."):
                     change?Lang.T("Войдите под тем же логином. Изменится только способ входа на этом компьютере.", "Use the same account. Only the sign-in method on this PC will change."):
-                    another?Lang.T("После входа Space переподключит диск. Можно вернуться через меню «Серверы и аккаунты».", "Space will reconnect the drive. Switch back in Servers and accounts."):Lang.T("Диск будет подключаться при входе в Windows.", "Space will connect the drive when you sign in to Windows.");
+                    another?Lang.T("После входа Veldisk переподключит диск. Можно вернуться через меню «Серверы и аккаунты».", "Veldisk will reconnect the drive. Switch back in Servers and accounts."):Lang.T("Диск будет подключаться при входе в Windows.", "Veldisk will connect the drive when you sign in to Windows.");
             };
             show();
             importSettings.LinkClicked+=delegate{
@@ -381,14 +381,14 @@ namespace SpaceDrive {
         readonly Timer timer=new Timer{Interval=400};
         bool exiting,starting,firstOpen,wasBusy,editing;
         DateTime trimAfter=DateTime.UtcNow.AddSeconds(25);
-        string mountedHint;
+        string mountedHint,ecoHintRu,ecoHintEn;
         DateTime retry=DateTime.MinValue;
         string warning="";
         internal Dashboard(Profile profile,bool showDisk){
             TransferLimits.Load(Program.Root);
             p=profile;firstOpen=showDisk;
             Installation.UpdateState=Updater.ForServer(p.server)?"idle":"manual";
-            tray=new NotifyIcon{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),Text="Space",Visible=true};
+            tray=new NotifyIcon{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),Text="Veldisk",Visible=true};
             tray.MouseClick+=delegate(object sender,MouseEventArgs e){
                 if(e.Button==MouseButtons.Left)ShowPanel();
                 if(e.Button==MouseButtons.Right)ShowOptions();
@@ -442,7 +442,7 @@ namespace SpaceDrive {
             menu=Artwork.Menu();
             menu.Items.Add(Lang.T("Открыть диск", "Open drive"),null,delegate{Explore();});
             menu.Items.Add(Lang.T("Управление папками", "Manage folders"),null,delegate{Go("shared-manage");});
-            menu.Items.Add(Lang.T("Space Drop · Отправить файл", "Space Drop · Send file"),null,delegate{ShowSend(null);}).Enabled=host!=null;
+            menu.Items.Add(Lang.T("Veldisk Drop · Отправить файл", "Veldisk Drop · Send file"),null,delegate{ShowSend(null);}).Enabled=host!=null;
             menu.Items.Add(Lang.T("Центр уведомлений", "Notification center"),null,delegate{ShowInbox();}).Enabled=host!=null;
             menu.Items.Add(Lang.T("Значки статуса в Проводнике", "File status icons in Explorer"),null,delegate{OverlaySetup.Choose();});
             AddFavoriteMenu(menu);
@@ -450,6 +450,7 @@ namespace SpaceDrive {
             menu.Items.Add(Lang.T("Поиск по диску", "Search drive"),null,delegate{SearchDisk();}).Enabled=host!=null&&!storage.Offline;
             menu.Items.Add(Lang.T("Передачи", "Transfers"),null,delegate{ShowTransfers();});
             menu.Items.Add(MigrationPanel.Title,null,delegate{ShowMigration();}).Enabled=host!=null;
+            if(p.owner)menu.Items.Add(MigrationPanel.BackupTitle,null,delegate{ShowServerBackups();});
             menu.Items.Add(Lang.T("Скорость и кеш", "Speed and cache"),null,delegate{ShowLimits();});
             menu.Items.Add(Lang.T("Кеш на диске", "Disk cache"),null,delegate{CacheSettings();}).Enabled=host!=null;
             menu.Items.Add(Lang.T("Офлайн и локальная сеть", "Offline and local network"),null,delegate{ShowOffline();}).Enabled=host!=null;
@@ -512,7 +513,7 @@ namespace SpaceDrive {
         void AddPassword(string name,string blob){
             passwords.DropDownItems.Add(name,null,delegate{
                 try {Clipboard.SetText(Program.Reveal(blob));Note(Lang.T("Пароль скопирован", "Password copied"),Lang.T("После использования очистите буфер обмена.", "Clear the clipboard after use."));}
-                catch{MessageBox.Show(Lang.T("Не удалось скопировать пароль.", "Could not copy the password."),"Space");}
+                catch{MessageBox.Show(Lang.T("Не удалось скопировать пароль.", "Could not copy the password."),"Veldisk");}
             });
         }
         void Login(){
@@ -602,13 +603,13 @@ namespace SpaceDrive {
         void ExitDrive(){
             if(MovingFiles){
                 ShowMigration();
-                Note("Space",Lang.T("Остановите перенос или дождитесь его окончания.", "Stop the transfer or wait for it to finish."));
+                Note("Veldisk",Lang.T("Остановите перенос или дождитесь его окончания.", "Stop the transfer or wait for it to finish."));
                 return;
             }
-            if(SendingBusy&&MessageBox.Show(Lang.T("Сейчас работает Space Drop. Прервать отправку и выйти?", "Space Drop is active. Interrupt the upload and quit?"),"Space",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            if(SendingBusy&&MessageBox.Show(Lang.T("Сейчас работает Veldisk Drop. Прервать отправку и выйти?", "Veldisk Drop is active. Interrupt the upload and quit?"),"Veldisk",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             if(storage!=null && storage.Busy){
-                if(!storage.Paused&&String.IsNullOrEmpty(storage.Error)){Note(Lang.T("Есть неотправленные файлы", "Pending uploads"),Lang.T("Откройте Space и дождитесь завершения.", "Open Space and wait for uploads to finish."));ShowPanel();return;}
-                if(MessageBox.Show(Lang.T("На диске остались неотправленные изменения. Закройте открытые файлы. Готовые файлы останутся в очереди до следующего запуска. Выйти?", "The drive has changes waiting to upload. Close open files first. Pending files will remain queued until you start Space again. Quit?"),"Space",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                if(!storage.Paused&&String.IsNullOrEmpty(storage.Error)){Note(Lang.T("Есть неотправленные файлы", "Pending uploads"),Lang.T("Откройте Veldisk и дождитесь завершения.", "Open Veldisk and wait for uploads to finish."));ShowPanel();return;}
+                if(MessageBox.Show(Lang.T("На диске остались неотправленные изменения. Закройте открытые файлы. Готовые файлы останутся в очереди до следующего запуска. Выйти?", "The drive has changes waiting to upload. Close open files first. Pending files will remain queued until you start Veldisk again. Quit?"),"Veldisk",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             }
             exiting=true;ExitThread();
         }
@@ -660,9 +661,9 @@ namespace SpaceDrive {
             if(wasBusy && !busy && err.Length==0)Note(Lang.T("Очередь пуста", "Queue empty"),Lang.T("Обработка файлов завершена.", "File processing complete."));
             if(err.Length>0 && err!=warning)Note(Lang.T("Проверьте передачу", "Check transfer"),err);
             warning=err;wasBusy=busy;
-            string hint=storage.Offline?Lang.T("Space · Без сети · Только чтение", "Space · Offline · Read-only"):busy?"Space · "+storage.Status:eco.Sleeping?mountedHint+Lang.T(" · Экономичный режим", " · Eco mode"):mountedHint;
-            if(busy&&!storage.Offline&&!storage.Paused&&err.Length==0&&readyProgress!=null)hint="Space · "+readyProgress;
-            if(MovingFiles&&!busy&&!storage.Offline)hint="Space · "+migration.Status;
+            string hint=storage.Offline?Lang.T("Veldisk · Без сети · Только чтение", "Veldisk · Offline · Read-only"):busy?"Veldisk · "+storage.Status:eco.Sleeping?Lang.T(ecoHintRu,ecoHintEn):mountedHint;
+            if(busy&&!storage.Offline&&!storage.Paused&&err.Length==0&&readyProgress!=null)hint="Veldisk · "+readyProgress;
+            if(MovingFiles&&!busy&&!storage.Offline)hint="Veldisk · "+migration.Status;
             if(hint.Length>62)hint=hint.Substring(0,62);
             if(tray.Text!=hint)tray.Text=hint;
             UpdatePanel();
@@ -713,13 +714,15 @@ namespace SpaceDrive {
                 int rc=host.Mount(letter+":",null,true,0);
                 if(rc<0)throw new IOException(Lang.T("WinFsp не подключил том. Код ", "WinFsp could not mount the drive. Code ")+rc.ToString("X8"));
                 if(p.drive!=letter){p.drive=letter;Program.Save(p);}
-                mountedHint="Space ("+letter+":)";
+                mountedHint="Veldisk ("+letter+":)";
+                ecoHintRu=mountedHint+" · Экономичный режим";
+                ecoHintEn=mountedHint+" · Eco mode";
                 if(Updater.Trial){
                     await Task.Run(delegate{Directory.GetFileSystemEntries(letter+@":\");});
                     if(exiting)return;
                     Updater.Healthy();
                 }
-                try{bridge=new ExplorerBridge(letter,storage,fs,p.owner,RunCommand,IsFavorite,EditorFor);}catch(Exception){Note(Lang.T("Меню Проводника недоступно", "Explorer menu unavailable"),Lang.T("Откройте настройки Space через значок рядом с часами.", "Open settings from the Space tray icon."));}
+                try{bridge=new ExplorerBridge(letter,storage,fs,p.owner,RunCommand,IsFavorite,EditorFor);}catch(Exception){Note(Lang.T("Меню Проводника недоступно", "Explorer menu unavailable"),Lang.T("Откройте настройки Veldisk через значок рядом с часами.", "Open settings from the Veldisk tray icon."));}
                 feed=new ChangeFeed(p,storage,fs);
                 StartActivity();
                 ImportedSettings();
@@ -734,7 +737,7 @@ namespace SpaceDrive {
                 Unmount();
                 if(Updater.Trial){exiting=true;ExitThread();return;}
                 retry=DateTime.UtcNow.AddSeconds(20);
-                if(warning!=e.Message){Note("Space",e.Message);warning=e.Message;}
+                if(warning!=e.Message){Note("Veldisk",e.Message);warning=e.Message;}
                 File.WriteAllText(Path.Combine(Program.Root,"mount-error.txt"),DateTime.Now.ToString("s")+" "+e.Message);
             } finally {starting=false;}
         }

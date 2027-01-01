@@ -104,11 +104,11 @@ namespace SpaceDrive
                 foreach (var file in Directory.EnumerateFiles(dir, "*.job"))
                 {
                     try { readyJobs.Add(ReadyJob.Load(file)); }
-                    catch (Exception) { Note("Space", Lang.T("Не удалось прочитать уведомление о папке.", "Cannot read a pending folder notification.")); }
+                    catch (Exception) { Note("Veldisk", Lang.T("Не удалось прочитать уведомление о папке.", "Cannot read a pending folder notification.")); }
                 }
             }
-            catch (IOException) { Note("Space", Lang.T("Не удалось открыть очередь уведомлений.", "Cannot open the notification queue.")); }
-            catch (UnauthorizedAccessException) { Note("Space", Lang.T("Нет доступа к очереди уведомлений.", "Cannot access the notification queue.")); }
+            catch (IOException) { Note("Veldisk", Lang.T("Не удалось открыть очередь уведомлений.", "Cannot open the notification queue.")); }
+            catch (UnauthorizedAccessException) { Note("Veldisk", Lang.T("Нет доступа к очереди уведомлений.", "Cannot access the notification queue.")); }
         }
 
         async void QueueReadyFolder(string path)
@@ -125,8 +125,8 @@ namespace SpaceDrive
                 if (current.Offline || !current.CanWrite(path))
                     throw new IOException(Lang.T("Подключитесь к папке с правом записи.", "Connect to a folder with write access."));
                 if (readyJobs.Any(j => String.Equals(j.Root, path, StringComparison.OrdinalIgnoreCase)))
-                    throw new IOException(Lang.T("Эта папка уже в очереди. Откройте «Готовность папок» в меню Space.",
-                        "This folder is already queued. Open Folder notifications in the Space tray menu."));
+                    throw new IOException(Lang.T("Эта папка уже в очереди. Откройте «Готовность папок» в меню Veldisk.",
+                        "This folder is already queued. Open Folder notifications in the Veldisk tray menu."));
                 var result = await Task.Run(() => CollabApi.Call<PeopleReply>(account, "ready-people", new { path }));
                 if (exiting || storage != current) return;
                 if (result == null || result.members == null || result.members.Length == 0)
@@ -137,7 +137,7 @@ namespace SpaceDrive
                     if (dialog.ShowDialog() != DialogResult.OK) return;
                     recipients = dialog.Selected;
                 }
-                Note("Space", Lang.T("Проверяем содержимое папки…", "Checking the folder…"));
+                Note("Veldisk", Lang.T("Проверяем содержимое папки…", "Checking the folder…"));
                 var job = await Task.Run(() => ReadyJob.Save(account.Cache() + ".ready", current.CaptureFolder(path, recipients)));
                 if (exiting || storage != current) return;
                 readyJobs.Add(job);
@@ -146,7 +146,7 @@ namespace SpaceDrive
             }
             catch (Exception ex)
             {
-                if (!exiting) MessageBox.Show(ex.Message, "Space", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (!exiting) MessageBox.Show(ex.Message, "Veldisk", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             finally { editing = false; }
         }
@@ -170,7 +170,7 @@ namespace SpaceDrive
                 group.DropDownItems.Add(folder);
                 if (job.Error != null)
                 {
-                    folder.DropDownItems.Add(Lang.T("Что произошло?", "Show details"), null, delegate { MessageBox.Show(job.Error, "Space"); });
+                    folder.DropDownItems.Add(Lang.T("Что произошло?", "Show details"), null, delegate { MessageBox.Show(job.Error, "Veldisk"); });
                     folder.DropDownItems.Add(Lang.T("Повторить проверку", "Retry verification"), null, delegate {
                         job.Error = null;
                         job.RetryAt = DateTime.MinValue;
@@ -180,7 +180,7 @@ namespace SpaceDrive
                 folder.DropDownItems.Add(Lang.T("Отменить уведомление", "Cancel notification"), null, delegate {
                     if (job.Sending) return;
                     try { File.Delete(job.FileName); readyJobs.Remove(job); }
-                    catch (Exception ex) { MessageBox.Show(ex.Message, "Space"); }
+                    catch (Exception ex) { MessageBox.Show(ex.Message, "Veldisk"); }
                 }).Enabled = !job.Sending;
             }
         }

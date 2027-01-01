@@ -36,7 +36,7 @@ const SharedUI=(()=>{
     history.replaceState(null,'','/space/#files')
     await render()
     const n=me.folders.findIndex(v=>v.id===f.id)
-    modal(tr('Папка создана'),notice('«'+f.name+tr('» появится в корне диска Space.'))+act('sh-invite:'+n,'user-plus',tr('Пригласить людей'),'primary')+
+    modal(tr('Папка создана'),notice('«'+f.name+tr('» появится в корне диска Veldisk.'))+act('sh-invite:'+n,'user-plus',tr('Пригласить людей'),'primary')+
      (me.owner?button('access:'+n,'users-round',tr('Управление доступом')):'')+
      '<a class="flat" href="'+folderLink(fullPath(f))+'">'+icon('folder-open')+tr('Открыть папку')+'</a>')
    })

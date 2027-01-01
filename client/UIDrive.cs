@@ -45,18 +45,18 @@ namespace SpaceDrive {
             Controls.Add(b);return b;
         }
         internal DrivePanel(Profile p){
-            profile=p;Text="Space";BackColor=bg;ForeColor=ink;DoubleBuffered=true;
+            profile=p;Text="Veldisk";BackColor=bg;ForeColor=ink;DoubleBuffered=true;
             AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
             Font=Face(10);KeyPreview=true;
             ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;
             FormBorderStyle=FormBorderStyle.None;ClientSize=new Size(W,Body);
-            heading=Caption("Space",64,9,156,26,15,ink,true);
+            heading=Caption("Veldisk",64,9,156,26,15,ink,true);
             identity=Caption("",76,34,149,21,9,muted);
             hints.SetToolTip(identity,p.username+"  ·  "+p.server);
             Search=Symbol(Lang.T("Поиск по диску  ·  Ctrl+Shift+F","Search drive  ·  Ctrl+Shift+F"),"search",232);
             Alerts=Symbol(Lang.T("Центр уведомлений","Notification center"),"bell",271);
             ((ActionButton)Alerts).Decoration=DrawBadge;
-            Options=Symbol(Lang.T("Меню Space","Space menu"),"settings",310);
+            Options=Symbol(Lang.T("Меню Veldisk","Veldisk menu"),"settings",310);
             Symbol(Lang.T("Закрыть","Close"),"close",349).Click+=delegate{Close();};
 
             drive=Caption("",99,76,139,26,13,ink,true);

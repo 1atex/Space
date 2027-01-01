@@ -62,7 +62,7 @@ namespace SpaceDrive
             using (var response = Send(req, null, 200, 404, 405))
             {
                 if(baseTag!=null&&response.Headers["X-Space-Guard"]!="1")
-                    throw new IOException(Lang.T("Для безопасного сохранения обновите сервер Space до 0.10. Файл остаётся в очереди.", "Update the server to Space 0.10 to save safely. The file stays queued."));
+                    throw new IOException(Lang.T("Для безопасного сохранения обновите сервер Veldisk до 0.10. Файл остаётся в очереди.", "Update the server to Veldisk 0.10 to save safely. The file stays queued."));
                 if ((int)response.StatusCode != 200)
                 {
                     if (response.Headers["X-Space-Upload"] == "2")

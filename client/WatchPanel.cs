@@ -48,7 +48,7 @@ namespace SpaceDrive {
         readonly TextBox mask;
         internal WatchPanel(Shortcuts data,WorkspaceView current,string path,bool directory):base(path==null?532:624){
             store=data;view=current;
-            Text=Lang.T("Подписки на файлы · Space", "File alerts · Space");
+            Text=Lang.T("Подписки на файлы · Veldisk", "File alerts · Veldisk");
             LabelAt(path==null?Lang.T("Подписки на файлы", "File alerts"):Lang.T("Уведомлять о файлах", "Notify about files"),24,101,400,40,16,true);
             if(path!=null){
                 int slash=path.LastIndexOf('/');
@@ -65,7 +65,7 @@ namespace SpaceDrive {
                 LabelAt(Lang.T("Подписки на этом ПК", "Alerts on this PC"),25,298,396,26,10,true);
                 Shown+=delegate{mask.Select();mask.SelectAll();};
             }else{
-                LabelAt(Lang.T("Чтобы добавить подписку, нажмите правой кнопкой на файл или папку в Проводнике и выберите Space → Уведомлять о файлах.", "To add an alert, right-click a file or folder in Explorer and choose Space → Notify about files."),26,140,396,68);
+                LabelAt(Lang.T("Чтобы добавить подписку, нажмите правой кнопкой на файл или папку в Проводнике и выберите Veldisk → Уведомлять о файлах.", "To add an alert, right-click a file or folder in Explorer and choose Veldisk → Notify about files."),26,140,396,68);
             }
             int y=path==null?218:332;
             int height=path==null?216:162;

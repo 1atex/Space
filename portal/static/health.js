@@ -16,9 +16,9 @@ const HealthUI=(()=>{
     last=s;stamp=now
     const time=new Date().toLocaleTimeString(SpaceLang.locale)
     const disk=s.total?metric(tr('Диск временных файлов'),s.total-s.free,s.total)+line(tr('Доступно на диске'),size(s.free),s.free<4294967296):''
-    host.innerHTML='<header><strong>Space '+esc(s.version)+'</strong><small>'+tr('Обновлено в')+' '+time+'</small></header>'+
+    host.innerHTML='<header><strong>Veldisk '+esc(s.version)+'</strong><small>'+tr('Обновлено в')+' '+time+'</small></header>'+
      disk+(s.quota?metric(tr('Квоты папок'),s.used,s.quota):'')+
-     '<h3>'+tr('Сейчас')+'</h3>'+line(tr('Пользователи в сети'),s.online)+line(tr('Загрузки на диск'),s.uploads)+(s.planned?metric(tr('Передано'),s.done,s.planned):'')+line(tr('Потоки Space Drop'),s.drops)+line(tr('Активные запросы'),s.active)+
+     '<h3>'+tr('Сейчас')+'</h3>'+line(tr('Пользователи в сети'),s.online)+line(tr('Загрузки на диск'),s.uploads)+(s.planned?metric(tr('Передано'),s.done,s.planned):'')+line(tr('Потоки Veldisk Drop'),s.drops)+line(tr('Активные запросы'),s.active)+
      '<h3>'+tr('Портал')+'</h3>'+line(tr('Работает'),Math.floor(s.uptime/3600)+' '+tr('ч')+' '+Math.floor(s.uptime/60)%60+' '+tr('мин'))+
      (s.rss?line(tr('Память процесса'),size(s.rss))+line(tr('CPU · 100% на ядро'),cpu):'')+
      line(tr('Запросы за 5 минут'),s.requests)+line(tr('Ошибки 5xx за 5 минут'),s.errors,s.errors>0)

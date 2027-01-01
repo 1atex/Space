@@ -48,7 +48,7 @@ namespace SpaceDrive {
                     try{reason=(serializer??Serializer()).Deserialize<Failure>(Read(error,4096)).error;}catch(Exception){}
                     if(op=="ready-folder")throw new ReadyFailure(String.IsNullOrEmpty(reason)||reason.Length>1024?
                         Lang.T("Проверьте доступ и версию сервера.","Check permissions and server version."):reason,(int)error.StatusCode);
-                    throw new IOException(String.IsNullOrEmpty(reason)||reason.Length>250?Lang.T("Сервер не выполнил запрос. Проверьте версию Space и права.", "Request failed. Check your Space version and permissions."):reason);
+                    throw new IOException(String.IsNullOrEmpty(reason)||reason.Length>250?Lang.T("Сервер не выполнил запрос. Проверьте версию Veldisk и права.", "Request failed. Check your Veldisk version and permissions."):reason);
                 }
             }catch(ArgumentException e){throw new IOException(Lang.T("Неверный ответ сервера.", "Invalid server response."),e);}
         }

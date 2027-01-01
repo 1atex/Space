@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" font-family="Segoe UI,Arial,sans-serif">
-<title>Space — Общий диск на своём сервере</title>
+<title>Veldisk — Общий диск на своём сервере</title>
 <defs>
  <radialGradient id="glow" cx=".78" cy=".2" r=".72"><stop stop-color="#293b57"/><stop offset="1" stop-color="#17191e"/></radialGradient>
  <linearGradient id="lip" x2=".92" y2=".46"><stop stop-color="#77dcff"/><stop offset=".45" stop-color="#218afa"/><stop offset="1" stop-color="#1938ad"/></linearGradient>
@@ -9,8 +9,8 @@
 </defs>
 <rect width="100%" height="100%" rx="22" fill="url(#glow)"/>
 <g transform="translate(70 100) scale(1)">
- <g transform="translate(-5 -3) scale(2.28)"><defs><linearGradient id="sp0" gradientUnits="userSpaceOnUse" x1="6" y1="19" x2="43" y2="32"><stop stop-color="#4737dd"/><stop offset="1" stop-color="#29b8ff"/></linearGradient><linearGradient id="sp1" gradientUnits="userSpaceOnUse" x1="9" y1="22" x2="32" y2="1"><stop stop-color="#285dea"/><stop offset="1" stop-color="#67f5ff"/></linearGradient><linearGradient id="sp2" gradientUnits="userSpaceOnUse" x1="39" y1="24" x2="17" y2="48"><stop stop-color="#5342dc"/><stop offset="1" stop-color="#53bbff"/></linearGradient></defs><path fill="url(#sp0)" d="M 5 18 C 5 10 12 5 20 5 L 32 5 L 28 14 L 17 14 C 13 14 13 19 17 19 L 30 19 C 38 19 43 23 43 30 C 43 38 36 43 28 43 L 16 43 L 20 34 L 31 34 C 35 34 35 29 31 29 L 18 29 C 10 29 5 25 5 18 Z"/><path fill="url(#sp1)" d="M 5 18 C 5 9 12 3 21 3 L 41 3 C 43 3 44 5 43 7 L 39 11 C 37 14 35 14 31 14 L 17 14 C 10 14 8 20 9 26 C 6 24 5 21 5 18 Z"/><path fill="url(#sp2)" d="M 43 30 C 43 39 36 45 27 45 L 7 45 C 5 45 4 43 5 41 L 9 37 C 11 34 13 34 17 34 L 31 34 C 38 34 40 28 39 22 C 42 24 43 27 43 30 Z"/></g>
- <text x="122" y="87" font-size="108" font-weight="650" letter-spacing="-5" fill="#fafafa">Space</text>
+ <g transform="translate(-5 -3) scale(2.28)"><linearGradient id="v0" gradientUnits="userSpaceOnUse" x1="8" y1="5" x2="27" y2="42"><stop stop-color="#56E8FD"/><stop offset="1" stop-color="#4153ED"/></linearGradient><path fill="url(#v0)" d="M 5 6 L 13 6 C 16 6 18 7 19 10 L 29 32 L 26 41 L 20 41 C 18 41 16 39 15 37 L 3 10 C 2 8 3 6 5 6 Z"/><linearGradient id="v1" gradientUnits="userSpaceOnUse" x1="35" y1="5" x2="16" y2="42"><stop stop-color="#53F4E3"/><stop offset="1" stop-color="#4194FF"/></linearGradient><path fill="url(#v1)" d="M 17 40 C 19 41 21 38 22 35 L 32 10 C 33 7 35 6 38 6 L 44 6 C 46 6 47 8 46 10 L 34 38 C 33 41 31 43 27 43 L 22 43 C 20 43 18 42 17 40 Z"/><linearGradient id="v2" gradientUnits="userSpaceOnUse" x1="20" y1="4" x2="30" y2="18"><stop stop-color="#65DBFF"/><stop offset="1" stop-color="#4983FD"/></linearGradient><path fill="url(#v2)" d="M 22 6 L 29 6 C 30 6 30 7 30 8 L 26 17 C 25 19 24 19 23 17 L 20 9 C 19 7 20 6 22 6 Z"/></g>
+ <text x="122" y="87" font-size="108" font-weight="650" letter-spacing="-5" fill="#fafafa">Veldisk</text>
  <text x="3" y="166" font-size="34" letter-spacing="-.65" fill="#d2d8e1">Общий диск на своём сервере</text>
 </g>
 <g transform="translate(920 180) scale(1.05) rotate(-7)">

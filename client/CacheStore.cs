@@ -93,7 +93,8 @@ namespace SpaceDrive
 
         private sealed class Block
         {
-            public string Path, Id, Tag, Mount;
+            public string Path, Tag, Mount;
+            public Guid Id;
             public long Offset, Size, Modified;
             public int Length;
             public byte[] Hash;
@@ -113,10 +114,9 @@ namespace SpaceDrive
             public override int GetHashCode() { return Names.GetHashCode(path) ^ offset.GetHashCode(); }
         }
 
-        private static string PageName(string id)
+        private static string PageName(Guid id)
         {
-            if (!IsId(id)) throw new InvalidDataException();
-            return "page-" + id + ".bin";
+            return "page-" + id.ToString("N") + ".bin";
         }
 
         private string PageFile(Block page) { return Path.Combine(root, PageName(page.Id)); }
@@ -132,7 +132,7 @@ namespace SpaceDrive
         {
             string file = Path.Combine(root, Catalog);
             if (!File.Exists(file)) return;
-            var live = new HashSet<string>(Names);
+            var live = new HashSet<Guid>();
             try
             {
                 if (!Regular(file) || new FileInfo(file).Length > MaxIndex) throw new InvalidDataException();
@@ -142,14 +142,14 @@ namespace SpaceDrive
                     while (reader.BaseStream.Position < reader.BaseStream.Length)
                     {
                         var b = new Block {
-                            Id = reader.ReadString(), Path = reader.ReadString(), Tag = reader.ReadString(), Mount = reader.ReadString(),
+                            Id = Guid.ParseExact(reader.ReadString(), "N"), Path = reader.ReadString(), Tag = reader.ReadString(), Mount = reader.ReadString(),
                             Offset = reader.ReadInt64(), Size = reader.ReadInt64(), Modified = reader.ReadInt64(),
                             Length = reader.ReadInt32(), Hash = reader.ReadBytes(32)
                         };
                         if (pages.Count >= PageLimit || b.Hash.Length != 32 || !Valid(b.Path) ||
                             b.Length <= 0 || b.Length > PageSize || b.Offset < 0 ||
                             b.Size < b.Length || b.Offset > b.Size - b.Length ||
-                            !IsId(b.Id) || !Strong(b.Tag) || !live.Add(b.Id)) throw new InvalidDataException();
+                            !Strong(b.Tag) || !live.Add(b.Id)) throw new InvalidDataException();
                         if (pages.ContainsKey(new PageKey(b.Path,b.Offset))) throw new InvalidDataException();
                         if (!File.Exists(PageFile(b))) continue;
                         IndexPage(b,true);
@@ -168,8 +168,9 @@ namespace SpaceDrive
                 {
                     string name = Path.GetFileName(path);
                     if (name.Length != 41) continue;
-                    string id = name.Substring(5,32);
-                    if (IsId(id) && name == PageName(id) && !live.Contains(id)) Remove(path);
+                    Guid id;
+                    if (Guid.TryParseExact(name.Substring(5,32), "N", out id) &&
+                        name == PageName(id) && !live.Contains(id)) Remove(path);
                 }
             }
             catch (IOException) { }
@@ -189,7 +190,7 @@ namespace SpaceDrive
                     writer.Write(2);
                     foreach (var b in lru)
                     {
-                        writer.Write(b.Id); writer.Write(b.Path); writer.Write(b.Tag); writer.Write(b.Mount);
+                        writer.Write(b.Id.ToString("N")); writer.Write(b.Path); writer.Write(b.Tag); writer.Write(b.Mount);
                         writer.Write(b.Offset); writer.Write(b.Size); writer.Write(b.Modified);
                         writer.Write(b.Length); writer.Write(b.Hash);
                         if (writer.BaseStream.Position > MaxIndex) throw new IOException(Lang.T("Слишком большой индекс кеша.", "Cache index too large."));
@@ -355,7 +356,7 @@ namespace SpaceDrive
         private void ValidateSelection(string path)
         {
             if (!Valid(path) || online && !HasGrant(path))
-                throw new IOException(Lang.T("Выберите доступную папку на диске Space.", "Choose an accessible folder on the Space drive."));
+                throw new IOException(Lang.T("Выберите доступную папку на диске Veldisk.", "Choose an accessible folder on the Veldisk drive."));
             if (state.Copies.Any(p => !Names.Equals(path,p.Path) && Below(path,p.Path)))
                 throw new IOException(Lang.T("Эта папка находится внутри закреплённой. Сначала открепите родительскую папку.", "This folder is inside a pinned folder. Unpin the parent first."));
         }
@@ -477,7 +478,7 @@ namespace SpaceDrive
                 if (!h.Warm) return;
                 if (pages.ContainsKey(new PageKey(e.Path,offset))) return;
                 var b = new Block { Path=e.Path, Tag=e.ETag, Modified=e.Modified.Ticks, Offset=offset,
-                    Size=e.Size, Length=length, Mount=MountKey(e.Path), Id=Guid.NewGuid().ToString("N") };
+                    Size=e.Size, Length=length, Mount=MountKey(e.Path), Id=Guid.NewGuid() };
                 long room = state.Limit * GiB - used - staging - inFlight - length;
                 if (room < 0) return;
                 string file = PageFile(b);
@@ -512,7 +513,7 @@ namespace SpaceDrive
         private void CheckMoving()
         {
             if (moving) throw new IOException(Lang.T("Дождитесь окончания переноса кеша.", "Wait for the cache move to finish."));
-            if (unavailable) throw new IOException(Lang.T("Подключите диск кеша и перезапустите Space.", "Connect the cache drive and restart Space."));
+            if (unavailable) throw new IOException(Lang.T("Подключите диск кеша и перезапустите Veldisk.", "Connect the cache drive and restart Veldisk."));
         }
 
         private void SetLocation(string path)
@@ -535,7 +536,7 @@ namespace SpaceDrive
             catch (Exception)
             {
                 unavailable = true;
-                warning = Lang.T("Диск кеша недоступен. Подключите его и перезапустите Space.", "Cache drive unavailable. Connect it and restart Space.");
+                warning = Lang.T("Диск кеша недоступен. Подключите его и перезапустите Veldisk.", "Cache drive unavailable. Connect it and restart Veldisk.");
             }
         }
 
@@ -545,7 +546,7 @@ namespace SpaceDrive
                 path[2] != '\\' || !Directory.Exists(path)) throw new IOException(Lang.T("Выберите существующую локальную папку.", "Choose an existing local folder."));
             var disk = new DriveInfo(Path.GetPathRoot(path));
             if (disk.DriveType != DriveType.Fixed || !Names.Equals(disk.DriveFormat,"NTFS"))
-                throw new IOException(Lang.T("Выберите локальный диск NTFS вне Space.", "Choose a local NTFS drive outside Space."));
+                throw new IOException(Lang.T("Выберите локальный диск NTFS вне Veldisk.", "Choose a local NTFS drive outside Veldisk."));
             for (DirectoryInfo d=new DirectoryInfo(path); d!=null; d=d.Parent)
                 if ((d.Attributes & FileAttributes.ReparsePoint) != 0)
                     throw new IOException(Lang.T("Выберите папку без ссылок и точек подключения.", "Choose a folder without links or mount points."));
@@ -577,12 +578,12 @@ namespace SpaceDrive
             {
                 CheckMoving();
                 if (busy) throw new IOException(Lang.T("Дождитесь окончания обновления закреплённых папок.", "Wait for pinned folders to finish updating."));
-                if (disposed) throw new ObjectDisposedException("Space");
+                if (disposed) throw new ObjectDisposedException("Veldisk");
                 source = root;
                 string spool = home.Substring(0,home.Length-".offline".Length);
                 foreach (var path in new[]{source, home, spool})
                     if (dest.StartsWith(path+@"\",StringComparison.OrdinalIgnoreCase))
-                        throw new IOException(Lang.T("Выберите папку вне рабочего каталога Space.", "Choose a folder outside the Space working directory."));
+                        throw new IOException(Lang.T("Выберите папку вне рабочего каталога Veldisk.", "Choose a folder outside the Veldisk working directory."));
                 EnsureRoot();
                 if (!File.Exists(index)) Commit(state.Copies,state.Limit);
                 SavePages();

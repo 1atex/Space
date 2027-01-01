@@ -11,7 +11,7 @@ namespace SpaceDrive {
         internal bool SendingBusy{get{return outbox!=null&&outbox.Busy;}}
         void StartSending(){
             StopSending();
-            try{outbox=new SendQueue(p);}catch(Exception){Note("Space Drop",Lang.T("Не удалось прочитать очередь на этом ПК.", "Could not read the queue on this PC."));}
+            try{outbox=new SendQueue(p);}catch(Exception){Note("Veldisk Drop",Lang.T("Не удалось прочитать очередь на этом ПК.", "Could not read the queue on this PC."));}
         }
         void StopSending(){
             if(outbox!=null)outbox.Stop();
@@ -19,7 +19,7 @@ namespace SpaceDrive {
         }
         void ShowSend(string path){
             if(editing||exiting)return;
-            if(outbox==null||storage==null||storage.Offline){Note("Space Drop",Lang.T("Сначала подключитесь к диску.", "Connect the drive first."));return;}
+            if(outbox==null||storage==null||storage.Offline){Note("Veldisk Drop",Lang.T("Сначала подключитесь к диску.", "Connect the drive first."));return;}
             editing=true;
             try{
                 if(path!=null){
@@ -27,7 +27,7 @@ namespace SpaceDrive {
                 }else{
                     using(var dialog=new SendManager(outbox))dialog.ShowDialog();
                 }
-            }catch(Exception e){MessageBox.Show(e is IOException?e.Message:Lang.T("Не удалось открыть файл.", "Could not open file."),"Space Drop");}
+            }catch(Exception e){MessageBox.Show(e is IOException?e.Message:Lang.T("Не удалось открыть файл.", "Could not open file."),"Veldisk Drop");}
             finally{editing=false;}
         }
     }
@@ -43,8 +43,8 @@ namespace SpaceDrive {
         readonly Label status;
         bool busy;
         internal SendPanel(SendQueue owner,FileInfo source):base(626){
-            queue=owner;file=source;Text=Lang.T("Space Drop · Отправить файл", "Space Drop · Send file");
-            LabelAt("Space Drop",23,103,397,39,17,true);
+            queue=owner;file=source;Text=Lang.T("Veldisk Drop · Отправить файл", "Veldisk Drop · Send file");
+            LabelAt("Veldisk Drop",23,103,397,39,17,true);
             LabelAt(file.Name,25,147,398,27,11,true);
             LabelAt(VersionInfo.Bytes(file.Length)+"  ·  "+file.DirectoryName,25,174,397,23,9);
             LabelAt(Lang.T("Срок ссылки", "Expires in"),25,214,177,24,9);
@@ -58,7 +58,7 @@ namespace SpaceDrive {
             password=new TextBox{Bounds=new Rectangle(26,347,396,29),UseSystemPasswordChar=true,MaxLength=64,AccessibleName=Lang.T("Пароль ссылки", "Link password")};
             status=LabelAt(Lang.T("Любой со ссылкой сможет скачать файл. Ссылка появится сразу, ещё до окончания отправки.", "Anyone with the link can download this file. You get a link before the upload finishes."),25,389,397,70,10);
             link=new TextBox{Bounds=new Rectangle(26,466,396,28),Visible=false,ReadOnly=true,AccessibleName=Lang.T("Ссылка на файл", "File link")};
-            LabelAt(Lang.T("Оставьте Space запущенным до конца загрузки.", "Keep Space running until the upload finishes."),25,505,397,31,9);
+            LabelAt(Lang.T("Оставьте Veldisk запущенным до конца загрузки.", "Keep Veldisk running until the upload finishes."),25,505,397,31,9);
             Controls.AddRange(new Control[]{lifetime,cap,once,password,link});
             create=Btn(Lang.T("Создать и скопировать", "Create and copy"),26,557,264,true);
             close=Btn(Lang.T("Отмена", "Cancel"),302,557,120);
@@ -105,8 +105,8 @@ namespace SpaceDrive {
         bool pending,wasBusy;
         SendItem Selected{get{return links.SelectedItem as SendItem;}}
         internal SendManager(SendQueue owner):base(595){
-            queue=owner;Text=Lang.T("Space Drop · Ссылки", "Space Drop · Links");
-            LabelAt("Space Drop",24,106,210,39,17,true);
+            queue=owner;Text=Lang.T("Veldisk Drop · Ссылки", "Veldisk Drop · Links");
+            LabelAt("Veldisk Drop",24,106,210,39,17,true);
             create=Btn(Lang.T("Отправить файл", "Send file"),238,104,184,true);
             LabelAt(Lang.T("Мои ссылки", "My links"),25,162,200,25,10,true);
             refresh=Btn(Lang.T("Обновить", "Refresh"),285,157,137);
@@ -159,13 +159,13 @@ namespace SpaceDrive {
                 if(IsDisposed)return;
                 links.Items.Clear();links.Items.AddRange(items);
                 if(items.Length>0)links.SelectedIndex=Math.Max(0,Array.FindIndex(items,x=>x.id==keep));
-                state.Text=items.Length==0?Lang.T("Пока нет ссылок. Выберите локальный файл для отправки.", "No links yet. Choose a local file to send."):Lang.T("После закрытия ссылки файл удаляется из Space Drop. Исходник останется на вашем ПК.", "Revoking a link removes the file from Space Drop. The original stays on your PC.");
+                state.Text=items.Length==0?Lang.T("Пока нет ссылок. Выберите локальный файл для отправки.", "No links yet. Choose a local file to send."):Lang.T("После закрытия ссылки файл удаляется из Veldisk Drop. Исходник останется на вашем ПК.", "Revoking a link removes the file from Veldisk Drop. The original stays on your PC.");
             }catch(Exception e){if(!IsDisposed)state.Text=e is IOException?e.Message:Lang.T("Не удалось получить список.", "Could not load list.");}
             finally{pending=false;if(!IsDisposed)UpdateActions();}
         }
         async void Revoke(){
             var item=Selected;if(item==null||pending)return;
-            if(MessageBox.Show(Lang.T("Закрыть ссылку и удалить копию «", "Revoke link and remove «")+item.name+Lang.T("» с сервера?", "» from the server?"),"Space Drop",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            if(MessageBox.Show(Lang.T("Закрыть ссылку и удалить копию «", "Revoke link and remove «")+item.name+Lang.T("» с сервера?", "» from the server?"),"Veldisk Drop",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             pending=true;UpdateActions();
             try{await Task.Run(()=>queue.Revoke(item.id));}
             catch(Exception e){if(!IsDisposed)state.Text=e is IOException?e.Message:Lang.T("Не удалось закрыть ссылку.", "Could not revoke link.");return;}

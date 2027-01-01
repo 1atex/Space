@@ -16,7 +16,7 @@ namespace SpaceDrive
             for(int i=0;i<8192;i++)
             {
                 var b=new Block {
-                    Id=i.ToString("x32"), Path="/Shared/Camera/Season_02/Source/Videos/Day_003/Take-"+(i%4)+".mp4",
+                    Id=Guid.ParseExact(i.ToString("x32"),"N"), Path="/Shared/Camera/Season_02/Source/Videos/Day_003/Take-"+(i%4)+".mp4",
                     Tag="\""+(i%4).ToString("x24")+"\"", Mount=new string('\n',2), Hash=new byte[32],
                     Size=1L<<30, Length=PageSize, Offset=(long)(i/4)*PageSize
                 };
@@ -25,6 +25,8 @@ namespace SpaceDrive
             long retained=GC.GetTotalMemory(true)-baseline;
             if(pages.Count!=8192 || pageCounts.Count!=4 || pageBytes!=4L<<30)
                 throw new Exception("incomplete page index");
+            if (PageName(lru.Last.Value.Id) != "page-" + 8191.ToString("x32") + ".bin")
+                throw new Exception("legacy page filename changed");
             var sample=lru.First.Value;
             if (!HasPage(sample.Path.ToUpperInvariant(),sample.Offset) || HasPage(sample.Path,1L<<32))
                 throw new Exception("page key lost case folding or high offset bits");
@@ -40,6 +42,28 @@ namespace SpaceDrive
 
     internal sealed partial class Storage
     {
+        internal void CheckIdleQueue()
+        {
+            lock(gate)
+            {
+                var old = pending;
+                for (int i=0; i<4096; i++)
+                    pending.Add("/Shared/Test-" + i, new Pending());
+                UpdateStatus();
+                if (EnterEco() || !ReferenceEquals(old,pending) || pending.Count!=4096)
+                    throw new Exception("Active queue lost on idle transition");
+                pending.Clear();
+                UpdateStatus();
+                if (!EnterEco() || ReferenceEquals(old,pending) || pending.Count!=0 ||
+                    !pending.Comparer.Equals("/shared/test","/Shared/Test"))
+                    throw new Exception("Large queue not released safely");
+                var trimmed = pending;
+                if (!EnterEco() || !ReferenceEquals(trimmed,pending))
+                    throw new Exception("Small queue reallocated on idle recheck");
+                LeaveEco();
+                Console.WriteLine("OK drained queue capacity released after 4096 pending entries");
+            }
+        }
         internal bool PrefetchDone { get { lock(gate) return !readingAhead; } }
         internal int Heads { get { lock(gate) return imageHeads.Count; } }
         internal int RetainedPageBytes
@@ -116,6 +140,7 @@ namespace SpaceDrive
                 {
                     cache.Authorize(Grants);
                     storage.ChangedFolders(Grants);
+                    storage.CheckIdleQueue();
                     byte[] data=new byte[chunk];
                     Check(storage.Read(cover,0,data,1024)==1024 && server.LastLength==65536,"large thumbnail fetch");
                     Check(storage.Read(cover,1024,data,1024)==1024 && server.Gets==1 && storage.Heads==1,"thumbnail miss");

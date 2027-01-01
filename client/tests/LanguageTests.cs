@@ -45,6 +45,12 @@ namespace SpaceDrive
             Application.SetCompatibleTextRenderingDefault(false);
             string root = AppDomain.CurrentDomain.BaseDirectory;
             string output = args.Length == 0 ? null : args[0];
+            Check(Path.GetFileName(Program.Exe)=="Space.exe","compatible update image name");
+            Check(Path.GetFileName(Program.ShortcutPath(root))=="Veldisk.lnk","new shortcut name");
+            var legacy=Path.Combine(root,"Space.lnk");
+            File.WriteAllText(legacy,"existing link");
+            Check(Program.ShortcutPath(root)==legacy,"avoid duplicate shortcut");
+            File.Delete(legacy);
             var ru = CultureInfo.GetCultureInfo("ru-RU");
             var en = CultureInfo.GetCultureInfo("en-US");
             Check(!Lang.UseEnglish(null, ru) && Lang.UseEnglish(null, en), "system language");
@@ -146,9 +152,22 @@ namespace SpaceDrive
                     folders.AcceptButton.PerformClick();
                     Check(changed == "/Studio+", "only selected folder toggled");
                 }
-                using (var migration = new MigrationPanel(account,true,null,null,null,null,null,null))
+                int backupsOpened = 0;
+                Action openBackups = () => backupsOpened++;
+                using (var member = new MigrationPanel(account,false,null,null,null,null,openBackups,null,null))
+                {
+                    Capture(member, output, "migration-member");
+                    Check(!member.Controls.OfType<LinkLabel>().Any(c => c.Text == MigrationPanel.BackupTitle),
+                        "server backups must be hidden for members");
+                    Check(!member.Controls.OfType<Button>().Any(c => c.Visible && c.Text == Lang.T("Перенос команды", "Transfer team")),
+                        "team transfer must be hidden for members");
+                }
+                using (var migration = new MigrationPanel(account,true,null,null,null,null,openBackups,null,null))
                 {
                     Capture(migration, output, "migration");
+                    IButtonControl backups = migration.Controls.OfType<LinkLabel>().Single(c => c.Text == MigrationPanel.BackupTitle);
+                    backups.PerformClick();
+                    Check(backupsOpened == 1, "server backups action");
                     migration.SamplePreview(output);
                     string folder;
                     Check(MigrationRequest.Resolve(account,view,@"X:\Studio\Design",true,out folder)=="/Studio/Design" &&

@@ -158,7 +158,7 @@ namespace SpaceDrive
                     WorkingDirectory = Program.Root, UseShellExecute = false,
                     CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden
                 });
-                if (process == null) throw new IOException(Lang.T("Не удалось запустить Space.", "Could not start Space."));
+                if (process == null) throw new IOException(Lang.T("Не удалось запустить Veldisk.", "Could not start Veldisk."));
                 return process;
             }
         }
@@ -189,7 +189,7 @@ namespace SpaceDrive
                 byte[] old = Read(Program.Exe, ImageLimit);
                 string hash = Hash(old);
                 if (Hash(Read(Own.Location, ImageLimit)) != hash)
-                    throw new IOException(Lang.T("Установленная копия Space отличается от запущенной. Откройте Space из меню «Пуск».", "The installed Space app differs from the running copy. Open Space from Start."));
+                    throw new IOException(Lang.T("Установленная копия Veldisk отличается от запущенной. Откройте Veldisk из меню «Пуск».", "The installed Veldisk app differs from the running copy. Open Veldisk from Start."));
                 VerifyImage(old, hash, Own.GetName().Version);
                 var state = new Transaction {
                     Id = Guid.NewGuid().ToString("N"), Offer = release.Text,
@@ -370,7 +370,7 @@ namespace SpaceDrive
                     ClearTransaction();
                     return false;
                 }
-                if (actual != release.Hash) throw new IOException(Lang.T("Файл Space изменён. Автоматический откат остановлен.", "Space was modified. Automatic rollback stopped."));
+                if (actual != release.Hash) throw new IOException(Lang.T("Файл Veldisk изменён. Автоматический откат остановлен.", "Veldisk was modified. Automatic rollback stopped."));
                 if (Matches(Confirmed, record.Id))
                 {
                     ClearTransaction();

@@ -41,14 +41,14 @@ namespace SpaceDrive
         {
             string input=(value??"").Trim();
             if(input.Length>4096 || input.Any(char.IsControl) || input.Contains("\\"))
-                throw new InvalidDataException(Lang.T("Проверьте адрес сервера Space.", "Check the Space server address."));
+                throw new InvalidDataException(Lang.T("Проверьте адрес сервера Veldisk.", "Check the Veldisk server address."));
             bool full=input.StartsWith("https://",StringComparison.OrdinalIgnoreCase);
             if(full)input=input.Substring(8);
             int slash=input.IndexOf('/');
             if(slash>=0){
                 string path=input.Substring(slash);
                 if(path!="/" && (!full || !(path=="/space" || path.StartsWith("/space/",StringComparison.Ordinal))))
-                    throw new InvalidDataException(Lang.T("Нужен адрес HTTPS или ссылка на страницу Space.", "Enter an HTTPS address or a link to a Space page."));
+                    throw new InvalidDataException(Lang.T("Нужен адрес HTTPS или ссылка на страницу Veldisk.", "Enter an HTTPS address or a link to a Veldisk page."));
                 input=input.Substring(0,slash);
             }
             if(input.EndsWith(":443",StringComparison.Ordinal))input=input.Substring(0,input.Length-4);
@@ -124,7 +124,7 @@ namespace SpaceDrive
                     if (ex.Status == WebExceptionStatus.TrustFailure || ex.Status == WebExceptionStatus.SecureChannelFailure)
                         throw new IOException(Lang.T("Проверьте адрес и HTTPS-сертификат сервера.", "Check the server address and HTTPS certificate."));
                     if (existing && (code == 0 || code == 404 || code == 405 || code >= 500)) return null;
-                    throw new IOException(code == 404 ? Lang.T("На сервере не найден профиль Space.", "Space could not find a profile on this server.") :
+                    throw new IOException(code == 404 ? Lang.T("На сервере не найден профиль Veldisk.", "Veldisk could not find a profile on this server.") :
                         Lang.T("Не удалось загрузить профиль. Проверьте адрес сервера и подключение.", "Could not load your profile. Check the server address and connection."));
                 }
             }

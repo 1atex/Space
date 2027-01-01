@@ -15,7 +15,7 @@ window.SpaceMFA=(()=>{
    '<button class="primary" type="button" data-do="close">'+tr('Я сохранил коды')+'</button>')
   $('#mfa-save').onclick=()=>{
    const a=document.createElement('a')
-   a.href=URL.createObjectURL(new Blob(['Space · '+location.hostname+'\n\n'+list.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}))
+   a.href=URL.createObjectURL(new Blob(['Veldisk · '+location.hostname+'\n\n'+list.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}))
    a.download='Space-recovery.txt';a.click()
    setTimeout(()=>URL.revokeObjectURL(a.href),30000)
   }
@@ -23,7 +23,7 @@ window.SpaceMFA=(()=>{
  function setup(){
   modal(tr('Двухфакторная защита'),
    notice(tr('После пароля понадобится код из приложения-аутентификатора. Настройка займёт пару минут.'))+
-   notice(tr('Перед включением завершите передачи. На ПК со входом по паролю и в сторонних WebDAV-клиентах пароль перестанет работать. В Space выберите вход через браузер. Уже подтверждённые в браузере ПК сохранят доступ.'))+
+   notice(tr('Перед включением завершите передачи. На ПК со входом по паролю и в сторонних WebDAV-клиентах пароль перестанет работать. В Veldisk выберите вход через браузер. Уже подтверждённые в браузере ПК сохранят доступ.'))+
    password,tr('Настроить'),async d=>{
     const start=await api('mfa-start',d)
     if(!dlg.open)return
@@ -41,7 +41,7 @@ window.SpaceMFA=(()=>{
  }
  function confirmChange(disable,recovered){
   modal(disable?tr('Отключить защиту?'):tr('Выпустить новые коды?'),
-   notice(disable?tr('Войти в Space можно будет только с паролем. Резервные коды перестанут действовать.'):tr('Новые коды заменят все предыдущие. Сохраните их перед закрытием окна.'))+
+   notice(disable?tr('Войти в Veldisk можно будет только с паролем. Резервные коды перестанут действовать.'):tr('Новые коды заменят все предыдущие. Сохраните их перед закрытием окна.'))+
    notice(tr('На других браузерах сеанс завершится.'))+
    password+(recovered?notice(tr('Недавний вход подтверждён резервным кодом.')):enterCode),
    disable?tr('Отключить защиту'):tr('Заменить коды'),async d=>{

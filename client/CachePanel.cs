@@ -20,7 +20,7 @@ namespace SpaceDrive
         {
             this.store = store;
             drive = letter.TrimEnd(':') + ":";
-            Text = Lang.T("Кеш на диске · Space", "Disk cache · Space");
+            Text = Lang.T("Кеш на диске · Veldisk", "Disk cache · Veldisk");
             LabelAt(Lang.T("Кеш на диске", "Disk cache"), 26, 105, 398, 37, 16, true);
             usage = LabelAt("", 26, 145, 396, 46, 10);
             LabelAt(Lang.T("Режим по умолчанию", "Default mode"),26,195,396,28,10,true);
@@ -36,7 +36,7 @@ namespace SpaceDrive
                         Lang.T("Закреплённые папки и индивидуальные настройки сохранятся.", "Pinned folders and individual settings will stay in place."))) return;
                 Run(() => store.SetAutomatic("/",false));
             };
-            LabelAt(Lang.T("Space запоминает часто читаемые блоки. Задать режим для отдельной папки можно в меню Проводника.", "Space caches frequently read data. Use the Explorer menu to change the mode for one folder."),26,272,396,44,9);
+            LabelAt(Lang.T("Veldisk запоминает часто читаемые блоки. Задать режим для отдельной папки можно в меню Проводника.", "Veldisk caches frequently read data. Use the Explorer menu to change the mode for one folder."),26,272,396,44,9);
             clear = Btn(Lang.T("Очистить автокеш", "Clear auto cache"),26,323,396);
             clear.Click += delegate {
                 if (Confirm(Lang.T("Очистить автоматический кеш?", "Clear the automatic cache?"), Lang.T("Закреплённые папки, очередь отправки и файлы на сервере сохранятся.", "Pinned folders, queued uploads and files on the server will stay in place.")))
@@ -65,7 +65,7 @@ namespace SpaceDrive
 
         private bool Confirm(string title,string text)
         {
-            return MessageBox.Show(this,title+"\r\n\r\n"+text,"Space",MessageBoxButtons.YesNo,
+            return MessageBox.Show(this,title+"\r\n\r\n"+text,"Veldisk",MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question,MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         }
 
@@ -124,7 +124,7 @@ namespace SpaceDrive
         private void MoveCopies()
         {
             using (var picker = new FolderBrowserDialog {
-                Description=Lang.T("Выберите папку на локальном диске NTFS для кеша Space.", "Choose a local NTFS folder for the Space cache."),
+                Description=Lang.T("Выберите папку на локальном диске NTFS для кеша Veldisk.", "Choose a local NTFS folder for the Veldisk cache."),
                 RootFolder=Environment.SpecialFolder.MyComputer, ShowNewFolderButton=true
             })
             {
@@ -132,11 +132,11 @@ namespace SpaceDrive
                 string path=picker.SelectedPath;
                 if (path.StartsWith(drive,StringComparison.OrdinalIgnoreCase))
                 {
-                    MessageBox.Show(this,Lang.T("Выберите локальный диск вне Space.", "Choose a local drive outside Space."),Lang.T("Кеш на диске", "Disk cache"));
+                    MessageBox.Show(this,Lang.T("Выберите локальный диск вне Veldisk.", "Choose a local drive outside Veldisk."),Lang.T("Кеш на диске", "Disk cache"));
                     return;
                 }
                 if (!Confirm(Lang.T("Перенести копии в «", "Move copies to «")+path+"»?",
-                    Lang.T("Space создаст отдельный каталог. После успешного копирования прежний кеш будет очищен.", "Space will create a separate folder and clear the old cache once the copy succeeds."))) return;
+                    Lang.T("Veldisk создаст отдельный каталог. После успешного копирования прежний кеш будет очищен.", "Veldisk will create a separate folder and clear the old cache once the copy succeeds."))) return;
                 var clock=Stopwatch.StartNew();
                 IProgress<string> progress=new Progress<string>(text => {
                     if (!IsDisposed && working) summary.Text=text;

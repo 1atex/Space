@@ -315,7 +315,7 @@ namespace SpaceDrive
                 lock (gate)
                 {
                     if (!p.Ready || Interrupted(p)) return;
-                    if (p.BaseTag!=null)throw new IOException(Lang.T("Нужен сервер Space 0.10 для проверки версии.", "Version checks require Space server 0.10."));
+                    if (p.BaseTag!=null)throw new IOException(Lang.T("Нужен сервер Veldisk 0.10 для проверки версии.", "Version checks require Veldisk server 0.10."));
                     if (p.Released != 0) throw new InvalidDataException(Lang.T("Нужен сервер с поддержкой докачки.", "A server with resumable upload support is required."));
                 }
                 var meter = new Meter(0);

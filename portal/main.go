@@ -497,6 +497,9 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 	if op == "groups" || strings.HasPrefix(op, "group-") {
 		return groupAPI(w, r, c, op, d)
 	}
+	if op == "backups" {
+		return backupsAPI(w, r, c, d)
+	}
 	if op == "server-health" && method == "GET" {
 		if e := authenticate(r, c); e != nil {
 			return e
@@ -693,7 +696,7 @@ func handler() http.Handler {
 	})
 }
 
-const serverVersion = "0.16.0"
+const serverVersion = "0.17.0"
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--health" {

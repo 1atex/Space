@@ -46,9 +46,9 @@
     form.elements.namedItem('grant').value=grant
     form.hidden=false
     if(waiting&&watch){
-     document.title=tr('Файл готов · Space Drop')
+     document.title=tr('Файл готов · Veldisk Drop')
      if('Notification'in window&&Notification.permission==='granted')try{
-      const info=new Notification('Space Drop',{body:tr('Файл готов к скачиванию.'),icon:'/space/orbit.svg'})
+      const info=new Notification('Veldisk Drop',{body:tr('Файл готов к скачиванию.'),icon:'/space/orbit.svg'})
       info.onclick=()=>window.focus()
      }catch{}
     }

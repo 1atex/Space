@@ -120,11 +120,11 @@ namespace SpaceDrive
 
         private void EnsureRoot()
         {
-            if (unavailable) throw new IOException(Lang.T("Подключите диск кеша и перезапустите Space.", "Connect the cache drive and restart Space."));
+            if (unavailable) throw new IOException(Lang.T("Подключите диск кеша и перезапустите Veldisk.", "Connect the cache drive and restart Veldisk."));
             if (!Names.Equals(root,home)) CheckLocation(root);
             Directory.CreateDirectory(root);
             if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException(Lang.T("Недопустимый каталог кеша Space.", "Invalid Space cache folder."));
+                throw new IOException(Lang.T("Недопустимый каталог кеша Veldisk.", "Invalid Veldisk cache folder."));
         }
 
         private static bool Regular(string path)
@@ -365,7 +365,7 @@ namespace SpaceDrive
 
         public void Pin(string path)
         {
-            if (!Valid(path)) throw new IOException(Lang.T("Выберите папку внутри диска Space.", "Choose a folder inside the Space drive."));
+            if (!Valid(path)) throw new IOException(Lang.T("Выберите папку внутри диска Veldisk.", "Choose a folder inside the Veldisk drive."));
             lock (gate)
             {
                 if (disposed || !online) throw new IOException(Lang.T("Для закрепления подключитесь к серверу.", "Connect to the server to pin folders."));

@@ -100,7 +100,7 @@ namespace SpaceDrive
                 throw new IOException(Lang.T("Выберите две отдельные папки.", "Choose separate folders."));
             if (import && (dav == null || String.IsNullOrEmpty(remotePath) ||
                 !remotePath.StartsWith("/") || remotePath.EndsWith("/")))
-                throw new IOException(Lang.T("Выберите папку на диске Space.", "Choose a folder on your Space drive."));
+                throw new IOException(Lang.T("Выберите папку на диске Veldisk.", "Choose a folder on your Veldisk drive."));
             string privateRoot = Program.Root;
             if (Within(privateRoot,src) || Within(privateRoot,dst))
                 throw new IOException(Lang.T("Выберите папку вне данных приложения.", "Choose a folder outside the app data directory."));

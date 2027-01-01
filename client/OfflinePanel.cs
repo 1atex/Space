@@ -59,7 +59,7 @@ namespace SpaceDrive
             this.store = store;
             this.lan = lan;
             drive = letter + ":";
-            Text = Lang.T("Офлайн и локальная сеть · Space", "Offline and local network · Space");
+            Text = Lang.T("Офлайн и локальная сеть · Veldisk", "Offline and local network · Veldisk");
             localTab = ActionButton(this, Lang.T("Офлайн-папки", "Offline folders"), 26, 108, 192, true);
             networkTab = ActionButton(this, Lang.T("Локальная сеть", "Local network"), 228, 108, 194, false);
             localTab.Click += delegate { SelectTab(false); };
@@ -143,7 +143,7 @@ namespace SpaceDrive
             host.Click += async delegate {
                 string ip = addresses.SelectedItem as string;
                 if (store.Pins.Length == 0) {
-                    MessageBox.Show(this, Lang.T("Сначала закрепите папку на этом ПК и дождитесь статуса «Готово».", "Pin a folder on this PC first and wait for “Ready”."), "Space");
+                    MessageBox.Show(this, Lang.T("Сначала закрепите папку на этом ПК и дождитесь статуса «Готово».", "Pin a folder on this PC first and wait for “Ready”."), "Veldisk");
                     SelectTab(false);
                     return;
                 }
@@ -167,7 +167,7 @@ namespace SpaceDrive
             join.Click += async delegate {
                 string value = PairingCode();
                 if (value.Length != 10 || value.Any(c => c < '0' || c > '9')) {
-                    MessageBox.Show(this, Lang.T("Введите 10 цифр с другого ПК.", "Enter the 10 digits from the other PC."), "Space");
+                    MessageBox.Show(this, Lang.T("Введите 10 цифр с другого ПК.", "Enter the 10 digits from the other PC."), "Veldisk");
                     code.Focus();
                     return;
                 }
@@ -185,14 +185,14 @@ namespace SpaceDrive
                     }
                 } catch (System.Runtime.InteropServices.ExternalException) {
                     code.Focus(); code.SelectAll();
-                    MessageBox.Show(this, Lang.T("Нажмите Ctrl+C, чтобы скопировать код.", "Press Ctrl+C to copy the code."), "Space");
+                    MessageBox.Show(this, Lang.T("Нажмите Ctrl+C, чтобы скопировать код.", "Press Ctrl+C to copy the code."), "Veldisk");
                 }
             };
             codeTip = Caption(network, "", 0, 240, 396, 46, 9, false);
             lanStatus = Caption(network, "", 0, 292, 396, 48, 10, true);
             stop = ActionButton(network, Lang.T("Остановить обмен", "Stop sharing"), 0, 347, 396, false);
             stop.Click += async delegate { await Run(lan.Stop, Lang.T("Отключаемся…", "Disconnecting…")); };
-            Caption(network, Lang.T("Одно соединение на 8 часов или до выхода из Space.", "One connection for 8 hours or until you quit Space."), 0, 389, 396, 29, 9, false);
+            Caption(network, Lang.T("Одно соединение на 8 часов или до выхода из Veldisk.", "One connection for 8 hours or until you quit Veldisk."), 0, 389, 396, 29, 9, false);
 
             timer.Tick += delegate { if (network.Visible) RefreshLan(); else RefreshOffline(); };
             Shown += async delegate {
@@ -209,7 +209,7 @@ namespace SpaceDrive
 
         private bool Confirm(string title, string body)
         {
-            return MessageBox.Show(this, title + "\r\n\r\n" + body, "Space",
+            return MessageBox.Show(this, title + "\r\n\r\n" + body, "Veldisk",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         }
 
@@ -250,7 +250,7 @@ namespace SpaceDrive
                 await Task.Run(work);
                 return !IsDisposed && Visible;
             } catch (Exception ex) {
-                if (!IsDisposed && Visible) MessageBox.Show(this, ex.Message, "Space", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (!IsDisposed && Visible) MessageBox.Show(this, ex.Message, "Veldisk", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             } finally {
                 working = false;
@@ -265,7 +265,7 @@ namespace SpaceDrive
         private async void Browse()
         {
             using (var picker = new FolderBrowserDialog {
-                Description = Lang.T("Выберите папку на диске Space (", "Choose a folder on the Space drive (") + drive + ")",
+                Description = Lang.T("Выберите папку на диске Veldisk (", "Choose a folder on the Veldisk drive (") + drive + ")",
                 RootFolder = Environment.SpecialFolder.MyComputer,
                 SelectedPath = drive + "\\", ShowNewFolderButton = false
             }) {
@@ -273,11 +273,11 @@ namespace SpaceDrive
                 try {
                     string selected = picker.SelectedPath.TrimEnd('\\');
                     if (!selected.StartsWith(drive + "\\", StringComparison.OrdinalIgnoreCase))
-                        throw new IOException(Lang.T("Выберите папку внутри диска Space (", "Choose a folder inside the Space drive (") + drive + ").");
+                        throw new IOException(Lang.T("Выберите папку внутри диска Veldisk (", "Choose a folder inside the Veldisk drive (") + drive + ").");
                     string path = volume.View.Resolve(selected.Substring(2).Replace('\\', '/'));
                     if (WorkspaceView.Virtual(path)) throw new IOException(Lang.T("Выберите папку внутри пространства.", "Choose a folder within the workspace."));
                     await Pin(path);
-                } catch (Exception e) { MessageBox.Show(this, e.Message, "Space"); }
+                } catch (Exception e) { MessageBox.Show(this, e.Message, "Veldisk"); }
             }
         }
 
@@ -366,7 +366,7 @@ namespace SpaceDrive
             codeTitle.Text = source ? Lang.T("Код для второго ПК", "Code for the other PC") : active ? Lang.T("Как это работает", "How it works") : Lang.T("На принимающем ПК", "On the receiving PC");
             codeTip.Text = source ? Lang.T("Код действует 10 минут. Введите его на втором ПК. Не передавайте код посторонним.", "Enter this code on the other PC within 10 minutes. Keep it private.")
                 : sender ? Lang.T("Отправляются только доступные второму ПК файлы. Чтобы получить новый код, остановите обмен.", "Only files the other PC can access are shared. Stop sharing to get a new code.")
-                : active ? Lang.T("Открывайте файлы в Проводнике как обычно. Если копии нет на другом ПК, Space скачает её с сервера.", "Open files in Explorer as usual. If the other PC lacks a copy, Space downloads it from the server.")
+                : active ? Lang.T("Открывайте файлы в Проводнике как обычно. Если копии нет на другом ПК, Veldisk скачает её с сервера.", "Open files in Explorer as usual. If the other PC lacks a copy, Veldisk downloads it from the server.")
                 : Lang.T("Введите код с первого ПК. После подключения открывайте файлы прямо в Проводнике.", "Enter the code from the first PC. Once connected, open files in Explorer.");
             codeTip.Top = active && !source ? codeTitle.Bottom + 3 : code.Bottom + 5;
             lanStatus.Top = active && !source ? codeTip.Bottom + 10 : codeTip.Bottom + 3;

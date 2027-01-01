@@ -1,22 +1,22 @@
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="assets/readme/compact.svg">
-    <img src="assets/readme/drive.svg" width="100%" alt="Space — a shared drive on your own server">
+    <img src="assets/readme/drive.svg" width="100%" alt="Veldisk — a shared drive on your own server">
   </picture>
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.16.0 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
+  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.17.0 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
-  <strong>Space</strong> puts a shared drive next to C: in File Explorer.<br>Invite a group with one link. Everyone gets their own login and sees only the folders they can access.
+  <strong>Veldisk</strong> puts a shared drive next to C: in File Explorer.<br>Invite a group with one link. Everyone gets their own login and sees only the folders they can access.
 </p>
 
 <p align="center">
   <a href="#windows">Connect a PC</a> &nbsp; · &nbsp;
   <a href="#team">Share a folder</a> &nbsp; · &nbsp;
-  <a href="#drop">Space Drop</a> &nbsp; · &nbsp;
+  <a href="#drop">Veldisk Drop</a> &nbsp; · &nbsp;
   <a href="#transfers">Transfers</a> &nbsp; · &nbsp;
   <a href="#server">Self-host</a> &nbsp; · &nbsp;
   <a href="#build">Build</a> &nbsp; · &nbsp;
@@ -26,38 +26,51 @@
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="assets/readme/mobile-en.png">
-    <img src="assets/readme/web-en.png" width="100%" alt="Shared folders and workspaces in Space">
+    <img src="assets/readme/web-en.png" width="100%" alt="Veldisk backup calendar">
   </picture>
 </p>
 
-<sub>My drive in the web app, with demo data.</sub>
+<sub>Backup calendar with demo data.</sub>
 
-## Preview on this branch
+## Server backups in 0.17.0
 
-- **Guest PC.** Choose **Just this session** on first connection or run `Space.exe --guest drive.example.org`. Space opens the HTTPS web drive without installing a client, mounting a disk or saving a Space profile. The browser may keep cookies. Sign out on the website when you finish.
-- **Phone.** Open your server’s `/space/` page. Select **Add Space to Home Screen** on the sign-in page or in the account menu for iPhone or Android instructions. The shortcut opens the web drive and requires a connection. You may need to sign in again.
-- **Restore test.** On a separate Linux machine, run `python3 backup.py rehearse /backup/space.tar --target /private/drill --expect DIGEST` from `selfhost` with the digest printed by `save`. Use a private, empty directory. This checks an archive made with Space’s standard `backup.py save`, validates the extracted files, policy and SQLite databases, then removes the temporary copy. It does not activate a replacement server.
+Space is now **Veldisk**. Keep your existing drive letter, profile and links. The launcher retains the name **Space.exe** for compatibility with the updater.
 
-These features require a build from this branch. The current 0.16.0 release does not include them.
+As the owner, open **Server backups** from the Windows tray or **Backups** on the website. Check server availability, the latest snapshot, data verification and the next scheduled run. Storage use is estimated from compressed bytes added. Status refreshes about every five minutes.
+
+1. Choose a day and snapshot time. Browse a shared folder. The view flags missing entries and differences in size, type or modification time. Matching metadata cannot prove identical contents.
+2. Choose **Restore** on a file and confirm who will see it. A new copy appears at the top level of the original shared folder. Everyone with access can see it. The current file stays in place.
+3. You can close the tab. Stay signed in until the job finishes. Choose **Create backup** for an extra snapshot.
+
+Only active ordinary shared folders with matching IDs are eligible. Limits are 64 GiB per file and 10,000 entries per directory. Workspaces, personal areas and deleted roots are excluded. Self-hosters must [connect the restic worker](selfhost/VAULT.md). Snapshots provide point-in-time recovery. Server failover remains a manual operation.
+
+## Access and memory
+
+
+- **Guest PC.** Choose **Just this session** on first connection or run `Space.exe --guest drive.example.org`. Veldisk opens the HTTPS web drive without installing a client, mounting a disk or saving a Veldisk profile. The browser may keep cookies. Sign out on the website when you finish.
+- **Phone.** Open your server’s `/space/` page. Select **Add Veldisk to Home Screen** on the sign-in page or in the account menu for iPhone or Android instructions. The shortcut opens the web drive and requires a connection. You may need to sign in again.
+- **Restore test.** On a separate Linux machine, run `python3 backup.py rehearse /backup/space.tar --target /private/drill --expect DIGEST` from `selfhost` with the digest printed by `save`. Use a private, empty directory. This checks an archive made with Veldisk’s standard `backup.py save`, validates the extracted files, policy and SQLite databases, then removes the temporary copy. It does not activate a replacement server.
+
+- **Memory.** The 8,192-entry cache index retained 1,321 KiB instead of 1,864 KiB in the x86 test (−29%). This measures the index alone. Eco mode also releases excess queue capacity after large batches.
 
 ## Transfers and notifications in 0.16.0
 
-**Tell someone about a file.** Upload a file to a shared folder. When the upload finishes, choose **Notify about file** in the web file menu or **Notify someone** in the Space menu in File Explorer. Pick a recipient and confirm. They see your name and the file path. Only people who already have access can receive the notification. Folder permissions stay the same.
+**Tell someone about a file.** Upload a file to a shared folder. When the upload finishes, choose **Notify about file** in the web file menu or **Notify someone** in the Veldisk menu in File Explorer. Pick a recipient and confirm. They see your name and the file path. Only people who already have access can receive the notification. Folder permissions stay the same.
 
-**Choose which alerts to receive.** Open the bell and select **Settings**. **Files for me** is on by default. Turn on **All new files** to hear about other uploads. To silence the inbox, select **Turn all off** and save. These preferences follow your account across devices. Web alerts appear while Space is open.
+**Choose which alerts to receive.** Open the bell and select **Settings**. **Files for me** is on by default. Turn on **All new files** to hear about other uploads. To silence the inbox, select **Turn all off** and save. These preferences follow your account across devices. Web alerts appear while Veldisk is open.
 
-**Move files and settings.** Right-click Space in the Windows tray and choose **Transfers and backups**. Review the preview before starting. You can skip existing files, keep both copies or confirm replacements.
+**Move files and settings.** Right-click Veldisk in the Windows tray and choose **Transfers and backups**. Review the preview before starting. You can skip existing files, keep both copies or confirm replacements.
 
-<p align="center"><img src="assets/readme/migration-en.png" width="448" alt="Reviewing a folder transfer in Space"></p>
+<p align="center"><img src="assets/readme/migration-en.png" width="448" alt="Reviewing a folder transfer in Veldisk"></p>
 
 | Task | How it works |
 | --- | --- |
-| Upload a folder from your PC | Space copies the contents of the local folder, including empty directories, into the selected folder. People with access see the uploaded files. The server records the upload time. |
-| Save an independent copy | Choose a local folder or ZIP64. Space verifies the contents and writes a SHA-256 manifest. To resume a stopped folder transfer, select the same folders again. ZIP exports restart from scratch. Keep a separate [full server backup](selfhost/README.md#backup). |
+| Upload a folder from your PC | Veldisk copies the contents of the local folder, including empty directories, into the selected folder. People with access see the uploaded files. The server records the upload time. |
+| Save an independent copy | Choose a local folder or ZIP64. Veldisk verifies the contents and writes a SHA-256 manifest. To resume a stopped folder transfer, select the same folders again. ZIP exports restart from scratch. Keep a separate [full server backup](selfhost/README.md#backup). |
 | Move to another PC | Use **Transfer settings** to export server addresses, usernames, active profile preferences, favorites and offline paths. Choose **Import settings** on the new PC's sign-in screen. Sign in again and confirm. Keep the file private as it contains readable paths and usernames. Passwords, keys and cache data stay on the original PC. |
 | Move a team | As the owner, open **People → Transfer team** in the browser. Import CSV or JSON up to 1 MiB, match existing accounts and review the permission changes. Import adds groups, shared folders and access. Move files, workspaces and user accounts separately. |
 
-In **People**, search by name or username, see who accepted new invitations and check when a Windows client last confirmed mounting the drive. Mount confirmations require client 0.16.0. Upgrade the portal to 0.16.0 before distributing the new client.
+In **People**, search by name or username, see who accepted new invitations and check when a Windows client last confirmed mounting the drive. Mount confirmations require client 0.16.0. Upgrade the portal to 0.17.0 before distributing the new client.
 
 ## Manage folders in 0.15.0
 
@@ -83,16 +96,16 @@ For self-hosted upgrades, back up your installation, [update the portal](selfhos
 
 ## Notify people when a folder is ready
 
-Explorer can finish copying before the last file reaches the server. With Space 0.14.0, you can ask for one notification after the server verifies the versions of the files you selected.
+Explorer can finish copying before the last file reaches the server. With Veldisk 0.14.0, you can ask for one notification after the server verifies the versions of the files you selected.
 
 1. Copy your files to a shared folder and let Explorer finish. Close files you are editing.
-2. Right-click the folder and choose **Space → Notify when ready**. You can also select a folder in **Transfers → More**.
-3. Choose people who already have access. To notify the whole group, click **Select all** and check the recipient count. Keep Space running until delivery. Check progress under **Folder notifications** in the tray.
+2. Right-click the folder and choose **Veldisk → Notify when ready**. You can also select a folder in **Transfers → More**.
+3. Choose people who already have access. To notify the whole group, click **Select all** and check the recipient count. Keep Veldisk running until delivery. Check progress under **Folder notifications** in the tray.
 4. Recipients can open the folder from **Notification center** in Windows or **Notifications → Open folder** in the top bar on the web.
 
-Space records the files and subfolders present when you start the check. Later additions are outside that batch. The notification confirms availability on the server. It cannot detect files Explorer skipped before the check, or tell you who downloaded them.
+Veldisk records the files and subfolders present when you start the check. Later additions are outside that batch. The notification confirms availability on the server. It cannot detect files Explorer skipped before the check, or tell you who downloaded them.
 
-If the connection drops, Space keeps the request on this PC and retries. In **Transfers**, select a folder and choose **More → Retry failed uploads**. Manual pauses are preserved. If a version changed or someone lost access, review the details in **Folder notifications**, cancel the old notification and create a new one. Cancelling it leaves the files intact.
+If the connection drops, Veldisk keeps the request on this PC and retries. In **Transfers**, select a folder and choose **More → Retry failed uploads**. Manual pauses are preserved. If a version changed or someone lost access, review the details in **Folder notifications**, cancel the old notification and create a new one. Cancelling it leaves the files intact.
 
 Requires write access and a 0.14+ server. Each request supports up to 10,000 files, 1,024 subfolders, 200 recipients and an 8 MiB file list. The server keeps a delivery receipt for 30 days to prevent duplicate alerts. Other people can still see each file as it arrives.
 
@@ -102,19 +115,19 @@ Resumable uploads from the 0.14 client include a SHA-256 checksum per chunk. A 0
 
 ## Appearance and language
 
-The Windows tray panel opens in the center of the work area on the monitor under the pointer. It stays centered as transfers and recent activity change its height. Click **Open drive** for File Explorer. The drive card shows the percentage used and the free space remaining. To check for updates, right-click the Space tray icon or open the settings menu. Folder management requires server 0.15.0.
+The Windows tray panel opens in the center of the work area on the monitor under the pointer. It stays centered as transfers and recent activity change its height. Click **Open drive** for File Explorer. The drive card shows the percentage used and the free space remaining. To check for updates, right-click the Veldisk tray icon or open the settings menu. Folder management requires server 0.15.0.
 
-The Windows app and web portal use a dark Fluent 2 theme. On Windows 11 22H2 or later, Space requests Mica for the native window frame. The tray panel stays opaque. The blue button highlights the primary action. After copying files, open **Transfers** in the tray panel to check what has reached the server.
+The Windows app and web portal use a dark Fluent 2 theme. On Windows 11 22H2 or later, Veldisk requests Mica for the native window frame. The tray panel stays opaque. The blue button highlights the primary action. After copying files, open **Transfers** in the tray panel to check what has reached the server.
 
 The Windows app and website support English and Russian. On first use, Russian system or browser settings select Russian. Other languages default to English. Choose **Language** in the tray or use the language button on the website. Each device and browser saves its own preference. Reopen existing windows to apply changes. Virtual workspace labels change on the next mount to keep open paths valid. File and folder names stay as entered.
 
 ## Eco mode
 
-After a minute without drive or window activity, Space releases read buffers, thumbnails and in-memory directory indexes. The drive stays mounted. Open a folder or file from Explorer or any other app to resume. Checking volume properties alone leaves the drive idle.
+After a minute without drive or window activity, Veldisk releases read buffers, thumbnails and in-memory directory indexes. The drive stays mounted. Open a folder or file from Explorer or any other app to resume. Checking volume properties alone leaves the drive idle.
 
-Transfers and client updates postpone idle mode. The client still receives file and permission changes. With a 0.13 server it skips intermediate progress reports for other people's uploads. After clearing its caches, Space asks Windows once to trim its working set. The first access may take a little longer. Memory usage depends on the workload and has no hard cap.
+Transfers and client updates postpone idle mode. The client still receives file and permission changes. With a 0.13 server it skips intermediate progress reports for other people's uploads. After clearing its caches, Veldisk asks Windows once to trim its working set. The first access may take a little longer. Memory usage depends on the workload and has no hard cap.
 
-Eco mode is on by default. For faster first access, right-click the Space tray icon and clear **Eco mode**. The setting persists on this PC. Offline files and the upload queue stay on disk.
+Eco mode is on by default. For faster first access, right-click the Veldisk tray icon and clear **Eco mode**. The setting persists on this PC. Offline files and the upload queue stay on disk.
 
 ## Updates and access
 
@@ -137,11 +150,11 @@ Previously approved devices keep their access. If you connected using a password
 
 ### Switch servers
 
-Right-click the tray icon and choose **Servers and accounts → Add server or account**. Enter a domain, an address with a port or an HTTPS Space link. Accept the invitation in the browser first. The client takes only the server address from the link.
+Right-click the tray icon and choose **Servers and accounts → Add server or account**. Enter a domain, an address with a port or an HTTPS Veldisk link. Accept the invitation in the browser first. The client takes only the server address from the link.
 
-<p align="center"><img src="assets/readme/welcome-en.png" width="360" alt="Connect to a Space server"></p>
+<p align="center"><img src="assets/readme/welcome-en.png" width="360" alt="Connect to a Veldisk server"></p>
 
-Space stores up to 16 encrypted profiles on Windows. One drive is active at a time. Each profile has its own cache and queue. Close open files and wait for transfers to finish before switching. Automatic updates require the built-in publisher domain and a valid signature. Update manually when using other servers.
+Veldisk stores up to 16 encrypted profiles on Windows. One drive is active at a time. Each profile has its own cache and queue. Close open files and wait for transfers to finish before switching. Automatic updates require the built-in publisher domain and a valid signature. Update manually when using other servers.
 
 ### Back up the server
 
@@ -152,9 +165,9 @@ For the standard Linux Docker Compose installation, run `sudo python3 backup.py 
 ## Connect a Windows PC
 
 1. Open the invitation from your host. Sign up or choose **I already have an account** to add the folder to an existing account.
-2. Download **Space.exe** from that host's `/space/` page for signed automatic updates. Everyone on the same server uses the same build. The [generic GitHub build](https://github.com/1atex/Space/releases/tag/v0.16.0) lets you enter a server address and requires manual updates. Windows may ask to install the bundled WinFsp driver on first use.
-3. Enter the six digits shown by Space on **your own PC** in the browser. Confirm the account name and server. You can revoke a browser-paired device at `/space/connect.html`.
-4. Open **This PC → Space**. Windows assigns the first available letter starting at D. Copy a file into a shared folder. Other members see it after the server finishes publishing it.
+2. Download **Space.exe** from that host's `/space/` page for signed automatic updates. Everyone on the same server uses the same build. The [generic GitHub build](https://github.com/1atex/Space/releases/tag/v0.17.0) lets you enter a server address and requires manual updates. Windows may ask to install the bundled WinFsp driver on first use.
+3. Enter the six digits shown by Veldisk on **your own PC** in the browser. Confirm the account name and server. You can revoke a browser-paired device at `/space/connect.html`.
+4. Open **This PC → Veldisk**. Windows assigns the first available letter starting at D. Copy a file into a shared folder. Other members see it after the server finishes publishing it.
 
 You can also use the website without installing a client. Each installation has its own server address, publisher key and account database.
 
@@ -162,7 +175,7 @@ You can also use the website without installing a client. Each installation has 
 
 ## One folder for the group
 
-Right-click the Space drive, choose **Create shared folder**, give the folder a name and a quota, then select **Invite people**. Set an expiry date, role and number of seats before sending the link. Anyone with the link can claim an unused seat.
+Right-click the Veldisk drive, choose **Create shared folder**, give the folder a name and a quota, then select **Invite people**. Set an expiry date, role and number of seats before sending the link. Anyone with the link can claim an unused seat.
 
 | Access | What it allows |
 | --- | --- |
@@ -174,7 +187,7 @@ Right-click the Space drive, choose **Create shared folder**, give the folder a 
 A nested folder inherits its parent's access. Create separate shared folders for separate audiences. Closing a link prevents new joins. Remove a member to revoke their existing access. Copies already downloaded can remain on their PC.
 
 <p align="center">
-  <img src="assets/readme/panel-en.png" width="30.1%" alt="Space tray panel">
+  <img src="assets/readme/panel-en.png" width="30.1%" alt="Veldisk tray panel">
   <img src="assets/readme/ready-en.png" width="33.5%" alt="Choose recipients">
   <img src="assets/readme/alerts-en.png" width="33.5%" alt="Notification preferences">
 </p>
@@ -183,24 +196,24 @@ A nested folder inherits its parent's access. Create separate shared folders for
 
 <a id="drop"></a>
 
-## Send one file with Space Drop
+## Send one file with Veldisk Drop
 
 You need write access to at least one folder to send files. Links expire in an hour, a day or a week, or stay open until revoked. [Server configuration](selfhost/README.md) controls storage limits.
 
-1. Right-click a local file in Explorer or choose **Space Drop · Send file** from the Space tray menu. The recipient only needs a browser.
+1. Right-click a local file in Explorer or choose **Veldisk Drop · Send file** from the Veldisk tray menu. The recipient only needs a browser.
 2. Pick an expiry and a download limit. You can set a password or have the server delete its copy after the first download.
-3. Choose **Create and copy**. Send the link straight away. The recipient can watch the upload progress and download the file once it is ready. Keep Space running and leave the source file in place until the upload finishes.
+3. Choose **Create and copy**. Send the link straight away. The recipient can watch the upload progress and download the file once it is ready. Keep Veldisk running and leave the source file in place until the upload finishes.
 
-Anyone with the link and its password, if set, can download that file. A password also hides the name, size and upload progress. Recipients can select **Notify me when ready** and keep the tab open for a notification. They get no access to the rest of the drive. Closing the link in Space Drop removes the server copy and leaves your original on the PC.
+Anyone with the link and its password, if set, can download that file. A password also hides the name, size and upload progress. Recipients can select **Notify me when ready** and keep the tab open for a notification. They get no access to the rest of the drive. Closing the link in Veldisk Drop removes the server copy and leaves your original on the PC.
 
 <a id="transfers"></a>
 
 ## Move a large folder and send one file first
 
-Space can start uploading while Explorer is still copying files. Open **Transfers** in the tray, expand a folder and raise the priority of the file someone is waiting for. You can pause an individual upload at the next block boundary, retry a failed transfer or cancel it under **More** and keep a local copy. Pauses and priorities survive a restart.
+Veldisk can start uploading while Explorer is still copying files. Open **Transfers** in the tray, expand a folder and raise the priority of the file someone is waiting for. You can pause an individual upload at the next block boundary, retry a failed transfer or cancel it under **More** and keep a local copy. Pauses and priorities survive a restart.
 
 <p align="center">
-  <img src="assets/readme/transfers-en.png" width="360" alt="Space transfer queue with per-file controls and folder groups">
+  <img src="assets/readme/transfers-en.png" width="360" alt="Veldisk transfer queue with per-file controls and folder groups">
 </p>
 
 | What you need | Where to find it |
@@ -211,23 +224,23 @@ Space can start uploading while Explorer is still copying files. Open **Transfer
 
 ## Read from the drive on a mobile connection
 
-In the tray, turn on **Disk cache → Data saver**. Small reads use 64 KiB blocks and Space stops fetching video ahead of playback. Pinned folders still sync. With the switch off, sustained playback can fetch one or two 512 KiB blocks ahead. Interactive reads get priority over background copies. Explorer image previews have a separate in-memory cache for file headers.
+In the tray, turn on **Disk cache → Data saver**. Small reads use 64 KiB blocks and Veldisk stops fetching video ahead of playback. Pinned folders still sync. With the switch off, sustained playback can fetch one or two 512 KiB blocks ahead. Interactive reads get priority over background copies. Explorer image previews have a separate in-memory cache for file headers.
 
-Pinned folders and frequently read blocks share a 5 GiB default disk budget. When free space drops below 512 MiB, Space discards the least recently used automatic blocks first. Pins and pending uploads are preserved. The upload queue needs additional space.
+Pinned folders and frequently read blocks share a 5 GiB default disk budget. When free space drops below 512 MiB, Veldisk discards the least recently used automatic blocks first. Pins and pending uploads are preserved. The upload queue needs additional space.
 
 ## Check a file in Explorer
 
-Right-click a Space file and open **Space** to share it, open it in a browser or inspect its properties and status. For icons next to file names, choose **File status icons in Explorer** in the tray and approve the Windows administrator prompt. Icons can indicate cloud storage, a local copy, an upload, a queued or paused file, an error or someone editing.
+Right-click a Veldisk file and open **Veldisk** to share it, open it in a browser or inspect its properties and status. For icons next to file names, choose **File status icons in Explorer** in the tray and approve the Windows administrator prompt. Icons can indicate cloud storage, a local copy, an upload, a queued or paused file, an error or someone editing.
 
 Windows limits the number of icon overlays and may require signing out and back in. The context menu works even if no icons appear.
 
 ## When two people save the same file
 
-Space shows who has a file open for writing. Some editors only open a write handle while saving. The indicator is advisory and does not lock the file.
+Veldisk shows who has a file open for writing. Some editors only open a write handle while saving. The indicator is advisory and does not lock the file.
 
-The Windows client sends the file version it saw. If that version has changed by the time the server publishes the upload, Space saves the second edit alongside the first with **conflict or конфликт** in its name. Compare both copies before removing one. This requires a compatible client and portal, plus room for both files. Other WebDAV clients and older builds may overwrite a file without checking its version.
+The Windows client sends the file version it saw. If that version has changed by the time the server publishes the upload, Veldisk saves the second edit alongside the first with **conflict or конфликт** in its name. Compare both copies before removing one. This requires a compatible client and portal, plus room for both files. Other WebDAV clients and older builds may overwrite a file without checking its version.
 
-Right-click a file and choose **Space → Previous versions** to restore a separate copy. Editors can access up to 100 archived versions for that path, including versions from before they joined. The default retention window is 30 days, subject to the server's 32 GiB archive budget.
+Right-click a file and choose **Veldisk → Previous versions** to restore a separate copy. Editors can access up to 100 archived versions for that path, including versions from before they joined. The default retention window is 30 days, subject to the server's 32 GiB archive budget.
 
 ## Find a file or wait for it
 
@@ -235,7 +248,7 @@ Right-click a file and choose **Space → Previous versions** to restore a separ
 | --- | --- |
 | Search filenames across accessible folders | **Ctrl+Shift+F** in the tray panel or **Ctrl+K** on the website. Continue the search to scan more folders. |
 | Filter recent events by person or path | **Ctrl+F** in the panel. Select an event to locate the file in Explorer. |
-| Favorite a folder | Right-click → **Space → Add to favorites**. Right-click the tray icon to open favorites. |
+| Favorite a folder | Right-click → **Veldisk → Add to favorites**. Right-click the tray icon to open favorites. |
 | Get notified when a file arrives | Choose **Notify about files** on a folder. Enter a name such as `final.mp4` or a mask like `*.zip`. Include subfolders if needed. |
 | Keep files offline | Choose **Always on this PC** and wait for **Ready**. Offline copies are read-only. |
 
@@ -256,7 +269,7 @@ sudo python3 bootstrap.py drive.example.org
 
 Caddy handles HTTPS. The Go portal serves the web app, permissions, history and resumable uploads. SFTPGo stores files and enforces access. The server operator can access the stored content.
 
-Space Drop stores outgoing files in `$SPACE_SPOOL/send`. The defaults are 128 GiB in total (`SPACE_SEND_MAX_BYTES`) and 96 GiB per user (`SPACE_SEND_USER_BYTES`). Set these limits in bytes. Setting either to zero disables sending. The server removes unfinished uploads after 24 hours of inactivity.
+Veldisk Drop stores outgoing files in `$SPACE_SPOOL/send`. The defaults are 128 GiB in total (`SPACE_SEND_MAX_BYTES`) and 96 GiB per user (`SPACE_SEND_USER_BYTES`). Set these limits in bytes. Setting either to zero disables sending. The server removes unfinished uploads after 24 hours of inactivity.
 
 In a private terminal, read the initial owner's entry in `selfhost/secrets/users.json`. Sign in at `https://drive.example.org/space/`. To upgrade an existing host, preserve the current configuration, volumes, policy, secrets and spool. Back them up together. Deploy the portal **before** updating clients and drain active transfers before a rollback. See [server operations in Russian](selfhost/README.md).
 
@@ -267,7 +280,7 @@ In a private terminal, read the initial owner's entry in `selfhost/secrets/users
 Use Windows x64, .NET Framework 4.8, [WinFsp 2.2](https://winfsp.dev/rel/) and Visual Studio Build Tools with MSVC x64 and the Windows SDK. The first release creates the publisher key on the build PC.
 
 ~~~powershell
-.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.16.0 -InitializeKey
+.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.17.0 -InitializeKey
 ~~~
 
 For future releases, omit `-InitializeKey`, keep the same publisher profile and choose a fresh output directory. Copy **Space.exe** and **update.json** from one build into `selfhost/downloads/` on the server. Publish the executable first and the manifest last. Never upload the signing key. The update signature verifies the release for installed clients. Windows Authenticode signing is separate.
@@ -276,7 +289,7 @@ For future releases, omit `-InitializeKey`, keep the same publisher profile and 
 
 ## Benchmarks and checks
 
-Close Space windows and let transfers finish. After two minutes without drive activity, run `.\client\tests\MeasureIdle.ps1` in PowerShell. It takes 15 samples four seconds apart. Compare total working set, private working set and private committed bytes separately.
+Close Veldisk windows and let transfers finish. After two minutes without drive activity, run `.\client\tests\MeasureIdle.ps1` in PowerShell. It takes 15 samples four seconds apart. Compare total working set, private working set and private committed bytes separately.
 
 | Test | Result | Scope |
 | --- | --- | --- |

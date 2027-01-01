@@ -13,7 +13,7 @@ namespace SpaceDrive {
 
         void StartCheck(bool manual){
             if(!Updater.ForServer(p.server)){
-                if(manual)MessageBox.Show(Lang.T("Автообновление доступно только для сервера издателя этой сборки. Обновляйте приложение у своего доверенного издателя. Менять настройки сервера не требуется.", "Automatic updates are available only on this build's publisher server. Get updates from your trusted publisher. No server settings need changing."),Lang.T("Space · Обновления", "Space · Updates"));
+                if(manual)MessageBox.Show(Lang.T("Автообновление доступно только для сервера издателя этой сборки. Обновляйте приложение у своего доверенного издателя. Менять настройки сервера не требуется.", "Automatic updates are available only on this build's publisher server. Get updates from your trusted publisher. No server settings need changing."),Lang.T("Veldisk · Обновления", "Veldisk · Updates"));
                 return;
             }
             if(Updater.Trial||exiting)return;
@@ -21,7 +21,7 @@ namespace SpaceDrive {
             if(checking!=null)return;
             if(readyVersion!=null){
                 requested=false;
-                if(storage!=null&&storage.Busy){Note("Space "+readyVersion,Lang.T("Сначала дождитесь окончания передач.", "Wait for transfers to finish first."));return;}
+                if(storage!=null&&storage.Busy){Note("Veldisk "+readyVersion,Lang.T("Сначала дождитесь окончания передач.", "Wait for transfers to finish first."));return;}
                 readyAfter=DateTime.UtcNow;
                 return;
             }
@@ -32,7 +32,7 @@ namespace SpaceDrive {
                 string version=Updater.Check(server);
                 if(version!=null){
                     Installation.UpdateState="downloading";
-                    updateStatus=Lang.T("Скачиваем Space ", "Downloading Space ")+version+"…";
+                    updateStatus=Lang.T("Скачиваем Veldisk ", "Downloading Veldisk ")+version+"…";
                     Updater.Download(server,version);
                 }
                 return version;
@@ -45,7 +45,7 @@ namespace SpaceDrive {
             nextCheck=DateTime.UtcNow.AddMinutes(30);
             if(requested)MessageBox.Show(ex is InvalidOperationException?ex.Message:
                 Lang.T("Обновление не установлено. Проверьте соединение и подпись выпуска на сервере. Текущая версия продолжает работать.", "Could not install this update. Check your connection and the server's release signature. The current version will keep running."),
-                Lang.T("Space · Обновления", "Space · Updates"),MessageBoxButtons.OK,MessageBoxIcon.Information);
+                Lang.T("Veldisk · Обновления", "Veldisk · Updates"),MessageBoxButtons.OK,MessageBoxIcon.Information);
             requested=false;
         }
         void PollUpdates(){
@@ -71,12 +71,12 @@ namespace SpaceDrive {
                 if(readyVersion==null){
                     Installation.UpdateState="idle";
                     updateStatus=Lang.T("Обновлений нет · Проверить", "Up to date · Check again");
-                    if(requested)Note("Space "+Installation.Version,Lang.T("Установлена актуальная версия.", "You're up to date."));
+                    if(requested)Note("Veldisk "+Installation.Version,Lang.T("Установлена актуальная версия.", "You're up to date."));
                 }else{
                     Installation.UpdateState="ready";
                     readyAfter=now.AddSeconds(12);
                     updateStatus=Lang.T("Готова версия ", "Update ready · ")+readyVersion;
-                    Note(Lang.T("Загружена Space ", "Downloaded Space ")+readyVersion,Lang.T("Когда файлы будут закрыты и очередь опустеет, диск переподключится автоматически.", "The drive will reconnect automatically once you close all files and the queue is empty."));
+                    Note(Lang.T("Загружена Veldisk ", "Downloaded Veldisk ")+readyVersion,Lang.T("Когда файлы будут закрыты и очередь опустеет, диск переподключится автоматически.", "The drive will reconnect automatically once you close all files and the queue is empty."));
                 }
                 requested=false;
             }

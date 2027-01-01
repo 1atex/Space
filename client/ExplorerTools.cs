@@ -11,11 +11,11 @@ namespace SpaceDrive {
         void LoadShortcuts(){
             shortcuts=null;
             try{shortcuts=Shortcuts.Load(p.Cache()+".shortcuts");}
-            catch(Exception){Note("Space",Lang.T("Не удалось прочитать избранное и подписки на этом ПК. Сохранённые данные оставлены без изменений.", "Could not read favorites and alerts on this PC. Saved data is unchanged."));}
+            catch(Exception){Note("Veldisk",Lang.T("Не удалось прочитать избранное и подписки на этом ПК. Сохранённые данные оставлены без изменений.", "Could not read favorites and alerts on this PC. Saved data is unchanged."));}
         }
         bool IsFavorite(string path){return shortcuts!=null&&shortcuts.Has(path);}
         void ToggleFavorite(string path){
-            if(shortcuts==null){Note("Space",Lang.T("Избранное недоступно.", "Favorites unavailable."));return;}
+            if(shortcuts==null){Note("Veldisk",Lang.T("Избранное недоступно.", "Favorites unavailable."));return;}
             string label=Shortcuts.Visible(path,fs.View);
             if(label==null&&!shortcuts.Has(path))return;
             try{
@@ -44,7 +44,7 @@ namespace SpaceDrive {
                     });
                 }
                 if(favorites.DropDownItems.Count==0)
-                    favorites.DropDownItems.Add(Lang.T("ПКМ по папке → Space → В избранное", "Right-click a folder → Space → Add to favorites")).Enabled=false;
+                    favorites.DropDownItems.Add(Lang.T("ПКМ по папке → Veldisk → В избранное", "Right-click a folder → Veldisk → Add to favorites")).Enabled=false;
                 if(remove.DropDownItems.Count>0){
                     favorites.DropDownItems.Add(new ToolStripSeparator());
                     favorites.DropDownItems.Add(remove);
@@ -65,11 +65,11 @@ namespace SpaceDrive {
                 if(!found){Note(Lang.T("Папка недоступна", "Folder unavailable"),Lang.T("Проверьте связь или путь в избранном.", "Check your connection or the saved folder path."));return;}
                 Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
                     "explorer.exe"),"\""+folder+"\""){UseShellExecute=false});
-            }catch(Exception){Note("Space",Lang.T("Проводник не открыл папку.", "Could not open the folder in Explorer."));}
+            }catch(Exception){Note("Veldisk",Lang.T("Проводник не открыл папку.", "Could not open the folder in Explorer."));}
         }
         void ShowWatches(string path,bool folder){
             if(editing||exiting||host==null||fs==null)return;
-            if(shortcuts==null){Note("Space",Lang.T("Подписки недоступны.", "Alerts unavailable."));return;}
+            if(shortcuts==null){Note("Veldisk",Lang.T("Подписки недоступны.", "Alerts unavailable."));return;}
             if(path!=null&&Shortcuts.Visible(path,fs.View)==null)return;
             editing=true;
             try{
@@ -90,7 +90,7 @@ namespace SpaceDrive {
             }
             if(first==null)return false;
             string label=author+" · "+first.Substring(first.LastIndexOf('\\')+1);
-            Note(Lang.T("Space · По подписке", "Space · File alert"),label+(count>1?Lang.T("  ·  ещё ", "  ·  more ")+(count-1):""));
+            Note(Lang.T("Veldisk · По подписке", "Veldisk · File alert"),label+(count>1?Lang.T("  ·  ещё ", "  ·  more ")+(count-1):""));
             activityTarget=p.drive+@":\"+first.Substring(0,first.LastIndexOf('\\'));
             toastAfter=DateTime.UtcNow.AddSeconds(4);
             return true;

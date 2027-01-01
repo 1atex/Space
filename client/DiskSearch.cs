@@ -33,7 +33,7 @@ namespace SpaceDrive {
         string cursor;
         int revision;
         internal DiskSearch(Profile profile,WorkspaceView projection,Action<ActivityEntry> locate):base(612){
-            account=profile;view=projection;select=locate;Text=Lang.T("Поиск по диску · Space", "Search drive · Space");
+            account=profile;view=projection;select=locate;Text=Lang.T("Поиск по диску · Veldisk", "Search drive · Veldisk");
             LabelAt(Lang.T("Поиск по диску", "Search drive"),23,99,390,40,16,true);
             query=new TextBox{AccessibleName=Lang.T("Имя файла или папки", "File or folder name"),MaxLength=120,Bounds=new Rectangle(26,149,280,30),Font=Type(12)};
             Controls.Add(query);

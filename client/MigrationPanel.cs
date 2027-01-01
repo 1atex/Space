@@ -11,6 +11,7 @@ namespace SpaceDrive
     internal sealed partial class MigrationPanel : Surface
     {
         internal static string Title { get { return Lang.T("Перенос и резервные копии", "Transfers and backups"); } }
+        internal static string BackupTitle { get { return Lang.T("Копии сервера", "Server backups"); } }
         readonly Profile profile;
         readonly Storage storage;
         readonly SpaceFs volume;
@@ -42,7 +43,7 @@ namespace SpaceDrive
         }
 
         internal MigrationPanel(Profile account, bool owner, Storage store, SpaceFs fs,
-                                Action profiles, Action openTeam, Action reload, Action<string> completed)
+                                Action profiles, Action openTeam, Action openBackups, Action reload, Action<string> completed)
             : base(716)
         {
             profile = account;
@@ -50,11 +51,21 @@ namespace SpaceDrive
             volume = fs;
             refresh = reload;
             notify = completed;
-            Text = Title + " · Space";
+            Text = Title + " · Veldisk";
             LabelAt(Title, 23, 98, 403, 37, 16, true);
-            LabelAt(account.username + "  ·  " + account.server, 25, 137, 398, 24, 9);
+            LabelAt(account.username + "  ·  " + account.server, 25, 137, owner ? 249 : 398, 24, 9);
+            if (owner)
+            {
+                var backups = new LinkLabel {
+                    Bounds = new Rectangle(276, 135, 147, 28), Text = BackupTitle,
+                    LinkColor = accent, Font = Type(10), TextAlign = ContentAlignment.MiddleRight,
+                    LinkBehavior = LinkBehavior.HoverUnderline
+                };
+                backups.LinkClicked += delegate { if (openBackups != null) openBackups(); };
+                Controls.Add(backups);
+            }
             mode = Choice(175, Lang.T("Операция", "Action"),
-                Lang.T("Загрузить с ПК на диск Space", "Import from PC to Space"),
+                Lang.T("Загрузить с ПК на диск Veldisk", "Import from PC to Veldisk"),
                 Lang.T("Сохранить копию на ПК", "Export to a folder on this PC"),
                 Lang.T("Скачать архив ZIP64", "Export a ZIP64 archive"));
             hint = LabelAt("", 25, 211, 399, 40, 9);
@@ -159,13 +170,13 @@ namespace SpaceDrive
         {
             source.Text = destination.Text = "";
             hint.Text = Import
-                ? Lang.T("Всё содержимое выбранной папки попадёт на диск Space. Участники с доступом увидят новые файлы.",
-                         "The contents of the selected folder will be uploaded to Space and visible to members with access.")
+                ? Lang.T("Всё содержимое выбранной папки попадёт на диск Veldisk. Участники с доступом увидят новые файлы.",
+                         "The contents of the selected folder will be uploaded to Veldisk and visible to members with access.")
                 : Zip
                     ? Lang.T("В архив войдут подпапки и список SHA-256. После остановки архив создаётся заново.",
                              "The archive includes subfolders and a SHA-256 manifest. A stopped archive restarts from scratch.")
-                    : Lang.T("Сохраните файлы и список SHA-256. Копию можно открыть без Space и подключения к серверу.",
-                             "Save files and a SHA-256 manifest. Open this copy without Space or a server connection.");
+                    : Lang.T("Сохраните файлы и список SHA-256. Копию можно открыть без Veldisk и подключения к серверу.",
+                             "Save files and a SHA-256 manifest. Open this copy without Veldisk or a server connection.");
             ResetPlan();
         }
 
@@ -198,20 +209,20 @@ namespace SpaceDrive
             string id;
             string remote = MigrationRequest.Resolve(profile, volume.View, drive, Import, out id);
             if (id != resume.FolderId || remote != resume.Remote)
-                throw new IOException(Lang.T("Изменились права или папка Space. Выберите пути заново.", "Space access or folder changed. Choose paths again."));
+                throw new IOException(Lang.T("Изменились права или папка Veldisk. Выберите пути заново.", "Veldisk access or folder changed. Choose paths again."));
             string local = MigrationRequest.LocalPath(resume.Local, profile.drive, Zip);
             source.Text = Import ? local : drive;
             destination.Text = Import ? drive : local;
             ResetPlan();
             summary.Text = Lang.T("Незавершённый перенос", "Unfinished transfer");
-            details.Text = Lang.T("Проверьте выбранные пути. Перед продолжением Space повторно сверит файлы.",
-                                  "Review the paths. Space will check the files again before resuming.");
+            details.Text = Lang.T("Проверьте выбранные пути. Перед продолжением Veldisk повторно сверит файлы.",
+                                  "Review the paths. Veldisk will check the files again before resuming.");
         }
 
         void Choose(bool first)
         {
             bool cloud = Import != first;
-            string caption = cloud ? Lang.T("Папка на диске Space", "Folder on the Space drive")
+            string caption = cloud ? Lang.T("Папка на диске Veldisk", "Folder on the Veldisk drive")
                                    : Lang.T("Локальная папка на ПК", "Local folder on this PC");
             var field = first ? source : destination;
             try
@@ -252,7 +263,7 @@ namespace SpaceDrive
         MigrationRequest Selection()
         {
             if (storage == null || volume == null || storage.Offline)
-                throw new IOException(Lang.T("Подключите диск Space к серверу.", "Connect your Space drive to the server."));
+                throw new IOException(Lang.T("Подключите диск Veldisk к серверу.", "Connect your Veldisk drive to the server."));
             if (storage.Busy)
                 throw new IOException(Lang.T("Дождитесь отправки файлов из очереди.", "Wait for queued uploads to finish."));
             string id;

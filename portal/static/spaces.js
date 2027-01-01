@@ -63,7 +63,7 @@ const SpaceUI=(()=>{
     (projects||notice(tr('У каждого участника своя папка для загрузки. Вы выбираете, что увидит вся группа.')))+'</section>'
  }
  function intro(){
-  return '<section class="ws-intro">'+stamp('Space')+'<h2>'+tr('Одна ссылка для всей группы')+'</h2>'+notice(tr('Каждый получит личную папку для исходников. Вы соберёте материалы и опубликуете выбранные файлы в общей папке «Готовое».'))+'</section>'
+  return '<section class="ws-intro">'+stamp('Veldisk')+'<h2>'+tr('Одна ссылка для всей группы')+'</h2>'+notice(tr('Каждый получит личную папку для исходников. Вы соберёте материалы и опубликуете выбранные файлы в общей папке «Готовое».'))+'</section>'
  }
  async function load(version){
   if(!id)return title(tr('Пространства'),me.owner?act('ws-create','plus',tr('Создать пространство'),'primary'):'')+'<div id="rows"></div>'
@@ -80,7 +80,7 @@ const SpaceUI=(()=>{
    space=folders().find(s=>s.id===id)
    if(!space)throw Error(tr('Нет доступа к этому пространству.'))
   }
-  document.title=space.name+' · Space'
+  document.title=space.name+' · Veldisk'
   const controls=me.owner?act('ws-drop','inbox',tr('Сбор файлов'),'outline')+act('ws-invite','user-plus',tr('Пригласить'),'primary'):''
   return title(jump('#spaces',tr('Пространства'))+icon('chevron-right')+'<span>'+esc(space.name)+'</span>',controls)+'<div id="rows"></div>'
  }

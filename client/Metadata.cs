@@ -16,6 +16,12 @@ namespace SpaceDrive {
                 if (stopping || Busy || Volatile.Read(ref activeReads) != 0 || fetchingDirectories.Count != 0)
                     return false;
                 eco = true;
+                // .NET Framework keeps a drained dictionary's peak capacity.
+                if (largeQueue && pending.Count == 0)
+                {
+                    pending = new Dictionary<string, Pending>(Names);
+                    largeQueue = false;
+                }
                 if (lastQueue.Length != 0) lastQueue = new string[0];
                 TrimReadCache(DateTime.MaxValue);
                 return true;

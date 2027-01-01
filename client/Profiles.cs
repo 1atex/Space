@@ -78,13 +78,13 @@ namespace SpaceDrive {
                 var old=rows.SelectedItem as Profile;
                 if(old==null||old==saved[0])return;
                 if(MessageBox.Show(this,Lang.T("Забыть вход ", "Forget account ")+old.username+Lang.T(" на ", " on ")+old.server+Lang.T("?\nКеш и очередь на ПК останутся. Для отзыва устройства откройте его настройки на сайте.", "?\nThis PC will keep the cache and queue. Revoke the device in the web settings."),
-                    "Space",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                    "Veldisk",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
                 try{
                     int n=rows.SelectedIndex;
                     ProfileList.Save(file,saved.Where(x=>x!=old).ToList(),saved[0]);
                     saved.Remove(old);rows.Items.RemoveAt(n);
                     rows.SelectedIndex=Math.Min(n,saved.Count-1);
-                }catch(Exception){MessageBox.Show(this,Lang.T("Не удалось обновить список подключений.", "Could not update the connection list."),"Space");}
+                }catch(Exception){MessageBox.Show(this,Lang.T("Не удалось обновить список подключений.", "Could not update the connection list."),"Veldisk");}
             };
         }
     }
@@ -128,7 +128,7 @@ namespace SpaceDrive {
                 if(exiting)return;
                 next.drive=p.drive;next.Validate();
                 if(SwitchBusy()||(fs!=null&&!fs.ReserveUpdate())){
-                    MessageBox.Show(Lang.T("Закройте файлы на диске и дождитесь завершения всех передач. Текущий диск подключён.", "Close files on the drive and wait for all transfers to finish. Your current drive is still connected."),"Space");
+                    MessageBox.Show(Lang.T("Закройте файлы на диске и дождитесь завершения всех передач. Текущий диск подключён.", "Close files on the drive and wait for all transfers to finish. Your current drive is still connected."),"Veldisk");
                     return;
                 }
                 try{
@@ -145,7 +145,7 @@ namespace SpaceDrive {
                 firstOpen=true;
                 Mount();
             }catch(Exception e){
-                if(!exiting)MessageBox.Show(e is IOException||e is UnauthorizedAccessException?e.Message:Lang.T("Не удалось переключить подключение. Проверьте соединение и список аккаунтов.", "Could not switch connections. Check your connection and account list."),"Space");
+                if(!exiting)MessageBox.Show(e is IOException||e is UnauthorizedAccessException?e.Message:Lang.T("Не удалось переключить подключение. Проверьте соединение и список аккаунтов.", "Could not switch connections. Check your connection and account list."),"Veldisk");
             }finally{editing=false;}
         }
     }

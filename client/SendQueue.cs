@@ -88,7 +88,7 @@ namespace SpaceDrive {
             }catch(Exception){return false;}
         }
         internal static FileInfo Inspect(Profile p,string file){
-            if(!Local(p,file))throw new IOException(Lang.T("Выберите файл на локальном диске вне Space.", "Choose a local file outside Space."));
+            if(!Local(p,file))throw new IOException(Lang.T("Выберите файл на локальном диске вне Veldisk.", "Choose a local file outside Veldisk."));
             var info=new FileInfo(file);
             if(!info.Exists||(info.Attributes&(FileAttributes.Directory|FileAttributes.ReparsePoint))!=0)
                 throw new IOException(Lang.T("Нужен обычный локальный файл, доступный для чтения.", "Choose a regular local file with read access."));

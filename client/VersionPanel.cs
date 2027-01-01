@@ -58,7 +58,7 @@ namespace SpaceDrive {
         internal string Restored{get;private set;}
         internal bool Reveal{get;private set;}
         internal VersionPanel(string path,Func<VersionInfo[]> load,Func<string,string> recover):base(555){
-            Text=Lang.T("Предыдущие версии · Space", "Previous versions · Space");
+            Text=Lang.T("Предыдущие версии · Veldisk", "Previous versions · Veldisk");
             listVersions=load;restore=recover;
             LabelAt(Lang.T("Предыдущие версии", "Previous versions"),24,101,402,41,16,true);
             int split=path.LastIndexOf('\\');

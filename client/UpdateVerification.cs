@@ -73,7 +73,7 @@ namespace SpaceDrive
             Version v;
             if (value == null || !Regex.IsMatch(value, @"\A(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}\z")
                 || !Version.TryParse(value, out v) || v.Major >= 65535 || v.Minor >= 65535 || v.Build >= 65535)
-                throw new InvalidDataException(Lang.T("Некорректный номер версии Space.", "Invalid Space version number."));
+                throw new InvalidDataException(Lang.T("Некорректный номер версии Veldisk.", "Invalid Veldisk version number."));
             return new Version(v.Major, v.Minor, v.Build, 0);
         }
 

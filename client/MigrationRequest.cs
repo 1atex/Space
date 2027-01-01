@@ -22,13 +22,13 @@ namespace SpaceDrive
             var volume = profile.drive + @":\";
             var full = Path.GetFullPath(path).TrimEnd('\\');
             if (volume.Length != 3 || !full.StartsWith(volume, StringComparison.OrdinalIgnoreCase))
-                throw new IOException(Lang.T("Выберите общую папку на диске Space.", "Choose a shared folder on the Space drive."));
+                throw new IOException(Lang.T("Выберите общую папку на диске Veldisk.", "Choose a shared folder on the Veldisk drive."));
             string remote = view.Resolve(full.Substring(2).Replace('\\', '/'));
             var root = remote.Split('/')[1];
             var grant = (profile.folders ?? new FolderQuota[0]).FirstOrDefault(f =>
                 String.Equals(f.name, root, StringComparison.OrdinalIgnoreCase));
             if (WorkspaceView.Virtual(remote) || grant == null || String.IsNullOrEmpty(grant.id) || write && grant.role != "write")
-                throw new UnauthorizedAccessException(Lang.T("Проверьте доступ к выбранной папке Space.", "Check your access to this Space folder."));
+                throw new UnauthorizedAccessException(Lang.T("Проверьте доступ к выбранной папке Veldisk.", "Check your access to this Veldisk folder."));
             id = grant.id;
             return "/" + grant.name + remote.Substring(root.Length + 1);
         }
@@ -44,7 +44,7 @@ namespace SpaceDrive
             string folder = (zip ? Path.GetDirectoryName(full) : full).TrimEnd('\\') + "\\";
             string app = Program.Root.TrimEnd('\\') + "\\";
             if (folder.StartsWith(app, StringComparison.OrdinalIgnoreCase) || !zip && app.StartsWith(folder, StringComparison.OrdinalIgnoreCase))
-                throw new IOException(Lang.T("Выберите папку без служебных данных Space.", "Choose a folder outside the Space app data tree."));
+                throw new IOException(Lang.T("Выберите папку без служебных данных Veldisk.", "Choose a folder outside the Veldisk app data tree."));
             return full;
         }
 
@@ -85,6 +85,11 @@ namespace SpaceDrive
             return MovingFiles ? migration.Status : Lang.T("Перенос", "Transfer files");
         }
 
+        void ShowServerBackups()
+        {
+            if (p.owner && !exiting) Go("backups");
+        }
+
         void ShowMigration()
         {
             if (editing || exiting || starting) return;
@@ -99,6 +104,7 @@ namespace SpaceDrive
                     finally { editing = false; }
                 },
                     delegate { if (p.owner) Go("team-transfer"); },
+                    ShowServerBackups,
                     delegate { if (feed != null) feed.RefreshNow(); },
                     delegate(string text) { if (!exiting) Note(MigrationPanel.Title, text); });
                 form.FormClosed += delegate { if (migration == form) migration = null; };

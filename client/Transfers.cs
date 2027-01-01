@@ -65,7 +65,7 @@ namespace SpaceDrive {
         internal Transfers(Storage s,SpaceFs fs,Action<string> shareFile,Action settings,
             Func<bool> safe,Action showSend,Func<string> status):base(704){
             storage=s;volume=fs;share=shareFile;canShutdown=safe;dropStatus=status;
-            Text=Lang.T("Space · Передачи", "Space · Transfers");
+            Text=Lang.T("Veldisk · Передачи", "Veldisk · Transfers");
             LabelAt(Lang.T("Передачи", "Transfers"),21,99,151,35,16,true);
             rates=LabelAt("",171,103,253,29,9,true);rates.ForeColor=accent;rates.TextAlign=ContentAlignment.MiddleRight;
             totals=LabelAt("",23,135,401,24,10);
@@ -90,7 +90,7 @@ namespace SpaceDrive {
             var limits=Btn(Lang.T("Скорость", "Speed"),24,633,102);
             migrate=Btn(Lang.T("Перенос", "Transfer files"),134,633,132);
             migrate.Click+=delegate{plan.Cancel();if(OpenMigration!=null)OpenMigration();};
-            drop=Btn("Space Drop  ↗",274,633,150);
+            drop=Btn("Veldisk Drop  ↗",274,633,150);
             toggle.Click+=delegate{history=!history;list.ClearSelected();RefreshData();};
             all.Click+=delegate{
                 plan.Cancel();
@@ -127,11 +127,11 @@ namespace SpaceDrive {
             base.Dispose(disposing);
         }
         bool Confirm(string message){
-            return MessageBox.Show(this,message,"Space",MessageBoxButtons.YesNo,
+            return MessageBox.Show(this,message,"Veldisk",MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
         }
         void Run(Action operation){
-            try{operation();}catch(Exception ex){plan.Cancel();MessageBox.Show(this,ex.Message,"Space");}
+            try{operation();}catch(Exception ex){plan.Cancel();MessageBox.Show(this,ex.Message,"Veldisk");}
             RefreshData();
         }
 
@@ -146,7 +146,7 @@ namespace SpaceDrive {
         void ArmPower(){
             plan.Cancel();
             notice="";
-            if(power.Checked&&Confirm(Lang.T("После успешной отправки текущей очереди Space начнёт отсчёт 60 секунд и выключит ПК. Сохраните работу. Чтобы отменить выключение, снимите галочку или закройте окно передач.\r\n\r\nВключить один раз?", "Once the current queue finishes uploading, Space will start a 60-second countdown and shut down the PC. Save your work. Clear the checkbox or close Transfers to cancel.\r\n\r\nEnable once?"))){
+            if(power.Checked&&Confirm(Lang.T("После успешной отправки текущей очереди Veldisk начнёт отсчёт 60 секунд и выключит ПК. Сохраните работу. Чтобы отменить выключение, снимите галочку или закройте окно передач.\r\n\r\nВключить один раз?", "Once the current queue finishes uploading, Veldisk will start a 60-second countdown and shut down the PC. Save your work. Clear the checkbox or close Transfers to cancel.\r\n\r\nEnable once?"))){
                 var items=storage.TransfersNow();
                 if(Safe(items)&&items.Length>0){
                     expected=new HashSet<string>(items.Select(i=>i.Path));
@@ -276,7 +276,7 @@ namespace SpaceDrive {
                 if(migrate.Text!=status)migrate.Text=status;
             }
             string activity=dropStatus();
-            drop.Text=String.IsNullOrEmpty(activity)?"Space Drop  ↗":activity;
+            drop.Text=String.IsNullOrEmpty(activity)?"Veldisk Drop  ↗":activity;
             Render(history?log:items,sent,read,volume.View);
             if(storage.RecordError!="")detail.Text=storage.RecordError;
             if(notice!=""){detail.Text=notice;detail.ForeColor=error;}

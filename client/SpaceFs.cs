@@ -144,7 +144,7 @@ namespace SpaceDrive
         {
             ulong used = (ulong)Math.Max(0L, storage.Used);
             result = new VolumeInfo();
-            result.SetVolumeLabel("Space");
+            result.SetVolumeLabel("Veldisk");
             ulong capacity=(ulong)System.Threading.Interlocked.Read(ref sizeLimit);
             result.TotalSize = capacity;
             result.FreeSize = used < capacity ? capacity - used : 0;
@@ -154,7 +154,7 @@ namespace SpaceDrive
         public override int SetVolumeLabel(string label, out VolumeInfo result)
         {
             GetVolumeInfo(out result);
-            return label == "Space" ? STATUS_SUCCESS : STATUS_ACCESS_DENIED;
+            return label == "Veldisk" ? STATUS_SUCCESS : STATUS_ACCESS_DENIED;
         }
 
         public override int ExceptionHandler(Exception ex)

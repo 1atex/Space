@@ -96,7 +96,7 @@ namespace SpaceDrive {
     }
 
     internal sealed class ProfileTransferWindow:Surface {
-        internal const string Filter="Space (*.space.json)|*.space.json|JSON (*.json)|*.json";
+        internal const string Filter="Veldisk (*.space.json)|*.space.json|JSON (*.json)|*.json";
         internal ProfileTransferWindow(Profile p,OfflineStore local,Shortcuts shortcuts,Action<PortableProfileData> apply):base(465){
             LabelAt(Lang.T("Перенос настроек","Transfer settings"),25,105,395,40,16,true);
             LabelAt(p.username+"  ·  "+p.server,25,149,396,28,10,true);
@@ -111,8 +111,8 @@ namespace SpaceDrive {
                     try{
                         var profiles=ProfileList.Read(Path.Combine(Program.Root,"accounts.bin"),p);
                         PortableProfileData.Capture(p,local,shortcuts,profiles.ToArray()).Write(d.FileName);
-                        MessageBox.Show(this,Lang.T("Настройки сохранены. Храните файл в надёжном месте.","Settings saved. Keep the file in a safe place."),"Space");
-                    }catch(Exception){MessageBox.Show(this,Lang.T("Не удалось сохранить файл настроек.","Could not save settings."),"Space");}
+                        MessageBox.Show(this,Lang.T("Настройки сохранены. Храните файл в надёжном месте.","Settings saved. Keep the file in a safe place."),"Veldisk");
+                    }catch(Exception){MessageBox.Show(this,Lang.T("Не удалось сохранить файл настроек.","Could not save settings."),"Veldisk");}
                 }
             };
             load.Click+=delegate{
@@ -124,8 +124,8 @@ namespace SpaceDrive {
             };
         }
         internal static void Invalid(IWin32Window owner){
-            MessageBox.Show(owner,Lang.T("Не удалось прочитать файл настроек Space. Проверьте формат и версию.",
-                "Could not read Space settings. Check the file format and version."),"Space");
+            MessageBox.Show(owner,Lang.T("Не удалось прочитать файл настроек Veldisk. Проверьте формат и версию.",
+                "Could not read Veldisk settings. Check the file format and version."),"Veldisk");
         }
     }
 
@@ -133,7 +133,7 @@ namespace SpaceDrive {
         internal static PortableProfileData PendingSettings;
         void TransferProfiles(){
             if(offline==null||shortcuts==null||exiting){
-                MessageBox.Show(Lang.T("Сначала подключите диск.","Connect the drive first."),"Space");return;
+                MessageBox.Show(Lang.T("Сначала подключите диск.","Connect the drive first."),"Veldisk");return;
             }
             using(var w=new ProfileTransferWindow(p,offline,shortcuts,ApplyPreferences))w.ShowDialog();
         }
@@ -144,13 +144,13 @@ namespace SpaceDrive {
         }
         void ApplyPreferences(PortableProfileData data){
             if(!data.Accounts[0].Matches(p)||offline==null||shortcuts==null||storage==null||storage.Offline){
-                MessageBox.Show(Lang.T("Подключите исходный аккаунт и повторите импорт.","Connect the original account and import again.")+"\r\n"+data.Accounts[0],"Space");
+                MessageBox.Show(Lang.T("Подключите исходный аккаунт и повторите импорт.","Connect the original account and import again.")+"\r\n"+data.Accounts[0],"Veldisk");
                 return;
             }
             var local=offline;
             var prompt=data.Summary()+"\r\n\r\n"+Lang.T("Обновить язык, кеш и ограничения скорости на этом ПК? Избранное будет дополнено. Закреплённые папки начнут скачиваться. Текущая буква подключённого диска не изменится.",
                 "Apply language, cache size and speed limits on this PC? Favorites will be merged. Offline folders will start downloading. The mounted drive letter will stay the same.");
-            if(MessageBox.Show(prompt,"Space",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes||offline!=local||exiting)return;
+            if(MessageBox.Show(prompt,"Veldisk",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes||offline!=local||exiting)return;
             int skipped=0;
             try{
                 local.SetLimit(data.CacheGiB);
@@ -164,8 +164,8 @@ namespace SpaceDrive {
                 foreach(var path in data.Offline){
                     try{if(!local.Pins.Contains(path,StringComparer.OrdinalIgnoreCase))local.Pin(path);}catch(IOException){skipped++;}
                 }
-                MessageBox.Show(Lang.T("Настройки применены. Пропущено элементов","Settings applied. Skipped items")+" · "+skipped,"Space");
-            }catch(Exception){MessageBox.Show(Lang.T("Не все настройки применены. Проверьте лимит кеша и доступ к диску.","Some settings could not be applied. Check cache size and drive access."),"Space");}
+                MessageBox.Show(Lang.T("Настройки применены. Пропущено элементов","Settings applied. Skipped items")+" · "+skipped,"Veldisk");
+            }catch(Exception){MessageBox.Show(Lang.T("Не все настройки применены. Проверьте лимит кеша и доступ к диску.","Some settings could not be applied. Check cache size and drive access."),"Veldisk");}
         }
     }
 }

@@ -93,12 +93,12 @@ namespace SpaceDrive
         {
             var option = new ToolStripMenuItem(Lang.T("Экономичный режим", "Eco mode")) {
                 Checked = eco.Enabled,
-                ToolTipText = Lang.T("Через минуту простоя Space освобождает память. Диск остаётся подключённым.", "Space releases memory after a minute of inactivity. The drive stays connected.")
+                ToolTipText = Lang.T("Через минуту простоя Veldisk освобождает память. Диск остаётся подключённым.", "Veldisk releases memory after a minute of inactivity. The drive stays connected.")
             };
             option.Click += delegate {
                 WakeEco();
                 if (eco.SetEnabled(!eco.Enabled)) option.Checked = eco.Enabled;
-                else Note("Space", Lang.T("Не удалось сохранить настройку экономичного режима.", "Could not save your Eco mode setting."));
+                else Note("Veldisk", Lang.T("Не удалось сохранить настройку экономичного режима.", "Could not save your Eco mode setting."));
             };
             menu.Items.Add(option);
         }

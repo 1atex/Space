@@ -44,7 +44,7 @@ async function check(){
  }catch(e){
   if(e.status===401||e.status===403){
    const denied=e.status===403
-   view('signin','lock-keyhole',denied?tr('Нет доступа к файлу'):tr('Войдите в Space'),denied?tr('Попросите владельца открыть доступ к папке или войдите под другим логином.'):tr('Используйте аккаунт, которому открыт доступ к папке.'))
+   view('signin','lock-keyhole',denied?tr('Нет доступа к файлу'):tr('Войдите в Veldisk'),denied?tr('Попросите владельца открыть доступ к папке или войдите под другим логином.'):tr('Используйте аккаунт, которому открыт доступ к папке.'))
   }else if(e.status===410||e.status===404){gone()}
   else view('retry','cloud',tr('Не удалось проверить ссылку'),e.status?e.message:tr('Проверьте соединение и повторите попытку.'))
  }finally{$('#retry').disabled=false}

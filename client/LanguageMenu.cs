@@ -20,7 +20,7 @@ namespace SpaceDrive
 
         private void ExplorerLanguagePending()
         {
-            Note("Space", Lang.T("Перезапустите Space для обновления меню Проводника.", "Restart Space to update the Explorer menu."));
+            Note("Veldisk", Lang.T("Перезапустите Veldisk для обновления меню Проводника.", "Restart Veldisk to update the Explorer menu."));
         }
 
         private void SetLanguage(bool english)
@@ -28,7 +28,7 @@ namespace SpaceDrive
             if (Lang.English == english || editing || starting || exiting) return;
             if (!Lang.Save(Program.Root, english))
             {
-                Note("Space", Lang.T("Не удалось сохранить язык.", "Could not save your language."));
+                Note("Veldisk", Lang.T("Не удалось сохранить язык.", "Could not save your language."));
                 return;
             }
 
@@ -42,7 +42,7 @@ namespace SpaceDrive
             if (panel != null && !panel.IsDisposed) panel.Close();
             if (checking == null && readyVersion == null)
                 updateStatus = Lang.T("Проверить обновления", "Check for updates");
-            Note("Space", Lang.T("Откройте окна заново. Имена разделов сменятся при следующем подключении.",
+            Note("Veldisk", Lang.T("Откройте окна заново. Имена разделов сменятся при следующем подключении.",
                 "Reopen windows to see changes. Workspace paths change on the next connection."));
         }
     }

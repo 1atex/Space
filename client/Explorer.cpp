@@ -87,20 +87,20 @@ struct Command final : IExplorerCommand {
         if(!text)return E_POINTER;
         const bool en=setting(L"English")==1;
         if(op==Root){
-            static const PCWSTR ru[]={L"Space",L"Space · Облако",L"Space · Отправка",L"Space · Пауза",L"Space · Ошибка",L"Space · В очереди",L"Space · На этом ПК",L"Space · Редактируется",L"Space · Часть в кеше"};
-            static const PCWSTR eng[]={L"Space",L"Space · Online only",L"Space · Uploading",L"Space · Paused",L"Space · Error",L"Space · Queued",L"Space · On this PC",L"Space · Editing",L"Space · Partially cached"};
+            static const PCWSTR ru[]={L"Veldisk",L"Veldisk · Облако",L"Veldisk · Отправка",L"Veldisk · Пауза",L"Veldisk · Ошибка",L"Veldisk · В очереди",L"Veldisk · На этом ПК",L"Veldisk · Редактируется",L"Veldisk · Часть в кеше"};
+            static const PCWSTR eng[]={L"Veldisk",L"Veldisk · Online only",L"Veldisk · Uploading",L"Veldisk · Paused",L"Veldisk · Error",L"Veldisk · Queued",L"Veldisk · On this PC",L"Veldisk · Editing",L"Veldisk · Partially cached"};
             return SHStrDupW((en?eng:ru)[query(items,pin,op)],text);
         }
         if(op==Link&&pin)return SHStrDupW(en?L"Share…":L"Поделиться…",text);
         if(op==Favorite&&query(items,pin,op)==2)return SHStrDupW(en?L"Remove from favorites":L"Убрать из избранного",text);
         if(op==Watch&&!pin)return SHStrDupW(en?L"Notify about this file":L"Уведомлять о файле",text);
-        static const PCWSTR ru[]={L"Space",L"Пригласить людей",L"Скопировать ссылку",
+        static const PCWSTR ru[]={L"Veldisk",L"Пригласить людей",L"Скопировать ссылку",
             L"Управление доступом",L"Запросить файлы",L"Всегда на этом ПК",L"Автоматически",
             L"Только в облаке",L"Освободить место",L"История изменений",L"Создать общую папку",
-            L"В избранное",L"Уведомлять о файлах",L"Предыдущие версии",L"Отправить через Space Drop",L"Открыть в браузере",L"Поделиться…",L"Свойства Space",L"Space",L"Сообщить о готовности",L"Уведомить о файле…"};
-        static const PCWSTR eng[]={L"Space",L"Invite people",L"Copy link",L"Manage access",L"Request files",
+            L"В избранное",L"Уведомлять о файлах",L"Предыдущие версии",L"Отправить через Veldisk Drop",L"Открыть в браузере",L"Поделиться…",L"Свойства Veldisk",L"Veldisk",L"Сообщить о готовности",L"Уведомить о файле…"};
+        static const PCWSTR eng[]={L"Veldisk",L"Invite people",L"Copy link",L"Manage access",L"Request files",
             L"Always on this PC",L"Automatic",L"Online only",L"Free up space",L"History",L"Create shared folder",
-            L"Add to favorites",L"Notify about files",L"Previous versions",L"Send via Space Drop",L"Open in browser",L"Share…",L"Space properties",L"Space",L"Notify when ready",L"Notify someone…"};
+            L"Add to favorites",L"Notify about files",L"Previous versions",L"Send via Veldisk Drop",L"Open in browser",L"Share…",L"Veldisk properties",L"Veldisk",L"Notify when ready",L"Notify someone…"};
         static_assert(ARRAYSIZE(eng)==NotifyFile+1 && ARRAYSIZE(ru)==ARRAYSIZE(eng));
         return SHStrDupW((en?eng:ru)[op],text);
     }
@@ -117,7 +117,7 @@ struct Command final : IExplorerCommand {
         if(!text)return E_POINTER;
         const bool en=setting(L"English")==1;
         if(op==Pin)return SHStrDupW(en?L"Keep a read-only copy of this folder offline":L"Сохранить папку для чтения без интернета",text);
-        if(op==Favorite)return SHStrDupW(en?L"Open quickly from the Space tray icon":L"Быстрый доступ через значок Space у часов",text);
+        if(op==Favorite)return SHStrDupW(en?L"Open quickly from the Veldisk tray icon":L"Быстрый доступ через значок Veldisk у часов",text);
         if(op==Watch)return SHStrDupW(en?L"Get alerts for new or changed files":L"Уведомления о появлении или изменении файла",text);
         if(op==Versions)return SHStrDupW(en?L"Restore a previous version as a separate copy":L"Восстановить предыдущую версию отдельной копией",text);
         if(op==Link&&!pin)return SHStrDupW(en?L"A 7-day link for people with folder access":L"Ссылка на 7 дней для участников с доступом к папке",text);

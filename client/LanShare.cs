@@ -206,7 +206,7 @@ namespace SpaceDrive
             catch (Exception)
             {
                 session.Dispose();
-                throw new InvalidOperationException(Lang.T("Не удалось начать раздачу. Проверьте сеть и версию сервера Space.", "Could not start sharing. Check your network and Space server version."));
+                throw new InvalidOperationException(Lang.T("Не удалось начать раздачу. Проверьте сеть и версию сервера Veldisk.", "Could not start sharing. Check your network and Veldisk server version."));
             }
         }
 
@@ -239,7 +239,7 @@ namespace SpaceDrive
             {
                 session.Dispose();
                 throw new InvalidOperationException(session.Address == null
-                    ? Lang.T("Проверьте код и сервер Space. Код действует 10 минут и используется один раз.", "Check the code and Space server. Codes are single-use and expire in 10 minutes.")
+                    ? Lang.T("Проверьте код и сервер Veldisk. Код действует 10 минут и используется один раз.", "Check the code and Veldisk server. Codes are single-use and expire in 10 minutes.")
                     : Lang.T("Второй ПК недоступен. Проверьте, что оба ПК в одной локальной сети, и создайте новый код.", "Can't reach the other PC. Make sure both PCs are on the same local network and get a new code."));
             }
         }

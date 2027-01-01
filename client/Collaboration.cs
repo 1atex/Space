@@ -56,7 +56,7 @@ namespace SpaceDrive {
         void SearchDisk(){
             if(search!=null&&!search.IsDisposed){search.Activate();return;}
             var live=feed==null?null:feed.Latest;
-            if(host==null||storage==null||storage.Offline||live==null){Note("Space",Lang.T("Для поиска дождитесь подключения к диску.", "Wait for the drive to connect before searching."));return;}
+            if(host==null||storage==null||storage.Offline||live==null){Note("Veldisk",Lang.T("Для поиска дождитесь подключения к диску.", "Wait for the drive to connect before searching."));return;}
             searchPolicy=live.Policy;
             var window=search=new DiskSearch(p,fs.View,delegate(ActivityEntry hit){
                 var current=feed==null?null:feed.Latest;

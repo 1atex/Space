@@ -12,8 +12,8 @@ namespace SpaceDrive
         internal GuestSession(string address, Func<string, bool> open) : base(434)
         {
             LabelAt(Caption, 24, 105, 400, 38, 18, true);
-            LabelAt(Lang.T("Откройте веб-диск без установки Space и драйвера. Space не сохранит профиль на этом ПК.",
-                "Open the web drive without installing Space or its driver. Space won’t save a profile on this PC."),
+            LabelAt(Lang.T("Откройте веб-диск без установки Veldisk и драйвера. Veldisk не сохранит профиль на этом ПК.",
+                "Open the web drive without installing Veldisk or its driver. Veldisk won’t save a profile on this PC."),
                 25, 148, 398, 50);
             string caption = Lang.T("Адрес сервера", "Server address");
             LabelAt(caption, 26, 206, 396, 24, 10, true);
@@ -23,8 +23,8 @@ namespace SpaceDrive
             string hint = Lang.T("Для входа по приглашению откройте ссылку прямо в браузере.",
                 "To accept an invitation, open its link directly in the browser.");
             var message = LabelAt(hint, 25, 275, 398, 48, 9.5f);
-            LabelAt(Lang.T("Браузер может сохранить сеанс в файлах cookie. Перед уходом выйдите из аккаунта Space на сайте.",
-                "Your browser may keep you signed in using cookies. Sign out of Space on the website before you leave."),
+            LabelAt(Lang.T("Браузер может сохранить сеанс в файлах cookie. Перед уходом выйдите из аккаунта Veldisk на сайте.",
+                "Your browser may keep you signed in using cookies. Sign out of Veldisk on the website before you leave."),
                 25, 320, 398, 49, 9.5f);
             var cancel = Btn(Lang.T("Отмена", "Cancel"), 26, 377, 119);
             var launch = Btn(Lang.T("Открыть в браузере", "Open in browser"), 154, 377, 268, true);
