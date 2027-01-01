@@ -194,19 +194,33 @@ namespace SpaceDrive {
             var other=new LinkLabel{Bounds=new Rectangle(251,374,170,26),Text=Lang.T("Другой сервер", "Other server"),Visible=!change,LinkColor=accent,Font=Type(10),TextAlign=ContentAlignment.MiddleRight,LinkBehavior=LinkBehavior.HoverUnderline};
             Controls.Add(other);
             var saved=LabelAt(Lang.T("Доступ сохраняется в профиле Windows.", "Access is saved in your Windows profile."),25,405,398,23,9);
-            var importSettings=new LinkLabel{Bounds=new Rectangle(26,401,395,28),Text=Lang.T("Импорт настроек","Import settings"),
+            bool offerGuest=allowLanguage&&!change&&!another;
+            var importSettings=new LinkLabel{Bounds=new Rectangle(26,401,offerGuest?180:395,28),Text=Lang.T("Импорт настроек","Import settings"),
                 Visible=!change,LinkColor=accent,Font=Type(10),TextAlign=ContentAlignment.MiddleLeft,LinkBehavior=LinkBehavior.HoverUnderline};
             Controls.Add(importSettings);
+            System.Threading.CancellationTokenSource attempt=null;
+            var guest=new LinkLabel{Bounds=new Rectangle(208,401,213,28),Text=GuestSession.Caption,
+                Visible=offerGuest,LinkColor=accent,Font=Type(10),TextAlign=ContentAlignment.MiddleRight,LinkBehavior=LinkBehavior.HoverUnderline};
+            Controls.Add(guest);
+            guest.LinkClicked+=delegate{
+                if(!offerGuest||!submit.Enabled||attempt!=null)return;
+                using(var session=new GuestSession(server.Text,Program.TryOpen)){
+                    if(session.ShowDialog(this)!=DialogResult.OK)return;
+                }
+                field.Clear();
+                DialogResult=DialogResult.Cancel;
+                Close();
+            };
             saved.Visible=change;
             PortableProfileData imported=null;
             bool password=false,switchRequested=false,chooseServer=false;
-            System.Threading.CancellationTokenSource attempt=null;
             if(allowLanguage){
                 var language=new LinkLabel{Bounds=new Rectangle(325,110,96,30),Text=Lang.T("English","Русский"),
                     LinkColor=accent,Font=Type(10),TextAlign=ContentAlignment.MiddleRight,LinkBehavior=LinkBehavior.HoverUnderline};
                 language.LinkClicked+=delegate{
                     if(!submit.Enabled&&attempt==null)return;
-                    if(!Lang.Save(Program.Root,!Lang.English)){
+                    if(!change)Lang.SwitchForSession();
+                    else if(!Lang.Save(Program.Root,!Lang.English)){
                         MessageBox.Show(Lang.T("Не удалось сохранить язык.","Could not save your language."),"Space");
                         return;
                     }
@@ -226,7 +240,7 @@ namespace SpaceDrive {
                 int delta=(int)Math.Round(next*ScaleFactor)-(int)Math.Round(extra*ScaleFactor);
                 extra=next;
                 SuspendLayout();
-                foreach(var c in new Control[]{info,submit,toggle,other,saved,importSettings})c.Top+=delta;
+                foreach(var c in new Control[]{info,submit,toggle,other,saved,importSettings,guest})c.Top+=delta;
                 int height=(int)Math.Round((441-24+extra)*ScaleFactor);
                 if(IsHandleCreated){
                     var area=Screen.FromControl(this).WorkingArea;
@@ -293,7 +307,7 @@ namespace SpaceDrive {
                 if(String.IsNullOrWhiteSpace(address)){server.Focus();return;}
                 if(password&&String.IsNullOrWhiteSpace(name)){login.Focus();return;}
                 if(password&&pw.Length==0){field.Focus();return;}
-                server.Enabled=login.Enabled=field.Enabled=submit.Enabled=toggle.Enabled=other.Enabled=false;
+                server.Enabled=login.Enabled=field.Enabled=submit.Enabled=toggle.Enabled=other.Enabled=guest.Enabled=false;
                 info.ForeColor=muted;info.Text=password?Lang.T("Проверяем доступ…", "Checking access…"):Lang.T("Открываем браузер…", "Opening browser…");
                 var temp=new Profile{server=address,username=change?p.username:"",drive=p.drive};
                 try{
@@ -336,7 +350,7 @@ namespace SpaceDrive {
                     field.Clear();DialogResult=DialogResult.OK;Close();
                 }catch(Exception e){
                     if(IsDisposed||Disposing)return;
-                    server.Enabled=login.Enabled=field.Enabled=submit.Enabled=toggle.Enabled=other.Enabled=true;
+                    server.Enabled=login.Enabled=field.Enabled=submit.Enabled=toggle.Enabled=other.Enabled=guest.Enabled=true;
                     if(chooseServer){chooseServer=false;clearServer();return;}
                     if(switchRequested){
                         switchRequested=false;password=true;show();

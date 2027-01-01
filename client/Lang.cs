@@ -8,6 +8,7 @@ namespace SpaceDrive
     {
         private static volatile bool english;
         internal static bool English { get { return english; } }
+        internal static void SwitchForSession() { english = !english; }
         internal static string WebQuery { get { return english ? "?lang=en" : "?lang=ru"; } }
         private static volatile bool driveEnglish;
 

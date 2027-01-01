@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Offline snapshots of the standard Space Docker Compose installation (Linux)."""
 import argparse
+from contextlib import closing
 import hashlib
 import io
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
+import sqlite3
 import stat
 import subprocess
 import tarfile
@@ -71,7 +74,7 @@ def write_archive(fileobj, roots):
         tar.addfile(marker, io.BytesIO(digest.hexdigest().encode()))
 
 
-def read_archive(path, target=None, preserve=True):
+def read_archive(path, target=None, preserve=True, *, rehearsal=False):
     """Stream regular files only. A second pass on restore checks the same digest."""
     digest = hashlib.sha256()
     seen, dirs = {}, []
@@ -88,6 +91,8 @@ def read_archive(path, target=None, preserve=True):
                 finished = True
                 continue
             parts = entry.name.split("/")
+            if os.name == "nt":
+                check("\\" not in entry.name and ":" not in entry.name, "Invalid Windows path")
             check(parts[0] in ROOTS and all(x not in ("", ".", "..") for x in parts) and
                   entry.name not in seen and (entry.isdir() or entry.isreg()) and
                   (entry.isreg() or entry.size == 0) and entry.size >= 0, "Invalid archive entry")
@@ -107,11 +112,20 @@ def read_archive(path, target=None, preserve=True):
                         dst.mkdir(mode=0o700)
                     else:
                         check(dst.is_dir() and not dst.is_symlink() and not any(dst.iterdir()), "Volume not empty")
-                    dirs.append((dst, entry))
+                    if not rehearsal:
+                        dirs.append((dst, entry))
                 else:
+                    src = tar.extractfile(entry)
                     with dst.open("xb") as out:
-                        shutil.copyfileobj(Reader(tar.extractfile(entry), digest), out, LIMIT)
-                    metadata(dst, entry, preserve)
+                        shutil.copyfileobj(src if rehearsal else Reader(src, digest), out, LIMIT)
+                    if rehearsal:
+                        # Recompute the snapshot digest from the extracted bytes.
+                        with dst.open("rb") as saved:
+                            reader = Reader(saved, digest)
+                            while reader.read(LIMIT):
+                                pass
+                    else:
+                        metadata(dst, entry, preserve)
             elif entry.isreg():
                 src = Reader(tar.extractfile(entry), digest)
                 while src.read(LIMIT):
@@ -200,16 +214,84 @@ def restore(path):
     return stats
 
 
+def check_snapshot(root):
+    check((root / "secrets/admin").stat().st_size > 0, "Empty administrator secret")
+    key = root / "policy/secrets/mfa.key"
+    if key.exists():
+        check(key.stat().st_size == 32, "Invalid MFA key length")
+    access = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/access.py"))
+    try:
+        policy = json.loads((root / "policy/access.json").read_text(encoding="utf-8-sig"))
+        access["plan"](policy)
+    except (ValueError, KeyError, TypeError) as error:
+        raise ValueError("Invalid policy/access.json") from error
+
+    databases = [root / "state/sftpgo.db"]
+    invitations = root / "policy/secrets/invites.sqlite3"
+    for location in ("policy/secrets", "spool/history", "spool/send"):
+        folder = root / location
+        databases.extend(folder.glob("*.sqlite3"))
+        for sidecar in folder.glob("*.sqlite3-*"):
+            if sidecar.name.endswith(("-wal", "-journal")):
+                check(sidecar.with_name(sidecar.name.rsplit("-", 1)[0]).is_file(), "Missing SQLite database")
+    for db in databases:
+        message = f"SQLite check failed for {db.relative_to(root)}"
+        check(db.is_file() and db.stat().st_size > 0, message)
+        try:
+            with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as conn:
+                conn.execute("PRAGMA trusted_schema=OFF")
+                check(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' LIMIT 1").fetchone(), message)
+                check(conn.execute("PRAGMA integrity_check(1)").fetchone() == ("ok",), message)
+                check(conn.execute("PRAGMA foreign_key_check").fetchone() is None, message)
+                if db == invitations:
+                    access["check_root_state"](conn, policy)
+        except sqlite3.Error as error:
+            raise ValueError(message) from error
+    return len(databases)
+
+
+def rehearse(path, target, expected=None):
+    target = target.absolute()
+    check(target.resolve() == target, "Use a direct path without links")
+    check(Path(__file__).resolve().parent not in (target, *target.parents), "Use a directory outside selfhost")
+    stats = read_archive(path)
+    check(expected is None or expected.lower() == stats[1], "Unexpected snapshot digest")
+    target.mkdir(mode=0o700, exist_ok=True)
+    check(target.is_dir() and not target.is_symlink() and not any(target.iterdir()), "Target must be empty")
+    if os.name == "posix":
+        info = target.stat()
+        check(info.st_uid == os.geteuid() and not (info.st_mode & 0o077), "Use a private directory (0700)")
+    check(shutil.disk_usage(target).free >= stats[0], "Not enough space for rehearsal")
+    with tempfile.TemporaryDirectory(dir=target, prefix=".space-drill-") as directory:
+        root = Path(directory)
+        roots = {name: root / name for name in ROOTS}
+        for key in VOLUMES:
+            roots[key].mkdir(mode=0o700)
+        check(stats == read_archive(path, roots, rehearsal=True), "Archive changed during rehearsal")
+        count = check_snapshot(root)
+    return stats, count
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["save", "verify", "restore"])
+    parser.add_argument("action", choices=["save", "verify", "restore", "rehearse"])
     parser.add_argument("file", type=Path)
+    parser.add_argument("--target", type=Path, help="Empty private directory for a temporary rehearsal")
+    parser.add_argument("--expect", help="Snapshot digest printed by save")
     args = parser.parse_args()
     path = args.file.absolute()
+    os.umask(0o077)
+    if args.action == "rehearse":
+        if args.target is None:
+            parser.error("rehearse requires --target")
+        (total, checksum), count = rehearse(path, args.target, args.expect)
+        print(f"Space · {total} bytes · verified {checksum} · {count} SQLite databases · rehearsal cleaned up")
+        return
+    if args.target is not None or args.expect is not None:
+        parser.error("--target and --expect are for rehearse only")
     if args.action != "verify":
         check(os.name == "posix" and os.geteuid() == 0, "Use sudo on your Docker host")
         check(not os.environ.get("DOCKER_HOST") and docker("context", "show") == "default", "Use local Docker")
-    os.umask(0o077)
     os.chdir(Path(__file__).resolve().parent)
     total, checksum = {"save": save, "verify": read_archive, "restore": restore}[args.action](path)
     print(f"Space · {total} bytes · verified {checksum}")

@@ -44,6 +44,20 @@ function bind(f,fn){
   catch(e){showError(e)}finally{b.disabled=false}
  }
 }
+const mobileDevice=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||
+ (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+function shortcutButton(){
+ if(!mobileDevice||navigator.standalone||matchMedia('(display-mode: standalone)').matches)return ''
+ return act('mobile-help','smartphone',tr('Space на главном экране'),'flat shortcut-help')
+}
+function shortcutHelp(){
+ const android=/Android/i.test(navigator.userAgent)
+ const menu=android?tr('В Chrome нажмите ⋮ и выберите «Добавить на главный экран».'):tr('В Safari нажмите «Поделиться» и выберите «На экран Домой».')
+ const confirm=android?tr('Подтвердите установку или создание ярлыка.'):tr('Если есть переключатель «Открывать как веб-приложение», включите его. Нажмите «Добавить».')
+ modal(tr('Space на главном экране'),'<ol class="shortcut-steps"><li>'+menu+'</li><li>'+confirm+'</li></ol>'+
+  notice(tr('Для доступа к файлам нужен интернет. При первом запуске может понадобиться повторный вход.'))+
+  act('close','check',tr('Готово'),'primary'))
+}
 function auth(inv,error,existing=false){
  DiskSearch.reset()
  const workspace=!!inv?.workspaceId,token=location.hash.slice(6)
@@ -53,7 +67,8 @@ function auth(inv,error,existing=false){
  const loginFields='<label>'+tr('Логин')+'<input name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="63" placeholder="'+(join?tr('Латинские буквы и цифры'):tr('Ваш логин'))+'" required></label>'+
  '<label>'+tr('Пароль')+'<span class="password"><input type="password" name="password" autocomplete="'+(join?'new':'current')+'-password" '+(join?'minlength="12" maxlength="128"':'')+' placeholder="'+(join?tr('От 12 символов'):tr('Введите пароль'))+'" required>'+act('reveal','eye',tr('Показать пароль'))+'</span></label>'
  const invitation=inv?'<p class="muted">'+(workspace?tr('Пространство'):tr('Приглашение'))+' «'+esc(inv.workspaceName||inv.label)+'»</p><div class="invited">'+(inv.folders||[]).map(f=>'<div>'+icon('folder')+esc(f.name)+'<small>'+role(f.role)+'</small></div>').join('')+'</div>'+(workspace?notice(tr('Личная папка будет доступна только вам и владельцу диска.')):''):notice(tr('Файлы и общие папки на любом устройстве.'))
- const switchMode=inv?'<button type="button" class="back" id="switchLogin">'+(known?tr('Использовать другой аккаунт'):existing?tr('Создать новый аккаунт'):tr('У меня уже есть аккаунт'))+'</button>':'<div class="divider">'+tr('или')+'</div>'+windows
+ const extra=mobileDevice?(!location.hash.includes('=')?shortcutButton():''):'<div class="divider">'+tr('или')+'</div>'+windows
+ const switchMode=inv?'<button type="button" class="back" id="switchLogin">'+(known?tr('Использовать другой аккаунт'):existing?tr('Создать новый аккаунт'):tr('У меня уже есть аккаунт'))+'</button>':extra
  const label=known?(me.owner?tr('Открыть на диске'):tr('Присоединиться как')+' '+esc(me.username)):existing?tr('Войти и присоединиться'):join?tr('Присоединиться'):tr('Войти')
  root.innerHTML='<div class="auth"><header>'+logo+SpaceLang.button+'</header><article>'+
  '<div class="auth-mark">'+icon(inv?'users-round':'hard-drive')+'</div>'+
@@ -460,7 +475,8 @@ async function action(command){
  case 'notice-all':return Inbox.selectAll(true)
  case 'notice-none':return Inbox.selectAll(false)
  case 'notice-file':return Inbox.send(p)
- case 'account':modal(me.username,notice((me.owner?tr('Владелец'):tr('Участник'))+' · '+location.hostname)+Inbox.button()+SharedUI.connect()+act('mfa','lock-keyhole',tr('Двухфакторная защита'),'flat')+(me.owner?HealthUI.button():'')+windows+'<a class="flat" href="/space/connect.html">'+icon('monitor')+tr('Устройства')+'</a>'+updateHelp()+act('logout','log-out',tr('Выйти из аккаунта'),'flat'));break
+ case 'mobile-help':shortcutHelp();break
+ case 'account':modal(me.username,notice((me.owner?tr('Владелец'):tr('Участник'))+' · '+location.hostname)+Inbox.button()+shortcutButton()+SharedUI.connect()+act('mfa','lock-keyhole',tr('Двухфакторная защита'),'flat')+(me.owner?HealthUI.button():'')+windows+'<a class="flat" href="/space/connect.html">'+icon('monitor')+tr('Устройства')+'</a>'+updateHelp()+act('logout','log-out',tr('Выйти из аккаунта'),'flat'));break
  case 'attention':
  case 'updates':{
   const active=updateFilter()

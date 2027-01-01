@@ -729,6 +729,12 @@ const SpaceLang=(()=>{
   "Отправить уведомление": "Send notification",
   "Уведомление уже отправлено": "Notification already sent",
   "Уведомление отправлено": "Notification sent",
+  "Space на главном экране": "Add Space to Home Screen",
+  "В Chrome нажмите ⋮ и выберите «Добавить на главный экран».": "In Chrome, tap ⋮ and choose Add to Home screen.",
+  "В Safari нажмите «Поделиться» и выберите «На экран Домой».": "In Safari, tap Share and choose Add to Home Screen.",
+  "Подтвердите установку или создание ярлыка.": "Confirm the installation or create a shortcut.",
+  "Если есть переключатель «Открывать как веб-приложение», включите его. Нажмите «Добавить».": "If you see Open as Web App, turn it on. Tap Add.",
+  "Для доступа к файлам нужен интернет. При первом запуске может понадобиться повторный вход.": "You need an internet connection to access files. You may need to sign in again the first time.",
   "Показать в папке": "Show in folder"
 }
  const preference='space.language'

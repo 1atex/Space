@@ -69,6 +69,7 @@ namespace SpaceDrive
                 using (var login = new Welcome(account, false, false, true))
                 {
                     Capture(login, output, "welcome");
+                    Check(login.Controls.OfType<LinkLabel>().Single(c => c.Text == GuestSession.Caption).Visible, "session link");
                     int height = login.Height;
                     IButtonControl toggle = login.Controls.OfType<LinkLabel>().Single(c => c.Text == Lang.T("Войти по логину и паролю", "Use username and password"));
                     toggle.PerformClick();
@@ -76,6 +77,33 @@ namespace SpaceDrive
                     Check(login.Height > height && login.Controls.OfType<TextBox>().Count(c => c.Visible) == 3, "password fields");
                     toggle.PerformClick();
                     Check(login.Height == height, "restore browser layout");
+                }
+                string opened = null;
+                using (var guest = new GuestSession("https://Drive.Example.org:443/space/?user=alex#secret", link => {
+                    opened = link;
+                    return true;
+                }))
+                {
+                    Capture(guest, output, "guest");
+                    var input = guest.Controls.OfType<TextBox>().Single();
+                    Check(input.Text == "drive.example.org", "only display the guest destination");
+                    foreach (var invalid in new[] { "", "http://drive.example.org", "https://alex:pw@drive.example.org/space/",
+                        "file:///C:/Windows", "https://example.org\\share", "https://example.org/other", "--install" })
+                    {
+                        input.Text = invalid;
+                        guest.AcceptButton.PerformClick();
+                        Check(opened == null && guest.Visible, "invalid guest address");
+                    }
+                    input.Text = "https://Drive.Example.org:8443/space/invite#secret";
+                    guest.AcceptButton.PerformClick();
+                    Check(opened == "https://drive.example.org:8443/space/" + Lang.WebQuery, "no guest credentials in URL");
+                    Check(guest.DialogResult == DialogResult.OK, "guest exit");
+                }
+                using (var guest = new GuestSession("drive.example.org", link => false))
+                {
+                    Capture(guest, null, "guest");
+                    guest.AcceptButton.PerformClick();
+                    Check(guest.Visible, "failed browser launch permits retry");
                 }
                 using (var ready = new ReadyRecipients("Studio", new[] { "nina", "sam", "mike" }))
                 {

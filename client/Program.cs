@@ -116,14 +116,25 @@ namespace SpaceDrive {
             }
             File.Delete(file);
         }
-        internal static void Open(string target) {
-            try { Process.Start(new ProcessStartInfo(target){ UseShellExecute=true, WindowStyle=ProcessWindowStyle.Normal }); }
-            catch(Exception e){ MessageBox.Show(e.Message,"Space"); }
+        internal static void Open(string target) { TryOpen(target); }
+        internal static bool TryOpen(string target) {
+            try {
+                using(Process.Start(new ProcessStartInfo(target){UseShellExecute=true,WindowStyle=ProcessWindowStyle.Normal})){}
+                return true;
+            }
+            catch(Exception e){ MessageBox.Show(e.Message,"Space");return false; }
         }
         [STAThread] static void Main(string[] args) {
             Lang.Load(Root);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            if(args.Any(a=>a.StartsWith("--guest",StringComparison.OrdinalIgnoreCase))){
+                if(args[0].Equals("--guest",StringComparison.OrdinalIgnoreCase) && args.Length<=2){
+                    string address=args.Length==2?args[1]:DefaultServer();
+                    using(var guest=new GuestSession(address,TryOpen))guest.ShowDialog();
+                }
+                return;
+            }
             if(OverlaySetup.Handle(args))return;
             ServicePointManager.DefaultConnectionLimit=16;
             ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
@@ -160,7 +171,7 @@ namespace SpaceDrive {
                     if(installed)p.Validate();
                     bool setup=!installed || !File.Exists(Driver) || args.Contains("--login");
                     if(setup) {
-                        if(!installed&&!String.IsNullOrEmpty(p.server)&&!args.Contains("--login"))BrowserRequested=true;
+                        bool initialEnglish=Lang.English;
                         for(;;){
                             using(var login=new Welcome(p,installed,false,true)){
                                 var result=login.ShowDialog();
@@ -171,6 +182,8 @@ namespace SpaceDrive {
                         }
                         p.Validate();
                         Save(p);
+                        if(!installed&&Lang.English!=initialEnglish&&!Lang.Save(Root,Lang.English))
+                            MessageBox.Show(Lang.T("Не удалось сохранить язык.","Could not save your language."),"Space");
                     }
                     if(!local){
                         string stage=Path.Combine(Root,"setup-"+Guid.NewGuid().ToString("N")+".tmp");

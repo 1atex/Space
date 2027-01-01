@@ -32,6 +32,14 @@
 
 <sub>My drive in the web app, with demo data.</sub>
 
+## Preview on this branch
+
+- **Guest PC.** Choose **Just this session** on first connection or run `Space.exe --guest drive.example.org`. Space opens the HTTPS web drive without installing a client, mounting a disk or saving a Space profile. The browser may keep cookies. Sign out on the website when you finish.
+- **Phone.** Open your server’s `/space/` page. Select **Add Space to Home Screen** on the sign-in page or in the account menu for iPhone or Android instructions. The shortcut opens the web drive and requires a connection. You may need to sign in again.
+- **Restore test.** On a separate Linux machine, run `python3 backup.py rehearse /backup/space.tar --target /private/drill --expect DIGEST` from `selfhost` with the digest printed by `save`. Use a private, empty directory. This checks an archive made with Space’s standard `backup.py save`, validates the extracted files, policy and SQLite databases, then removes the temporary copy. It does not activate a replacement server.
+
+These features require a build from this branch. The current 0.16.0 release does not include them.
+
 ## Transfers and notifications in 0.16.0
 
 **Tell someone about a file.** Upload a file to a shared folder. When the upload finishes, choose **Notify about file** in the web file menu or **Notify someone** in the Space menu in File Explorer. Pick a recipient and confirm. They see your name and the file path. Only people who already have access can receive the notification. Folder permissions stay the same.
