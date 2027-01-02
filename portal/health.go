@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
+	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -74,28 +76,54 @@ func monitorPortal(next http.Handler) http.Handler {
 	})
 }
 
+type localBackupReport struct {
+	Verified int64 `json:"verified"`
+	Bytes    int64 `json:"bytes"`
+}
+
+func lastLocalBackup(now time.Time) *localBackupReport {
+	const file = "local-backup.json"
+	info, err := os.Lstat(file)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 1024 {
+		return nil
+	}
+	b, err := os.ReadFile(file)
+	var report localBackupReport
+	if err != nil || json.Unmarshal(b, &report) != nil || report.Verified <= 0 || report.Verified > now.Unix() || report.Bytes <= 0 {
+		return nil
+	}
+	return &report
+}
+
 type healthReport struct {
-	Version  string `json:"version"`
-	Uptime   int64  `json:"uptime"`
-	Online   int    `json:"online"`
-	Active   int64  `json:"active"`
-	Uploads  int    `json:"uploads"`
-	Done     int64  `json:"done"`
-	Planned  int64  `json:"planned"`
-	Drops    int    `json:"drops"`
-	Requests int64  `json:"requests"`
-	Errors   int64  `json:"errors"`
-	Used     int64  `json:"used"`
-	Quota    int64  `json:"quota"`
-	Free     int64  `json:"free"`
-	Total    int64  `json:"total"`
-	RSS      int64  `json:"rss"`
-	CPU      int64  `json:"cpuMicros"`
+	LocalBackup *localBackupReport `json:"localBackup,omitempty"`
+	MFA         bool               `json:"mfaAvailable"`
+	History     bool               `json:"historyAvailable"`
+	Version     string             `json:"version"`
+	Uptime      int64              `json:"uptime"`
+	Online      int                `json:"online"`
+	Active      int64              `json:"active"`
+	Uploads     int                `json:"uploads"`
+	Done        int64              `json:"done"`
+	Planned     int64              `json:"planned"`
+	Drops       int                `json:"drops"`
+	Requests    int64              `json:"requests"`
+	Errors      int64              `json:"errors"`
+	Used        int64              `json:"used"`
+	Quota       int64              `json:"quota"`
+	Free        int64              `json:"free"`
+	Total       int64              `json:"total"`
+	RSS         int64              `json:"rss"`
+	CPU         int64              `json:"cpuMicros"`
 }
 
 func healthSnapshot(a accountInfo) healthReport {
 	now := time.Now()
-	v := healthReport{Version: serverVersion, Uptime: int64(now.Sub(portalStarted).Seconds()), Active: traffic.active.Load(), Drops: len(sendReads) + len(sendWrites)}
+	v := healthReport{
+		LocalBackup: lastLocalBackup(now), MFA: mfa != nil, History: historyJournal != nil,
+		Version: serverVersion, Uptime: int64(now.Sub(portalStarted).Seconds()),
+		Active: traffic.active.Load(), Drops: len(sendReads) + len(sendWrites),
+	}
 	v.Requests, v.Errors = traffic.totals(now)
 	for _, f := range a.Folders {
 		v.Used += f.UsedBytes

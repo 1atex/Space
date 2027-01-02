@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<title>Veldisk</title>
+<link rel="icon" href="/space/orbit.svg">
+<link rel="stylesheet" href="/space/tokens.css">
+<link rel="stylesheet" href="/space/ui.css">
+<link rel="stylesheet" href="/space/i18n.css">
+<link rel="stylesheet" href="/space/setup.css">
+<script defer src="/space/i18n.js"></script>
+<script defer src="/space/setup.js"></script>
+</head><body>
+<main class="auth">
+<header><a class="brand" href="/space/"><img src="/space/orbit.svg" alt="">Veldisk</a><span data-language-slot></span></header>
+<article>
+ <ol><li aria-current="step">Сервер</li><li>Владелец</li><li>Папка</li><li>Команда</li></ol>
+ <section>
+  <h1>Настройка облака</h1>
+  <p class="muted">Вставьте одноразовый код из терминала сервера. Он действует 30 минут.</p>
+  <form method="post" id="check">
+   <label>Код установки<input id="code" type="password" required autofocus maxlength="128" autocomplete="one-time-code" spellcheck="false"></label>
+   <button class="primary" type="submit">Продолжить</button>
+  </form>
+  <details><summary>Срок действия кода истёк?</summary><p class="muted">В папке установки на сервере выполните команду</p><code>./veldisk setup-code</code></details>
+ </section>
+ <section hidden>
+  <h1>Ваше облако</h1>
+  <form method="post" id="activate">
+   <div class="identity">
+    <img id="preview" alt="" width="50" height="50" src="/space/orbit.svg">
+    <label>Название облака<input required id="cloud" maxlength="40" value="Veldisk"></label>
+   </div>
+   <input type="file" id="picture" accept="image/png,image/jpeg,image/webp" hidden>
+   <button type="button" class="link" id="pick">Выбрать логотип</button>
+   <label>Логин владельца<input id="owner" readonly autocomplete="username"></label>
+   <label>Пароль<input required type="password" id="pass" autocomplete="new-password" minlength="12" maxlength="128"></label>
+   <small>От 12 символов</small>
+   <label>Повторите пароль<input required type="password" id="repeat" autocomplete="new-password" minlength="12" maxlength="128"></label>
+   <button class="primary" type="submit">Сохранить и войти</button>
+  </form>
+ </section>
+ <section hidden>
+  <h1>Первая папка</h1>
+  <p class="muted">Пока она видна только вам. Доступ для команды можно открыть на следующем шаге.</p>
+  <form method="post" id="folder">
+   <label>Название папки<input required id="folder-name" maxlength="120"></label>
+   <label>Квота в ГиБ<input required type="number" id="gib" min="1" max="10240"></label>
+   <button class="primary" type="submit">Сохранить папку</button>
+  </form>
+ </section>
+ <section hidden>
+  <h1>Пригласить команду</h1>
+  <p class="muted">Ссылка откроет доступ к папке на диске. Приглашение действует 7 дней.</p>
+  <form method="post" id="invite">
+   <label>Доступ<select id="role"><option value="read">Читатель</option><option value="write">Редактор</option></select></label>
+   <label>Мест<input required type="number" id="count" min="1" max="1000" value="1"></label>
+   <button class="primary" type="submit">Создать ссылку</button>
+  </form>
+  <div id="result" hidden>
+   <label>Ссылка-приглашение<input id="link" readonly></label>
+   <button type="button" id="copy" class="outline">Скопировать ссылку</button>
+  </div>
+  <div id="installer" hidden>
+   <a class="outline" download href="/space/Space.exe">Veldisk для Windows</a>
+   <p class="muted">Обновления официальной сборки поступают от издателя Veldisk.</p>
+  </div>
+ </section>
+ <p role="alert"></p>
+ <a class="back" href="/space/">Войти в облако</a>
+</article>
+<footer><span id="host"></span></footer>
+</main></body></html>

@@ -16,7 +16,7 @@ using Microsoft.Win32;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("Veldisk")]
 [assembly: AssemblyProduct("Veldisk Drive")]
-[assembly: AssemblyVersion("0.19.0.0")]
+[assembly: AssemblyVersion("0.20.0.0")]
 
 namespace SpaceDrive {
     internal class Profile {
@@ -59,7 +59,7 @@ namespace SpaceDrive {
         internal static bool Quiet;
         internal static bool BrowserRequested;
         internal static EventWaitHandle Signal;
-        static string DefaultServer() {return Updater.Publisher;}
+        static string DefaultServer() {return Updater.Official ? "" : Updater.Publisher;}
         internal static string Protect(string password) {
             byte[] data=Encoding.UTF8.GetBytes(password);
             try {return Convert.ToBase64String(ProtectedData.Protect(data,null,DataProtectionScope.CurrentUser));}

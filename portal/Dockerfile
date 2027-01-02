@@ -1,4 +1,4 @@
-FROM golang:1.26-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
 WORKDIR /src/portal
 ENV CGO_ENABLED=0
 COPY portal/go.mod portal/go.sum ./
@@ -7,7 +7,8 @@ RUN go mod download
 COPY transfer/*.go /src/transfer/
 COPY portal/*.go ./
 COPY portal/static/ ./static/
-RUN --mount=type=cache,target=/root/.cache/go-build go build -mod=readonly -trimpath -ldflags="-s -w" -o /space .
+ARG TARGETOS TARGETARCH
+RUN --mount=type=cache,target=/root/.cache/go-build GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} go build -mod=readonly -trimpath -ldflags="-s -w" -o /space .
 COPY LICENSE /licenses/Space/LICENSE
 RUN set -eu; \
     cp "$(go env GOROOT)/LICENSE" /licenses/Go-LICENSE; \

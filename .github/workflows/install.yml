@@ -1,0 +1,35 @@
+name: Check published installer
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  fresh:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install using the public release, complete setup and repeat
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$RUNNER_TEMP/drive"
+          base=https://github.com/1atex/Space/releases/download/v0.20.0
+          curl -fsSL "$base/install.sh" | sh -s -- --domain drive.example.org --dir "$dir" --proxy external > "$RUNNER_TEMP/first"
+          awk '/^Private setup code/{print $NF}' "$RUNNER_TEMP/first" | python3 tests/setup_smoke.py drive.example.org 19843
+          curl -fsS -H 'Host: drive.example.org' http://127.0.0.1:19843/space/Space.exe -o Space.exe
+          curl -fsSL "$base/SHA256SUMS.txt" | grep '  Space.exe$' | sha256sum -c -
+          "$dir/veldisk" install > "$RUNNER_TEMP/repeat"
+          ! grep -q '^Private setup code' "$RUNNER_TEMP/repeat"
+          "$dir/veldisk" status
+          curl -fsS -H 'Host: drive.example.org' http://127.0.0.1:19843/_space/api/brand | grep -q 'Self-host test'
+          "$dir/veldisk" backup --archive example.tar
+          test -s "$dir/data/backups/example.tar"

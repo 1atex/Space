@@ -346,6 +346,9 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 		return bad
 	}
 	ip := clientIP(r)
+	if op == "setup-check" || op == "setup" || op == "brand" {
+		return setupAPI(w, r, op, d)
+	}
 	if strings.HasPrefix(op, "mfa-") {
 		return mfaAPI(w, r, op, d)
 	}
@@ -700,7 +703,7 @@ func handler() http.Handler {
 	})
 }
 
-const serverVersion = "0.19.0"
+const serverVersion = "0.20.0"
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--health" {

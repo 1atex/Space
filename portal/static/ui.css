@@ -450,3 +450,8 @@ dialog header h2{min-width:0}
 .file-note{overflow-wrap:anywhere}
 .file-note svg,#toast .flat{color:var(--accent)}
 #toast .flat{display:inline-flex;margin-left:10px;padding:4px 8px}
+
+.custom-brand{min-width:0;max-width:100%}
+.custom-brand img{flex:none;object-fit:contain}
+.custom-brand span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:670px){.top .custom-brand{max-width:calc(100% - 184px)}}

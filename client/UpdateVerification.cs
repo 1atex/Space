@@ -19,8 +19,9 @@ namespace SpaceDrive
         private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
         private static readonly Assembly Own = typeof(Updater).Assembly;
         private static readonly Lazy<string> Key = new Lazy<string>(delegate { return PublicKey(Own); });
+        internal static readonly bool Official = Array.IndexOf(Own.GetManifestResourceNames(), "official-server.txt") >= 0;
         private static readonly Lazy<string> Host = new Lazy<string>(delegate {
-            using (var stream = Own.GetManifestResourceStream("default-server.txt"))
+            using (var stream = Own.GetManifestResourceStream(Official ? "official-server.txt" : "default-server.txt"))
             {
                 if (stream == null || stream.Length > 1024) return "";
                 using (var reader = new StreamReader(stream, Utf8))
@@ -30,7 +31,8 @@ namespace SpaceDrive
         internal static string Publisher { get {return Host.Value;} }
         internal static bool ForServer(string server)
         {
-            return !String.IsNullOrEmpty(server) && String.Equals(server, Publisher, StringComparison.OrdinalIgnoreCase) && Enabled;
+            return !String.IsNullOrEmpty(server) && !String.IsNullOrEmpty(Publisher)
+                && (Official || String.Equals(server, Publisher, StringComparison.OrdinalIgnoreCase)) && Enabled;
         }
         private static readonly CultureInfo Numeric = CultureInfo.InvariantCulture;
 
@@ -165,6 +167,7 @@ namespace SpaceDrive
         private static byte[] Get(string server, string route, int length)
         {
             if (!ForServer(server)) throw new InvalidOperationException(Lang.T("Сервер не совпадает с издателем этой сборки.", "The server does not match this build's publisher."));
+            server = Publisher;
             AccountApi.Validate(server, "update");
             var url = new Uri("https://" + server + route);
             var request = (HttpWebRequest)WebRequest.Create(url);

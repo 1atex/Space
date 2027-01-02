@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s),root=$('#root'),dlg=$('dialog'),base='/_spa
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const icon=i=>'<svg class="icon" aria-hidden="true"><use href="/space/icons.svg#'+i+'"></use></svg>'
 const act=(cmd,i,title,style='',hint=title)=>'<button type="button" class="'+(style||'square')+'" data-do="'+esc(cmd)+'" title="'+esc(hint)+'" aria-label="'+esc(title)+'">'+icon(i)+(style?esc(title):'')+'</button>'
-const logo='<a class="brand" href="#files"><img src="/space/orbit.svg" width="40" height="40" alt="">Veldisk</a>'
+let logo='<a class="brand" href="#files"><img src="/space/orbit.svg" width="40" height="40" alt="">Veldisk</a>'
 const windows=SpaceLang.desktop?'':'<a class="windows" download href="/space/Space.exe"><svg width="16" height="16" viewBox="0 0 17 17" fill="currentColor"><path d="M0 0h8v8H0zm9 0h8v8H9zM0 9h8v8H0zm9 0h8v8H9z"/></svg> '+tr('Скачать для Windows')+'</a>'
 const date=t=>t?new Date(t).toLocaleDateString(SpaceLang.locale,{day:'numeric',month:'short',year:'numeric'}):tr('Бессрочно')
 function size(n){let i=0;while(n>=1024&&i<4){i++;n/=1024}return n.toLocaleString(SpaceLang.locale,{maximumFractionDigits:1})+' '+[tr('Б'),tr('КБ'),tr('МБ'),tr('ГБ'),tr('ТБ')][i]}
@@ -640,6 +640,16 @@ window.onbeforeunload=e=>{if(uploading||restoring){e.preventDefault();e.returnVa
 window.addEventListener('space-language-change',e=>{
  if(uploading||dropping||restoring||BackupUI.restoring()){e.preventDefault();toast(uploading||dropping?tr('Дождитесь завершения загрузки.'):tr('Дождитесь окончания восстановления.'))}
 })
+async function applyBrand(){
+ const {cloud,logo:png}=await api('brand')
+ if(typeof cloud!=='string'||!cloud)return
+ const image=png?'data:image/png;base64,'+png:'/space/orbit.svg'
+ logo='<a class="brand custom-brand" href="#files" title="'+esc(cloud)+'"><img src="'+esc(image)+'" width="40" height="40" alt=""><span>'+esc(cloud)+'</span></a>'
+ document.title=cloud
+ const current=root.querySelector('.top>.brand,.auth>header>.brand')
+ if(current)current.outerHTML=logo
+}
+applyBrand().catch(()=>{})
 async function start(){
  if(!location.hash.startsWith('#join='))try{me=await api('profile')}catch{}
  await render(await DesktopSession?.resume())

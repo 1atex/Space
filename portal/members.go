@@ -458,12 +458,16 @@ func (s *memberStore) finish() (bool, error) {
 	return err == nil, err
 }
 
+func validMemberPassword(name, password string) bool {
+	return !(!memberPrintable(password, 12, 128) || strings.TrimSpace(password) != password ||
+		strings.HasPrefix(password, "$") || strings.HasPrefix(password, "{") || strings.EqualFold(name, password))
+}
+
 func (s *memberStore) join(token, name, password string) (map[string]any, error) {
 	if !memberName.MatchString(name) {
 		return nil, memberBadName
 	}
-	if !memberPrintable(password, 12, 128) || strings.TrimSpace(password) != password ||
-		strings.HasPrefix(password, "$") || strings.HasPrefix(password, "{") || strings.EqualFold(name, password) {
+	if !validMemberPassword(name, password) {
 		return nil, memberError("Пароль должен содержать 12–128 символов, без пробелов по краям и без $ или { в начале.")
 	}
 	r, err := s.lookup(token)

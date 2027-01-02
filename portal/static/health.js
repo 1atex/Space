@@ -17,7 +17,14 @@ const HealthUI=(()=>{
     const time=new Date().toLocaleTimeString(SpaceLang.locale)
     const disk=s.total?metric(tr('Диск временных файлов'),s.total-s.free,s.total)+line(tr('Доступно на диске'),size(s.free),s.free<4294967296):''
     host.innerHTML='<header><strong>Veldisk '+esc(s.version)+'</strong><small>'+tr('Обновлено в')+' '+time+'</small></header>'+
+     line(tr('Адрес сервера'),location.host)+
+     line(tr('Двухфакторная защита'),s.mfaAvailable?tr('Доступна'):tr('Отключена'))+
+     line(tr('История файлов'),s.historyAvailable?tr('Доступна'):tr('Отключена'))+
      disk+(s.quota?metric(tr('Квоты папок'),s.used,s.quota):'')+
+     '<h3>'+tr('Локальный архив сервера')+'</h3>'+
+     (s.localBackup?line(tr('Проверен'),new Date(s.localBackup.verified*1000).toLocaleString(SpaceLang.locale))+
+       line(tr('Размер архива'),size(s.localBackup.bytes)):notice(tr('Нет сведений о проверке локального архива.')))+
+     '<a class="flat" href="#backups">'+icon('shield-check')+tr('Резервные копии')+'</a>'+
      '<h3>'+tr('Сейчас')+'</h3>'+line(tr('Пользователи в сети'),s.online)+line(tr('Загрузки на диск'),s.uploads)+(s.planned?metric(tr('Передано'),s.done,s.planned):'')+line(tr('Потоки Veldisk Drop'),s.drops)+line(tr('Активные запросы'),s.active)+
      '<h3>'+tr('Портал')+'</h3>'+line(tr('Работает'),Math.floor(s.uptime/3600)+' '+tr('ч')+' '+Math.floor(s.uptime/60)%60+' '+tr('мин'))+
      (s.rss?line(tr('Память процесса'),size(s.rss))+line(tr('CPU · 100% на ядро'),cpu):'')+

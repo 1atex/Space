@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.19.0 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
+  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.20.0 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
@@ -33,14 +33,24 @@
 
 <sub>Veldisk with demo data.</sub>
 
-## Windows app in 0.19.0
+## Start a drive with one command
+
+Use a Linux server with Docker and Compose 2.24.4+. Point a domain at the host and open TCP ports 80 and 443.
+
+~~~sh
+curl -fsSL https://github.com/1atex/Space/releases/download/v0.20.0/install.sh | sudo sh
+~~~
+
+Enter the domain, choose a data directory and open the URL printed in your terminal. The one-time code expires after 30 minutes. Set a password, name the cloud, set the folder quota and invite your team. [Proxy, upgrades and backups](#server).
+
+## Windows app in 0.20.0
 
 Choose **Open app** in the tray panel to upload files and folders, invite members, manage workspaces and links, or browse history, trash and backups. Available actions depend on your permissions. **Open drive** still opens File Explorer. To jump to a specific file, right-click it and choose **Veldisk → Open in Veldisk**.
 
 | What you need | What to open |
 | --- | --- |
 | Explorer drive and app window | **Space.exe** from your server’s `/space/` page. The drive requires WinFsp. Builds with the publisher key receive signed updates. |
-| App window only, without installing a driver | **Veldisk.exe** from the [GitHub release](https://github.com/1atex/Space/releases/tag/v0.19.0). Enter your server domain. Update this file manually. You can also run `Space.exe --app drive.example.org`. |
+| App window only, without installing a driver | **Veldisk.exe** from the [GitHub release](https://github.com/1atex/Space/releases/tag/v0.20.0). Enter your server domain. Update this file manually. You can also run `Space.exe --app drive.example.org`. |
 | Phone or browser access | Open `/space/` on your server. The English and Russian setup guide is at `/space/landing.html`. |
 
 The app window requires Microsoft Edge WebView2 Runtime. Sign in the first time you open it and complete two-factor authentication if enabled. Each drive profile has its own session. Window-only mode keeps a separate session on this PC. On a shared computer, sign out before closing the window.
@@ -86,7 +96,7 @@ Only active ordinary shared folders with matching IDs are eligible. Limits are 6
 | Move to another PC | Use **Transfer settings** to export server addresses, usernames, active profile preferences, favorites and offline paths. Choose **Import settings** on the new PC's sign-in screen. Sign in again and confirm. Keep the file private as it contains readable paths and usernames. Passwords, keys and cache data stay on the original PC. |
 | Move a team | As the owner, open **People → Transfer team** in the browser. Import CSV or JSON up to 1 MiB, match existing accounts and review the permission changes. Import adds groups, shared folders and access. Move files, workspaces and user accounts separately. |
 
-In **Members**, search by name or username, see who accepted new invitations and check when a Windows client last confirmed mounting the drive. Mount confirmations require client 0.16.0. Upgrade the portal to 0.19.0 before distributing the new client.
+In **Members**, search by name or username, see who accepted new invitations and check when a Windows client last confirmed mounting the drive. Mount confirmations require client 0.16.0. Upgrade the portal to 0.20.0 before distributing the new client.
 
 ## Manage folders
 
@@ -153,7 +163,7 @@ Eco mode is on by default. For faster first access, right-click the Veldisk tray
 
 **Check your version.** Click the Veldisk tray icon. The bottom of the panel shows the installed version and the time of the last successful check, or explains a delay or error. Choose **Check now** to contact the server immediately.
 
-With a publisher key, the 0.19.0 drive client checks at startup and then hourly. Opening the tray panel triggers another check if at least five minutes have passed since the previous attempt. If a check fails, Veldisk tries again after five minutes.
+With a publisher key, the 0.20.0 drive client checks at startup and then hourly. Opening the tray panel triggers another check if at least five minutes have passed since the previous attempt. If a check fails, Veldisk tries again after five minutes.
 
 | What you see | What to do |
 | --- | --- |
@@ -161,7 +171,7 @@ With a publisher key, the 0.19.0 drive client checks at startup and then hourly.
 | The update downloaded but the version is unchanged | Wait for transfers to finish. Close files on the drive and close the app window, even if it has been minimized for a while. Dismiss the tray menu. The drive reconnects briefly. |
 | Server unavailable | Check that your server’s `/space/` page opens. Choose **Retry** when the connection returns. |
 | Build verification failed | Ask the publisher to check the release files and signing key before retrying. |
-| Manual updates | Both GitHub downloads require manual updates. For automatic updates, use **Space.exe** from your publisher’s server and connect to that same server. |
+| Manual updates | Choose **Veldisk-manual.zip** for the drive or **Veldisk.exe** for the window. Official **Space.exe** verifies updates from its own publisher on any storage server. |
 
 The server owner can open **Members** to check which installations are up to date. **Update available** filters by available version. **Needs attention** shows failed updates and outdated installations that require a manual update. A person with multiple PCs appears once, with the most urgent issue first. Counts refer to installations per account seen in the last 30 days.
 
@@ -197,7 +207,7 @@ For the standard Linux Docker Compose installation, run `sudo python3 backup.py 
 ## Connect a Windows PC
 
 1. Open the invitation from your host. Sign up or choose **I already have an account** to add the folder to an existing account.
-2. Download **Space.exe** from that host's `/space/` page for signed automatic updates. Everyone on the same server uses the same build. The [generic GitHub build](https://github.com/1atex/Space/releases/tag/v0.19.0) lets you enter a server address and requires manual updates. Windows may ask to install the bundled WinFsp driver on first use.
+2. Get **Space.exe** from `/space/` or the [release](https://github.com/1atex/Space/releases/tag/v0.20.0). Everyone can use the same file. Enter your drive domain. Windows may ask to install WinFsp on first use.
 3. Enter the six digits shown by Veldisk on **your own PC** in the browser. Confirm the account name and server. You can revoke a browser-paired device at `/space/connect.html`.
 4. Open **This PC → Veldisk**. Windows assigns the first available letter starting at D. Copy a file into a shared folder. Other members see it after the server finishes publishing it.
 
@@ -290,22 +300,28 @@ Open **Notification center** in the tray to review up to 30 days of alerts or ch
 
 ## Run your own server
 
-Use a Linux host with Docker Engine 28+, Compose 2.20+, Python 3.12+, a DNS record pointing to the host and TCP ports 80 and 443 open. Start in the project root. Replace the example domain. For a fresh install, choose the owner and shared folder quota before running the installer.
+**New installations.** Use Linux x86-64 or ARM64, local Docker Engine 28+, Compose 2.24.4+, curl, sha256sum, awk and mktemp. The installer checks release files against SHA-256 sums, loads prebuilt Veldisk images and starts SFTPGo and Caddy. Allow access to GitHub and Docker Hub. Docker users can omit `sudo`, which changes the installation directory from `/opt/veldisk` to `~/.local/share/veldisk`.
+
+For a dedicated server, use the command at the top. If Nginx already handles HTTPS, replace the domain and data path below. For Traefik use `--proxy traefik`.
 
 ~~~sh
-cd selfhost
-cp ../tools/access.example.json access.json
-nano access.json
-sudo python3 bootstrap.py drive.example.org
+curl -fsSL https://github.com/1atex/Space/releases/download/v0.20.0/install.sh | sudo sh -s -- --domain drive.example.org --data /mnt/storage/veldisk --proxy nginx
 ~~~
 
-Caddy handles HTTPS. The Go portal serves the web app, permissions, history and resumable uploads. SFTPGo stores files and enforces access. The server operator can access the stored content.
+External mode prints an example for your proxy and leaves existing rules untouched. Forward every path and WebDAV method to `http://127.0.0.1:19843`, preserve Host and allow large uploads. In the default mode Caddy manages the certificate.
 
-Veldisk Drop stores outgoing files in `$SPACE_SPOOL/send`. The defaults are 128 GiB in total (`SPACE_SEND_MAX_BYTES`) and 96 GiB per user (`SPACE_SEND_USER_BYTES`). Set these limits in bytes. Setting either to zero disables sending. The server removes unfinished uploads after 24 hours of inactivity.
+**First login.** Open `https://drive.example.org/space/setup.html`. Replace an expired code with `sudo /opt/veldisk/veldisk setup-code`. Activation disables the code. Storage defaults to `/opt/veldisk/data`. Use a dedicated empty directory. The server operator can access stored files.
 
-In a private terminal, read the initial owner's entry in `selfhost/secrets/users.json`. Sign in at `https://drive.example.org/space/`. To upgrade an existing host, preserve the current configuration, volumes, policy, secrets and spool. Back them up together. Deploy the portal **before** updating clients and drain active transfers before a rollback. See [server operations in Russian](selfhost/README.md).
+~~~sh
+sudo /opt/veldisk/veldisk status
+sudo /opt/veldisk/veldisk doctor
+sudo /opt/veldisk/veldisk logs --follow
+sudo /opt/veldisk/veldisk backup --archive team.tar
+~~~
 
-When [upgrading to 0.19.0](selfhost/README.md#upgrade-019), rebuild the portal first so it can confirm when the app can unload WebView2. If you already use the 0.18.0 [Caddyfile](selfhost/Caddyfile), keep the browser-only redirect to `/space/landing.html` and the existing WebDAV routes.
+**Maintenance.** A backup stops services during the copy, then starts them again. The archive under `data/backups` includes secrets and is unencrypted. Keep a protected copy off-host. To restore, put only `backups/team.tar` under a fresh data directory. Append `-s -- restore --domain drive.example.org --dir /opt/veldisk-new --data /srv/new --archive team.tar` after `sudo sh` in the install command. Free the required ports first. To upgrade, use the newer release script with `-s -- update --dir /opt/veldisk` after a backup. Run `sudo /opt/veldisk/veldisk rollback` to switch to the previous compatible server release, keeping current data. Repeating install preserves the existing version and data. For existing source deployments keep the original Compose project, volumes, secrets and settings. Rebuild the portal before updating clients.
+
+**Client channels.** Official Space.exe gets signed updates from `s3.latexlab.space` regardless of the storage domain. Update requests carry no account passwords or files. Choose Veldisk-manual.zip for manual updates. To use your own publisher, build with your key as described below. That client checks for updates only on the configured host.
 
 <a id="build"></a>
 
@@ -314,7 +330,7 @@ When [upgrading to 0.19.0](selfhost/README.md#upgrade-019), rebuild the portal f
 Use Windows x64, .NET Framework 4.8, [WinFsp 2.2](https://winfsp.dev/rel/) and Visual Studio Build Tools with MSVC x64 and the Windows SDK. The first release creates the publisher key on the build PC.
 
 ~~~powershell
-.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.19.0 -InitializeKey
+.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.20.0 -InitializeKey
 ~~~
 
 For future releases, omit `-InitializeKey`, keep the same publisher profile and choose a fresh output directory. Copy **Space.exe** and **update.json** from one build into `selfhost/downloads/` on the server. Publish the executable first and the manifest last. Never upload the signing key. The update signature verifies the release for installed clients. Windows Authenticode signing is separate.

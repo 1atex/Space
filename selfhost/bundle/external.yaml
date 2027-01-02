@@ -1,0 +1,6 @@
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:${SPACE_HTTP_PORT:-19843}:80"
+    volumes:
+      - ./Caddyfile.external:/etc/caddy/Caddyfile:ro

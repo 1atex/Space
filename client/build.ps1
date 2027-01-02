@@ -1,4 +1,5 @@
-param([string]$DefaultServer,[string]$Output='Space.exe',[string]$Installer,[string]$UpdatePublicKey,[switch]$AppOnly)
+param([string]$DefaultServer,[string]$Output='Space.exe',[string]$Installer,[string]$UpdatePublicKey,[switch]$AppOnly,[switch]$Official)
+if($Official -and (!$DefaultServer -or !$UpdatePublicKey -or $AppOnly)){throw 'An official drive build requires a publisher and its update key.'}
 $ErrorActionPreference='Stop'
 $Output=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
 $ref=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'WinFsp\bin\winfsp-msil.dll'
@@ -45,7 +46,8 @@ try {
         }
         $file=Join-Path (Split-Path -Parent $Output) ([IO.Path]::GetRandomFileName())
         [IO.File]::WriteAllText($file,$name,[Text.UTF8Encoding]::new($false))
-        $build+="/resource:$file,default-server.txt"
+        $resource=if($Official){'official-server.txt'}else{'default-server.txt'}
+        $build+="/resource:$file,$resource"
     }
     if ($UpdatePublicKey) {
         $pub=(Resolve-Path -LiteralPath $UpdatePublicKey).Path

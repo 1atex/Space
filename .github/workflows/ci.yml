@@ -19,7 +19,7 @@ jobs:
           cache-dependency-path: portal/go.sum
       - name: Portal and transfers
         run: |
-          for module in portal transfer; do
+          for module in portal transfer selfhost/cli; do
             go -C "$module" vet -mod=readonly ./...
             go -C "$module" test -mod=readonly -count=1 ./...
           done

@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 )
@@ -31,5 +32,27 @@ func TestHealthProgress(t *testing.T) {
 	s := healthSnapshot(accountInfo{Folders: []folderInfo{{QuotaBytes: 70, UsedBytes: 10}, {QuotaBytes: 20, UsedBytes: 3}}})
 	if s.Uploads != 1 || s.Planned != 19 || s.Done != 10 || s.Used != 13 || s.Quota != 90 {
 		t.Fatal(s)
+	}
+}
+
+func TestLocalBackupReport(t *testing.T) {
+	t.Chdir(t.TempDir())
+	now := time.Unix(1000, 0)
+	if lastLocalBackup(now) != nil {
+		t.Fatal("missing report")
+	}
+	for _, invalid := range []string{"{", `{"verified":999,"bytes":-1}`, `{"verified":1001,"bytes":123}`, `{"verified":0,"bytes":123}`} {
+		if err := os.WriteFile("local-backup.json", []byte(invalid), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if lastLocalBackup(now) != nil {
+			t.Fatal("accepted invalid report")
+		}
+	}
+	if err := os.WriteFile("local-backup.json", []byte(`{"verified":999,"bytes":123}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if b := lastLocalBackup(now); b == nil || b.Verified != 999 || b.Bytes != 123 {
+		t.Fatal("missing valid report")
 	}
 }

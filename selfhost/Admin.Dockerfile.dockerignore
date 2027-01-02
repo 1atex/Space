@@ -1,0 +1,11 @@
+**
+!LICENSE
+!tools/
+tools/*
+!tools/access.py
+!tools/access.example.json
+!selfhost/
+selfhost/*
+!selfhost/bootstrap.py
+!selfhost/backup.py
+!selfhost/container_admin.py
