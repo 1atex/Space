@@ -51,6 +51,14 @@ namespace SpaceDrive
         }
         public long BeginStage(string id, string path, bool replace, out bool done,string baseTag,out string conflict)
         {
+            long deltaBase;
+            return BeginStage(id, path, replace, out done, baseTag, out conflict, out deltaBase);
+        }
+
+        internal long BeginStage(string id, string path, bool replace, out bool done, string baseTag,
+                                 out string conflict, out long deltaBase)
+        {
+            deltaBase = -1;
             conflict=null;
             var req = Stage("start", id);
             req.Headers["X-Space-Path"] = Convert.ToBase64String(Encoding.UTF8.GetBytes(Normalize(path, false)))
@@ -71,27 +79,58 @@ namespace SpaceDrive
                     return -1;
                 }
                 conflict=ConflictPath(response,path);
+                if (response.Headers["X-Space-Delta"] == "1")
+                {
+                    if (!replace) deltaBase = 0;
+                    else if (!Int64.TryParse(response.Headers["X-Space-Delta-Base"], NumberStyles.None,
+                                             CultureInfo.InvariantCulture, out deltaBase))
+                        deltaBase = Int64.MaxValue;
+                }
                 return Confirmed(response, out done);
             }
         }
 
-        public long PushStage(string id, long offset, byte[] bytes, int count, long expected=0)
+        private HttpWebRequest BlockRequest(string action, string id, long offset, int count, long expected, string digest)
         {
-            var req = Stage("chunk", id);
+            var req = Stage(action, id);
             if(expected>=offset+count)req.Headers["X-Space-Expected"]=expected.ToString(CultureInfo.InvariantCulture);
+            req.Headers["X-Space-Offset"] = offset.ToString(CultureInfo.InvariantCulture);
+            req.Headers["X-Space-Chunk-SHA256"] = digest;
+            return req;
+        }
+
+        private static long ConfirmBlock(HttpWebResponse response, long expected)
+        {
+            bool done;
+            long end = Confirmed(response, out done);
+            if (done || end != expected)
+                throw new InvalidDataException(Lang.T("Сервер не подтвердил запись всей части файла.", "The server did not confirm the entire chunk."));
+            return end;
+        }
+
+        internal long ReuseStage(string id, long offset, int count, long expected, string digest)
+        {
+            var req = BlockRequest("reuse", id, offset, count, expected, digest);
+            req.Headers["X-Space-Length"] = count.ToString(CultureInfo.InvariantCulture);
+            using (var response = Send(req, null, 200, 204))
+            {
+                if (response.StatusCode != HttpStatusCode.NoContent)
+                    return ConfirmBlock(response, offset + count);
+                ConfirmBlock(response, offset);
+                return -1;
+            }
+        }
+
+        public long PushStage(string id, long offset, byte[] bytes, int count, long expected=0, string digest=null)
+        {
+            if (digest == null)
+                using (var hash = System.Security.Cryptography.SHA256.Create())
+                    digest = Convert.ToBase64String(hash.ComputeHash(bytes, 0, count));
+            var req = BlockRequest("chunk", id, offset, count, expected, digest);
             req.ContentType = "application/octet-stream";
             req.ContentLength = count;
-            req.Headers["X-Space-Offset"] = offset.ToString(CultureInfo.InvariantCulture);
-            using (var hash = System.Security.Cryptography.SHA256.Create())
-                req.Headers["X-Space-Chunk-SHA256"] = Convert.ToBase64String(hash.ComputeHash(bytes, 0, count));
             using (var response = Send(req, body => TransferLimits.Upload.Write(body, bytes, count), 200))
-            {
-                bool done;
-                long end = Confirmed(response, out done);
-                if (done || end != offset + count)
-                    throw new InvalidDataException(Lang.T("Сервер не подтвердил запись всей части файла.", "The server did not confirm the entire chunk."));
-                return end;
-            }
+                return ConfirmBlock(response, offset + count);
         }
 
         public bool FinishStage(string id, long size,string path,out string conflict)

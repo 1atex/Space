@@ -459,20 +459,26 @@ namespace SpaceDrive
         // callback. Keep two small and four large buffers, regardless of thread count.
         internal sealed class IoPool
         {
-            readonly byte[][] slots=new byte[6][];
+            // Two slots per size class keep small Explorer requests off the large object heap.
+            readonly byte[][] slots=new byte[8][];
+            static int Bucket(uint count)
+            {
+                return count<=4096 ? 0 : count<=16384 ? 2 : count<=65536 ? 4 : 6;
+            }
             internal byte[] Rent(uint count)
             {
-                for(int i=0;i<slots.Length;i++)
+                int start=Bucket(count);
+                for(int i=start;i<start+2;i++)
                 {
-                    if(slots[i]==null || (count>16384 && i<2))continue;
                     var buffer=System.Threading.Interlocked.Exchange(ref slots[i],null);
                     if(buffer!=null)return buffer;
                 }
-                return new byte[count<=16384 ? 16384 : 131072];
+                return new byte[start==0 ? 4096 : start==2 ? 16384 : start==4 ? 65536 : 131072];
             }
             internal void Return(byte[] buffer)
             {
-                for(int i=buffer.Length<=16384?0:2;i<(buffer.Length<=16384?2:slots.Length);i++)
+                int start=Bucket((uint)buffer.Length);
+                for(int i=start;i<start+2;i++)
                     if(System.Threading.Interlocked.CompareExchange(ref slots[i],buffer,null)==null)return;
             }
             internal void Trim()

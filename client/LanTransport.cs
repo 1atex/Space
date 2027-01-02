@@ -1,14 +1,51 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 
 namespace SpaceDrive
 {
+    internal sealed partial class Dav
+    {
+        internal void ResumePin(Entry entry, long offset, Stream output, byte[] buffer, Action<long,long> report)
+        {
+            if (offset <= 0 || offset >= entry.Size || output.Position != offset) throw new InvalidDataException();
+            var request = Request("GET", entry.Path);
+            request.AddRange(offset, entry.Size - 1);
+            request.Headers[HttpRequestHeader.IfMatch] = entry.ETag;
+            using (var response = Send(request, null, 206))
+            {
+                string range = String.Format(CultureInfo.InvariantCulture, "bytes {0}-{1}/{2}", offset, entry.Size - 1, entry.Size);
+                if (response.Headers["ETag"] != entry.ETag || response.Headers["Content-Range"] != range ||
+                    response.ContentLength != entry.Size - offset) throw new InvalidDataException();
+                using (var source = response.GetResponseStream())
+                {
+                    long last = offset;
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    while (offset < entry.Size)
+                    {
+                        int n = TransferLimits.Download.Read(source, buffer, 0, (int)Math.Min(buffer.Length, entry.Size - offset));
+                        if (n <= 0) throw new EndOfStreamException();
+                        output.Write(buffer, 0, n);
+                        offset += n;
+                        if (report != null && (offset == entry.Size || offset - last >= 1048576 || clock.ElapsedMilliseconds >= 250))
+                        {
+                            report(offset, entry.Size);
+                            last = offset;
+                            clock.Restart();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     internal sealed partial class LanShare
     {
         private const int RemoteBlock = 2 << 20;
@@ -174,6 +211,17 @@ namespace SpaceDrive
             internal string Path, ETag;
             internal long Size, Remaining;
             internal DateTime Until, Idle;
+            internal Reply Digests;
+            internal readonly byte[] Frame = new byte[12];
+
+            internal void Begin(long offset, int count)
+            {
+                Buffer.BlockCopy(BitConverter.GetBytes(offset), 0, Frame, 0, 8);
+                Buffer.BlockCopy(BitConverter.GetBytes(count), 0, Frame, 8, 4);
+                Peer.Stream.Write(Frame, 0, Frame.Length);
+                Remaining -= count;
+                Idle = DateTime.UtcNow.AddSeconds(3);
+            }
 
             internal bool Matches(Entry entry, int count)
             {
@@ -184,7 +232,7 @@ namespace SpaceDrive
             public void Dispose() { Peer.Dispose(); }
         }
 
-        private RemoteFile Request(Session session, Entry entry, bool range)
+        private RemoteFile Request(Session session, Entry entry)
         {
             var info = post("ticket", new { pair = session.Pair, path = entry.Path });
             if (info == null || !Hex(info.ticket) || info.etag != entry.ETag || info.size != entry.Size)
@@ -195,7 +243,7 @@ namespace SpaceDrive
             {
                 byte[] handshake = new byte[65];
                 Encoding.ASCII.GetBytes(info.ticket, 0, 64, handshake, 0);
-                handshake[64] = range ? (byte)1 : (byte)0;
+                handshake[64] = 1;
                 peer.Stream.Write(handshake, 0, handshake.Length);
                 if (peer.Stream.ReadByte() != 1) return null;
                 keep = true;
@@ -229,6 +277,26 @@ namespace SpaceDrive
             }
         }
 
+        private string Expected(Session session, RemoteFile file, Entry entry, long offset, int block, int batch)
+        {
+            Reply reply = file.Digests;
+            if (reply != null && reply.block == block && offset >= reply.offset &&
+                (offset - reply.offset) % block == 0 && (offset - reply.offset) / block < reply.hashes.Length)
+                return reply.hashes[(int)((offset - reply.offset) / block)];
+
+            int count = (int)Math.Min(batch, 1 + (entry.Size - offset - 1) / block);
+            reply = post("blocks", new {
+                pair = session.Pair, path = entry.Path, etag = entry.ETag,
+                offset = offset.ToString(CultureInfo.InvariantCulture),
+                block = block.ToString(CultureInfo.InvariantCulture), count = count.ToString(CultureInfo.InvariantCulture)
+            });
+            if (reply == null || reply.size != entry.Size || reply.etag != entry.ETag || reply.offset != offset ||
+                reply.block != block || reply.hashes == null || reply.hashes.Length != count)
+                throw new InvalidDataException();
+            file.Digests = reply;
+            return reply.hashes[0];
+        }
+
         internal bool TryRead(Entry entry, long offset, byte[] buffer, int count)
         {
             var session = Receiver(entry);
@@ -241,22 +309,21 @@ namespace SpaceDrive
                 {
                     session.Current = null;
                     if (current != null) current.Dispose();
-                    current = session.Current = Request(session, entry, true);
+                    current = session.Current = Request(session, entry);
                     if (current == null) { Miss(session, entry, false); return false; }
                 }
-                var wire = current.Peer.Stream;
-                byte[] frame = new byte[12];
-                Buffer.BlockCopy(BitConverter.GetBytes(offset), 0, frame, 0, 8);
-                Buffer.BlockCopy(BitConverter.GetBytes(count), 0, frame, 8, 4);
-                wire.Write(frame, 0, frame.Length);
+                string expected = Expected(session, current, entry, offset, count, count == 512 * 1024 ? 4 : 1);
+                current.Begin(offset, count);
                 int pos = 0;
                 while (pos < count)
                 {
-                    int n = TransferLimits.Download.Read(wire, buffer, pos, count - pos);
+                    int n = TransferLimits.Download.Read(current.Peer.Stream, buffer, pos, count - pos);
                     if (n <= 0) throw new EndOfStreamException();
                     pos += n;
                 }
-                current.Remaining -= count;
+                using (var sha = SHA256.Create())
+                    if (Convert.ToBase64String(sha.ComputeHash(buffer, 0, count)) != expected)
+                        throw new InvalidDataException();
                 current.Idle = DateTime.UtcNow.AddSeconds(3);
                 Interlocked.Add(ref session.Bytes, count);
                 if (current.Remaining == 0 || session.Closed)
@@ -276,57 +343,87 @@ namespace SpaceDrive
             finally { Monitor.Exit(session.Reader); }
         }
 
+        // Bytes can be streamed to the uncommitted pin without holding a complete
+        // block in RAM. Only verified boundaries may be reused after a failure.
+        private void ReceiveBlock(Session session, RemoteFile file, Entry entry, long offset, int count,
+                                  Stream output, byte[] buffer, SHA256 sha)
+        {
+            string expected = Expected(session, file, entry, offset, RemoteBlock, 8);
+            file.Begin(offset, count);
+            sha.Initialize();
+            while (count > 0)
+            {
+                if (session.Closed) throw new EndOfStreamException();
+                int n = TransferLimits.Download.Read(file.Peer.Stream, buffer, 0, Math.Min(buffer.Length, count));
+                if (n <= 0) throw new EndOfStreamException();
+                sha.TransformBlock(buffer, 0, n, null, 0);
+                output.Write(buffer, 0, n);
+                count -= n;
+            }
+            sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+            if (Convert.ToBase64String(sha.Hash) != expected) throw new InvalidDataException();
+            file.Idle = DateTime.UtcNow.AddSeconds(3);
+        }
+
         internal bool TryDownload(Entry entry, string destination, Action<long,long> progress)
         {
             var session = Receiver(entry);
             if (session == null) return false;
-            bool created = false, complete = false, inCallback = false;
+            bool created = false, complete = false;
+            RemoteFile file = null;
             try
             {
-                using (var file = Request(session, entry, false))
+                using (var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write,
+                    FileShare.None, 4096, FileOptions.SequentialScan))
                 {
-                    if (file == null) { Miss(session, entry, false); return false; }
-                    using (var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write,
-                        FileShare.None, BufferSize, FileOptions.SequentialScan))
+                    created = true;
+                    using (var sha = SHA256.Create())
                     {
-                        created = true;
                         byte[] buffer = new byte[BufferSize];
-                        long total = 0, nextReport = 0;
-                        var clock = System.Diagnostics.Stopwatch.StartNew();
-                        while (total < entry.Size)
+                        long committed = 0;
+                        int retries = 0;
+                        while (committed < entry.Size)
                         {
-                            if (session.Closed) return false;
-                            int n = TransferLimits.Download.Read(file.Peer.Stream, buffer, 0,
-                                (int)Math.Min(buffer.Length, entry.Size - total));
-                            if (n <= 0) throw new EndOfStreamException();
-                            output.Write(buffer, 0, n);
-                            total += n;
-                            Interlocked.Add(ref session.Bytes, n);
-                            // TLS can return many tiny records. Bound UI and
-                            // capacity checks while keeping cancellation responsive.
-                            if (progress != null && (total >= nextReport || total == entry.Size ||
-                                clock.ElapsedMilliseconds >= 250))
+                            int count = (int)Math.Min(RemoteBlock, entry.Size - committed);
+                            try
                             {
-                                inCallback = true;
-                                progress(total, entry.Size);
-                                inCallback = false;
-                                nextReport = total + 1048576;
-                                clock.Restart();
+                                if (session.Closed) throw new EndOfStreamException();
+                                if (file == null || !file.Matches(entry, count))
+                                {
+                                    if (file != null) file.Dispose();
+                                    file = null;
+                                    file = Request(session, entry);
+                                    if (file == null) throw new InvalidDataException();
+                                }
+                                ReceiveBlock(session, file, entry, committed, count, output, buffer, sha);
                             }
+                            catch (Exception ex)
+                            {
+                                if (file != null) file.Dispose();
+                                file = null;
+                                output.SetLength(committed);
+                                output.Position = committed;
+                                bool interrupted = ex is IOException || ex is SocketException || ex is TimeoutException;
+                                if (!session.Closed && interrupted && retries++ == 0) continue;
+                                Miss(session, entry, interrupted);
+                                if (committed == 0) return false;
+                                if (progress != null) progress(committed, entry.Size);
+                                resume(entry, committed, output, buffer, progress);
+                                if (output.Position != entry.Size) throw new InvalidDataException();
+                                break;
+                            }
+                            committed += count;
+                            Interlocked.Add(ref session.Bytes, count);
+                            if (progress != null) progress(committed, entry.Size);
                         }
                     }
                 }
-                complete = !session.Closed;
-                return complete;
-            }
-            catch (Exception)
-            {
-                if (inCallback) throw;
-                Miss(session, entry, true);
-                return false;
+                complete = true;
+                return true;
             }
             finally
             {
+                if (file != null) file.Dispose();
                 if (created && !complete) File.Delete(destination);
             }
         }

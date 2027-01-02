@@ -40,7 +40,8 @@ namespace SpaceDrive {
         readonly Action<string> share;
         readonly Func<bool> canShutdown;
         readonly Func<string> dropStatus;
-        readonly Label totals,rates,detail;
+        readonly Label totals,rates,detail,delta;
+        long displayedDelta=-1;
         readonly Button toggle,all,hold,retry,priority,more,drop,migrate;
         readonly CheckBox group,power;
         readonly ListBox list;
@@ -68,10 +69,13 @@ namespace SpaceDrive {
             Text=Lang.T("Veldisk · Передачи", "Veldisk · Transfers");
             LabelAt(Lang.T("Передачи", "Transfers"),21,99,151,35,16,true);
             rates=LabelAt("",171,103,253,29,9,true);rates.ForeColor=accent;rates.TextAlign=ContentAlignment.MiddleRight;
-            totals=LabelAt("",23,135,401,24,10);
-            toggle=Btn(Lang.T("История", "History"),24,169,98);
-            all=Btn(Lang.T("Пауза всем", "Pause all"),130,169,131,true);
-            group=new SpaceToggle{Bounds=new Rectangle(283,174,145,32),Text=Lang.T("По папкам", "By folder"),Checked=true};
+            totals=LabelAt("",23,131,401,23,10);
+            delta=LabelAt("",23,154,401,21,9);
+            delta.ForeColor=accent;
+            hint.SetToolTip(delta,Lang.T("Данные, которые сервер использовал повторно с момента подключения диска. Служебные запросы не учитываются.", "Data reused by the server since the drive connected. Request overhead is excluded."));
+            toggle=Btn(Lang.T("История", "History"),24,178,98);
+            all=Btn(Lang.T("Пауза всем", "Pause all"),130,178,131,true);
+            group=new SpaceToggle{Bounds=new Rectangle(283,183,145,32),Text=Lang.T("По папкам", "By folder"),Checked=true};
             Controls.Add(group);
             list=new ListBox{Bounds=new Rectangle(24,222,400,272),IntegralHeight=false,BorderStyle=BorderStyle.None,
                 DrawMode=DrawMode.OwnerDrawFixed,ItemHeight=68,AccessibleName=Lang.T("Файлы и папки", "Files and folders")};
@@ -277,10 +281,16 @@ namespace SpaceDrive {
             }
             string activity=dropStatus();
             drop.Text=String.IsNullOrEmpty(activity)?"Veldisk Drop  ↗":activity;
+            UpdateDelta(storage.DeltaSavedBytes);
             Render(history?log:items,sent,read,volume.View);
             if(storage.RecordError!="")detail.Text=storage.RecordError;
             if(notice!=""){detail.Text=notice;detail.ForeColor=error;}
             if(hint.GetToolTip(detail)!=detail.Text)hint.SetToolTip(detail,detail.Text);
+        }
+        void UpdateDelta(long saved){
+            if(displayedDelta==saved)return;
+            displayedDelta=saved;
+            delta.Text=Lang.T("Delta   ·   Сэкономлено за сеанс ", "Delta   ·   Saved this session ")+Bytes(saved);
         }
         void Render(TransferItem[] items,long sent,long read,WorkspaceView view){
             totals.Text=Lang.T("Сегодня    ↑ ", "Today    ↑ ")+Bytes(sent)+Lang.T(" отправлено    ↓ ", " uploaded    ↓ ")+Bytes(read)+Lang.T(" прочитано", " read");

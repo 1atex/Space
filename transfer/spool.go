@@ -145,6 +145,7 @@ func openStore(dir string) (*store, error) {
 		}
 		if v.Done {
 			_ = os.Remove(s.file(id, ".part"))
+			_ = os.Remove(s.file(id, ".blocks"))
 			if time.Since(time.Unix(v.Updated, 0)) > 30*24*time.Hour {
 				if err := os.Remove(s.file(id, ".json")); err != nil {
 					return nil, err
@@ -170,6 +171,9 @@ func openStore(dir string) (*store, error) {
 	// Remove only orphaned files in this gateway's generated namespace.
 	for _, f := range files {
 		id, ok := strings.CutSuffix(f.Name(), ".part")
+		if !ok {
+			id, ok = strings.CutSuffix(f.Name(), ".blocks")
+		}
 		if (ok && sessionID.MatchString(id) && s.jobs[id] == nil) || strings.HasPrefix(f.Name(), ".receipt-") {
 			if f.Type().IsRegular() {
 				_ = os.Remove(filepath.Join(dir, f.Name()))
@@ -299,6 +303,7 @@ func (s *store) retire(j *job, cancel bool) int {
 		delete(s.jobs, v.ID)
 	}
 	_ = os.Remove(s.file(v.ID, ".part"))
+	_ = os.Remove(s.file(v.ID, ".blocks"))
 	s.adjust(v.User, -v.Offset, -1)
 	s.pending[v.folder()] -= v.growth(0)
 	return 204

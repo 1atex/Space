@@ -1,6 +1,7 @@
 """Destructive test for a fresh, disposable local Veldisk install."""
 import http.client
 import json
+import os
 from pathlib import Path
 import secrets
 import sys
@@ -59,5 +60,8 @@ inv = request('invite', {'label': 'Test guest', 'limit': 1, 'days': 7,
 assert inv['token']
 request('inspect', {'token': inv['token']})
 assert request('server-health')['quota'] == 10 << 30
+if os.getenv('VELDISK_TEST_DELTA') == '1':
+    from delta_smoke import verify_delta
+    verify_delta('127.0.0.1', int(port), host, pre['username'], password, '/Team files')
 request('logout', {})
 print('Owner setup, replay, login, quota, invite and health checks passed')

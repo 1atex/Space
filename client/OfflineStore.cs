@@ -18,6 +18,7 @@ namespace SpaceDrive
         private static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;
         private readonly object gate = new object();
         private readonly Dav dav;
+        internal Dav Source { get { return dav; } }
         private string root, index;
         private DriveInfo volume;
         private readonly Dictionary<string, Item> files = new Dictionary<string, Item>(Names);

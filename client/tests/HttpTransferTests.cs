@@ -112,6 +112,58 @@ namespace SpaceDrive
             if(!response.Wait(10000))throw new TimeoutException();
         }
 
+        static void DeltaExchange(TcpListener listener, Dav client, string id, string path)
+        {
+            string digest;
+            using (var h = System.Security.Cryptography.SHA256.Create())
+                digest = Convert.ToBase64String(h.ComputeHash(Data));
+            const long offset = 5L << 30;
+            long end = offset + Data.Length;
+            var response = Task.Run(delegate {
+                for (int step = 0; step < 5; step++)
+                using (var socket = listener.AcceptTcpClient())
+                using (var stream = socket.GetStream())
+                using (var reader = new StreamReader(stream, Encoding.ASCII))
+                {
+                    stream.ReadTimeout = 5000;
+                    string op = step < 2 ? "start" : "reuse";
+                    if (!reader.ReadLine().StartsWith("POST /_space/upload/v2/" + op + " ")) throw new IOException("wrong endpoint");
+                    var headers = new WebHeaderCollection();
+                    string line;
+                    while (!String.IsNullOrEmpty(line = reader.ReadLine())) headers.Add(line);
+                    if (headers["Content-Length"] != "0" || headers["X-Space-Session"] != id)
+                        throw new IOException("delta request body or session");
+                    if (step >= 2 && (headers["X-Space-Offset"] != offset.ToString() ||
+                        headers["X-Space-Length"] != Data.Length.ToString() ||
+                        headers["X-Space-Expected"] != end.ToString() ||
+                        headers["X-Space-Chunk-SHA256"] != digest))
+                        throw new IOException("incorrect digest or range");
+                    Reply(stream, "HTTP/1.1 " + (step == 2 ? "204 No Content" : "200 OK") +
+                        "\r\nConnection: close\r\nContent-Length: 0\r\nX-Space-Upload: 2\r\nX-Space-Done: 0" +
+                        "\r\nX-Space-Offset: " + (step == 3 ? end : offset) +
+                        (step == 1 ? "\r\nX-Space-Delta: 1\r\nX-Space-Delta-Base: " + end : ""));
+                }
+            });
+            for (int i = 0; i < 2; i++)
+            {
+                bool done;
+                string conflict;
+                long deltaBase;
+                if (client.BeginStage(id, path, true, out done, null, out conflict, out deltaBase) != offset ||
+                    done || deltaBase != (i == 0 ? -1 : end)) throw new Exception("delta negotiation");
+            }
+            if (client.ReuseStage(id, offset, Data.Length, end, digest) != -1) throw new Exception("delta miss");
+            if (client.ReuseStage(id, offset, Data.Length, end, digest) != end) throw new Exception("delta hit");
+            try
+            {
+                client.ReuseStage(id, offset, Data.Length, end, digest);
+                throw new Exception("accepted mismatched reuse ACK");
+            }
+            catch (InvalidDataException) {}
+            if (!response.Wait(10000)) throw new TimeoutException();
+            Console.WriteLine("OK Delta capability, 64-bit offset, bodyless reuse SHA-256, miss, hit and invalid ACK");
+        }
+
         private static void Main()
         {
             new Random(900).NextBytes(Data);
@@ -125,6 +177,7 @@ namespace SpaceDrive
                 string id = new string('a', 48), file = "/test/file";
                 GuardedExchange(listener,client,id,file,true);
                 GuardedExchange(listener,client,id,file,false);
+                DeltaExchange(listener,client,id,file);
                 Console.WriteLine("OK guarded session, conflict path and refusal of missing guard");
                 string src = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "src.bin");
                 string dst = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dst.bin");

@@ -57,6 +57,10 @@ namespace SpaceDrive {
                     f.rates.Text="↑ 16 МиБ/с     ↓ 1,2 МиБ/с";
                     f.Render(items,3510*m,820*m,view);
                     Check(f.list.Items.Count==4&&f.Current.Item.Active,"group");
+                    f.UpdateDelta(0);
+                    var empty=f.delta.Text;
+                    f.UpdateDelta(3L*1024*m);
+                    Check(f.delta.Text!=empty && f.delta.Text.Contains("Delta") && f.delta.Bottom<=f.toggle.Top,"session savings");
                     CaptureForm(f,args,"transfers");
                     f.list.SelectedIndex=0;f.Fold();
                     f.Render(items,3510*m,820*m,view);

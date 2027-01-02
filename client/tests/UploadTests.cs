@@ -13,6 +13,9 @@ namespace SpaceDrive {
         public int FileCount;
         public readonly MemoryStream Server = new MemoryStream();
         public volatile bool Legacy, FailRead, LoseAck;
+        public bool Delta, LoseReuseAck;
+        public byte[] BaseBytes;
+        public int Probes, Reused;
         public string FailOnce;
         public readonly List<string> LegacyPaths=new List<string>();
         public string OldTag,ExpectedTag,Alternate;
@@ -53,7 +56,8 @@ namespace SpaceDrive {
             byte[] raw=File.ReadAllBytes(local);
             Server.Write(raw,0,raw.Length); Published++;
         }
-        public long BeginStage(string id,string path,bool replace,out bool done,string baseTag,out string conflict) {
+        public long BeginStage(string id,string path,bool replace,out bool done,string baseTag,out string conflict,out long deltaBase) {
+            deltaBase=Delta ? (BaseBytes==null ? 0 : BaseBytes.Length) : -1;
             conflict=null;
             if(baseTag!=ExpectedTag||replace!=(ExpectedTag!=null))throw new Exception("base lost: "+baseTag);
             lock(Server) {
@@ -65,7 +69,26 @@ namespace SpaceDrive {
                 return Server.Length;
             }
         }
-        public long PushStage(string id,long offset,byte[] bytes,int count,long expected=0) {
+        static string Digest(byte[] bytes,int offset,int count) {
+            using(var h=System.Security.Cryptography.SHA256.Create())
+                return Convert.ToBase64String(h.ComputeHash(bytes,offset,count));
+        }
+        public long ReuseStage(string id,long offset,int count,long expected,string digest) {
+            lock(Server) {
+                if(!Delta||key!=id||offset!=Server.Length)throw new Exception("unexpected reuse");
+                Probes++;
+                if(BaseBytes!=null&&offset+count<=BaseBytes.Length&&Digest(BaseBytes,(int)offset,count)==digest)
+                    Server.Write(BaseBytes,(int)offset,count);
+                else if(count<=offset&&Digest(Server.GetBuffer(),0,count)==digest)
+                    Server.Write(Server.GetBuffer(),0,count);
+                else return -1;
+                Reused++;
+                if(LoseReuseAck){LoseReuseAck=false;throw new IOException("lost reuse ack");}
+                return Server.Length;
+            }
+        }
+        public long PushStage(string id,long offset,byte[] bytes,int count,long expected=0,string digest=null) {
+            if(digest!=null&&Digest(bytes,0,count)!=digest)throw new Exception("delta fallback hash");
             ChunkStarted.Set();
             ChunkContinue.WaitOne(9000);
             lock(Server) {
@@ -248,6 +271,38 @@ namespace SpaceDrive {
             }
             Console.WriteLine("OK lost ACK retried via server offset");
         }
+        static void TestDelta() {
+            var d=new Dav{Delta=true,BaseBytes=new byte[10*M],OldTag="\"v1\"",ExpectedTag="\"v1\""};
+            new Random(139).NextBytes(d.BaseBytes);
+            byte[] updated=(byte[])d.BaseBytes.Clone();
+            updated[5*M]^=1;
+            using(var s=new Storage(d,Path.Combine(root,"delta-change"))){
+                s.Truncate(PathName,0,d.ExpectedTag);
+                s.Write(PathName,0,updated,updated.Length);
+                s.Commit(PathName);
+                Until(()=>!s.Busy,s,"delta changed block");
+                Check(d.Chunks==1&&d.Reused==4&&s.DeltaSavedBytes==8L*M,"delta savings");
+                Check(d.Server.ToArray().SequenceEqual(updated),"delta bytes");
+            }
+            d=new Dav{Delta=true};
+            using(var s=new Storage(d,Path.Combine(root,"delta-new"))){
+                s.Create(PathName);
+                s.Write(PathName,0,updated,updated.Length);
+                s.Commit(PathName);
+                Until(()=>!s.Busy,s,"delta unique blocks");
+                Check(d.Chunks==5&&d.Probes==0&&s.DeltaSavedBytes==0,"extra round trips for unique blocks");
+            }
+            d=new Dav{Delta=true,LoseReuseAck=true};
+            using(var s=new Storage(d,Path.Combine(root,"delta-repeat"))){
+                Start(s,10);
+                s.Commit(PathName);
+                Until(()=>!s.Busy,s,"delta resume");
+                Check(d.Starts>=2&&d.Chunks==1&&d.Reused==4,"recovered prefix replayed");
+                Check(s.DeltaSavedBytes==6L*M,"only directly acknowledged reuse counts");
+                Verify(d.Server.ToArray(),10);
+            }
+            Console.WriteLine("OK Delta 10 MiB edit sends 2 MiB, new unique blocks skip probes, repeated blocks resume after lost ACK");
+        }
         static void TestLegacy(){
             string dir=Path.Combine(root,"legacy");
             var d=new Dav{Legacy=true};
@@ -410,7 +465,7 @@ namespace SpaceDrive {
                 LimitsTests.Run(root);
                 TestGuardedQueue(false);TestGuardedQueue(true);TestGuardedQueue(false,true);
                 WorkspaceTests.Run(root);TestBuffers();TestResume();TestCancel();TestEdit();TestDiscard();TestLostAck();TestLegacy();TestPauseInFlight();TestPartial();TestRevokedQueue();
-                TestPauseInFlight(true);TestPlan();
+                TestPauseInFlight(true);TestPlan();TestDelta();
                 return 0;
             }catch(Exception ex){Console.WriteLine(ex.ToString());return 1;}
         }

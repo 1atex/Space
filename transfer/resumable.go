@@ -89,7 +89,7 @@ func (g *gateway) resumable(w http.ResponseWriter, r *http.Request, user string)
 		return 400
 	}
 	switch action {
-	case "start", "status", "finish", "read", "cancel":
+	case "start", "status", "finish", "read", "cancel", "reuse":
 		if r.ContentLength != 0 {
 			return 400
 		}
@@ -197,7 +197,11 @@ func (g *gateway) resumable(w http.ResponseWriter, r *http.Request, user string)
 	v = j.state
 	setProgress(w, v)
 	switch action {
-	case "status", "start":
+	case "start":
+		w.Header().Set("X-Space-Delta", "1")
+		w.Header().Set("X-Space-Delta-Base", strconv.FormatInt(v.OldSize, 10))
+		return 200
+	case "status":
 		return 200
 	case "read":
 		if v.Done {
@@ -231,16 +235,26 @@ func (g *gateway) resumable(w http.ResponseWriter, r *http.Request, user string)
 			g.onActivity(id, user, v.Path, -1, 0)
 		}
 		return s.retire(j, true)
-	case "chunk":
+	case "chunk", "reuse":
 		if j.busy || v.Done || v.Publishing {
 			return 409
 		}
 		off, ok := parseNumber(r, "Offset")
-		end := off + r.ContentLength
+		n := r.ContentLength
+		reuse := action == "reuse"
+		if reuse {
+			var valid bool
+			n, valid = parseNumber(r, "Length")
+			if !valid || n < 1 || n > maxChunk || len(r.Header.Values("X-Space-Length")) != 1 ||
+				len(r.Header.Values("X-Space-Offset")) != 1 || len(r.Header.Values("X-Space-Chunk-SHA256")) != 1 {
+				return 400
+			}
+		}
+		end := off + n
 		if !ok || off > v.Offset || (off < v.Offset && end > v.Offset) || end > maxFile || v.Total >= 0 && end > v.Total {
 			return 409
 		}
-		code := g.appendChunk(r, j, off)
+		code := g.appendChunk(r, j, off, n, reuse)
 		if code == 200 && g.onActivity != nil {
 			total := v.Total
 			if n, ok := parseNumber(r, "Expected"); ok && n >= j.state.Offset {
@@ -288,7 +302,7 @@ func (g *gateway) resumable(w http.ResponseWriter, r *http.Request, user string)
 
 // Only committed prefixes are readable. The prior receipt remains authoritative
 // until both the payload and the new receipt have been synchronized to disk.
-func (g *gateway) appendChunk(r *http.Request, j *job, off int64) int {
+func (g *gateway) appendChunk(r *http.Request, j *job, off, n int64, reuse bool) int {
 	s := g.store
 	select {
 	case s.writers <- struct{}{}:
@@ -297,7 +311,6 @@ func (g *gateway) appendChunk(r *http.Request, j *job, off int64) int {
 		return 429
 	}
 	v := j.state
-	n := r.ContentLength
 	body := io.Reader(r.Body)
 	var checksum hash.Hash
 	var expected []byte
@@ -311,13 +324,34 @@ func (g *gateway) appendChunk(r *http.Request, j *job, off int64) int {
 			return 400
 		}
 		checksum = sha256.New()
-		body = io.TeeReader(body, checksum)
 	}
 	f, err := os.OpenFile(s.file(v.ID, ".part"), os.O_RDWR, 0600)
 	if err != nil {
 		return 500
 	}
 	defer f.Close()
+	if reuse {
+		if off < v.Offset {
+			if _, err := io.CopyN(checksum, io.NewSectionReader(f, off, n), n); err != nil {
+				return 500
+			}
+			if !bytes.Equal(checksum.Sum(nil), expected) {
+				return 409
+			}
+			return 200
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		defer cancel()
+		src, code := g.deltaSource(ctx, r.Header.Get("Authorization"), v, f, off, n, expected)
+		if code != 200 {
+			return code
+		}
+		defer src.Close()
+		body = src
+	}
+	if checksum != nil {
+		body = io.TeeReader(body, checksum)
+	}
 	if off < v.Offset {
 		// A repeated POST is acknowledged only if it matches all prior bytes.
 		disk, wire := make([]byte, 64<<10), make([]byte, 64<<10)
@@ -349,18 +383,29 @@ func (g *gateway) appendChunk(r *http.Request, j *job, off int64) int {
 	if code := g.allowed(v.User, v.Path, pending, true); code != 200 {
 		return code
 	}
+	// A prior write might have reached disk before its receipt failed. Sparse
+	// skips must never expose that uncommitted tail.
+	if f.Truncate(off) != nil {
+		return 507
+	}
 	if _, err = f.Seek(off, io.SeekStart); err != nil {
 		return 500
 	}
-	if _, err = io.CopyN(f, body, n); err != nil {
+	if _, err = io.CopyN(sparsePart{f}, body, n); err != nil {
 		_ = f.Truncate(off)
 		if _, ok := err.(*os.PathError); ok {
 			return 507
+		}
+		if reuse {
+			return 204
 		}
 		return 400
 	}
 	if checksum != nil && !bytes.Equal(checksum.Sum(nil), expected) {
 		_ = f.Truncate(off)
+		if reuse {
+			return 204
+		}
 		return 422
 	}
 	if f.Truncate(off+n) != nil || f.Sync() != nil {
@@ -374,5 +419,8 @@ func (g *gateway) appendChunk(r *http.Request, j *job, off int64) int {
 	}
 	j.state = v
 	committed = true
+	if checksum != nil {
+		s.rememberBlock(v.ID, expected, off)
+	}
 	return 200
 }

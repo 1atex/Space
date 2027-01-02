@@ -22,6 +22,9 @@ namespace SpaceDrive
             public string path { get; set; }
             public string etag { get; set; }
             public long size { get; set; }
+            public long offset { get; set; }
+            public int block { get; set; }
+            public string[] hashes { get; set; }
         }
 
         private static bool Hex(string value)
@@ -44,7 +47,7 @@ namespace SpaceDrive
         // credentials nor file paths are included in peer-to-peer messages.
         private static Reply Post(string server, string username, string password, string op, object body)
         {
-            const int limit = 32768;
+            int limit = op == "blocks" ? 8192 : 32768;
             var json = new JavaScriptSerializer { MaxJsonLength = limit, RecursionLimit = 5 };
             byte[] data = Encoding.UTF8.GetBytes(json.Serialize(body));
             var uri = new Uri("https://" + server + "/_space/api/lan-" + op);
@@ -55,7 +58,7 @@ namespace SpaceDrive
             request.Headers["X-Space"] = "1";
             request.ContentType = "application/json";
             request.ContentLength = data.Length;
-            request.Timeout = request.ReadWriteTimeout = op == "open" || op == "join" ? 8000 : 3000;
+            request.Timeout = request.ReadWriteTimeout = op == "blocks" ? 9000 : op == "open" || op == "join" ? 8000 : 3000;
             Installation.Identify(request, username);
             byte[] raw = Encoding.UTF8.GetBytes(username + ":" + password);
             try { request.Headers[HttpRequestHeader.Authorization] = "Basic " + Convert.ToBase64String(raw); }

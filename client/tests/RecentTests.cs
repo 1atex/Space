@@ -14,12 +14,13 @@ namespace SpaceDrive {
         }
         static void BuffersTest(){
             var pool=new SpaceFs.IoPool();
+            uint[] sizes={4096,16384,65536,1048576};
             var leased=new HashSet<byte[]>();
             Parallel.For(0,2000,i=>{
-                uint count=i%2==0?16000u:1048576u;
+                uint count=sizes[i%sizes.Length];
                 var b=pool.Rent(count);
                 lock(leased)Check(leased.Add(b),"buffer shared during use");
-                Check(b.Length>=Math.Min(count,131072u),"buffer too small");
+                Check(b.Length==Math.Min(count,131072u),"buffer too small");
                 b[0]=(byte)i;b[b.Length-1]=(byte)(i+1);
                 if(i%53==0)pool.Trim();
                 Thread.Yield();
@@ -28,15 +29,15 @@ namespace SpaceDrive {
                 pool.Return(b);
             });
             pool.Trim();
-            var burst=Enumerable.Range(0,32).Select(i=>pool.Rent(i%2==0?1u:131072u)).ToList();
+            var burst=Enumerable.Range(0,32).Select(i=>pool.Rent(sizes[i%sizes.Length])).ToList();
             foreach(var b in burst)pool.Return(b);
-            var held=Enumerable.Range(0,32).Select(i=>pool.Rent(i%2==0?1u:131072u)).ToArray();
+            var held=Enumerable.Range(0,32).Select(i=>pool.Rent(sizes[i%sizes.Length])).ToArray();
             Check(held.Distinct().Count()==32,"duplicate rentals");
-            Check(held.Where(burst.Contains).Sum(b=>b.Length)==544*1024,"pool retention");
+            Check(held.Where(burst.Contains).Sum(b=>b.Length)==424*1024,"pool retention");
             foreach(var b in held)pool.Return(b);
             pool.Trim();
             Check(!held.Contains(pool.Rent(1))&&!held.Contains(pool.Rent(131072)),"pool not released");
-            Console.WriteLine("OK 2000 concurrent rentals, burst retains 544 KiB, idle trim");
+            Console.WriteLine("OK 2000 concurrent rentals, burst retains 424 KiB, idle trim");
         }
         static void CheckCenter(Rectangle area,Rectangle panel){
             Check(area.Contains(panel),"panel outside work area");

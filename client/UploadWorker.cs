@@ -14,6 +14,38 @@ namespace SpaceDrive
         private readonly AutoResetEvent wake = new AutoResetEvent(false);
         private volatile bool paused;
         private volatile string[] lastQueue = new string[0];
+        private long deltaSavedBytes;
+        internal long DeltaSavedBytes { get { return Interlocked.Read(ref deltaSavedBytes); } }
+
+        private sealed partial class Pending
+        {
+            internal long DeltaBase = -1;
+        }
+
+        // One 24 KiB Bloom filter for the active file. A false positive costs a
+        // request only. The server verifies all 256 bits before advancing its offset.
+        private string deltaSession;
+        private byte[] deltaBits;
+        private bool MightReuse(string session, long offset, byte[] digest)
+        {
+            if (session != deltaSession)
+            {
+                if (offset != 0) return true; // Prefix predates this in-memory filter.
+                deltaSession = session;
+                if (deltaBits == null) deltaBits = new byte[3 * 8192];
+                else Array.Clear(deltaBits, 0, deltaBits.Length);
+            }
+            bool seen = true;
+            for (int i = 0; i < 3; i++)
+            {
+                int bit = BitConverter.ToUInt16(digest, 2 * i);
+                int index = i * 8192 + (bit >> 3);
+                byte mask = (byte)(1 << (bit & 7));
+                if ((deltaBits[index] & mask) == 0) seen = false;
+                deltaBits[index] |= mask;
+            }
+            return seen;
+        }
 
         public bool Paused
         {
@@ -187,7 +219,7 @@ namespace SpaceDrive
                 }
             }
             bool done;
-            long confirmed = dav.BeginStage(p.Session, p.Path, !p.Fresh, out done,p.BaseTag,out p.Conflict);
+            long confirmed = dav.BeginStage(p.Session, p.Path, !p.Fresh, out done, p.BaseTag, out p.Conflict, out p.DeltaBase);
             lock (gate)
             {
                 if (confirmed < 0 && first && p.Released == 0)
@@ -213,7 +245,8 @@ namespace SpaceDrive
             Meter meter = p.Speed;
             while (true)
             {
-                long offset;
+                long offset, expected;
+                bool delta;
                 int take;
                 lock (gate)
                 {
@@ -239,9 +272,29 @@ namespace SpaceDrive
                     else using (var file = File.Open(p.Data, FileMode.Open, FileAccess.Read, FileShare.Read))
                         n = ReadLocal(file, offset, buffer, take);
                     if (n != take) throw new EndOfStreamException(Lang.T("Локальная копия неполная.", "Incomplete local copy."));
+                    expected = p.Ready || p.Size > p.Covered ? p.Size : 0;
+                    delta = p.DeltaBase >= 0 && p.Size >= Early;
                     p.Submitted = offset + take;
                 }
-                long ack = dav.PushStage(p.Session, offset, buffer, take, (p.Ready || p.Size>p.Covered)?p.Size:0);
+                long ack = -1;
+                string digest = null;
+                if (delta)
+                {
+                    byte[] sum;
+                    using (var hash = System.Security.Cryptography.SHA256.Create())
+                        sum = hash.ComputeHash(buffer, 0, take);
+                    digest = Convert.ToBase64String(sum);
+                    if (MightReuse(p.Session, offset, sum) || offset + take <= p.DeltaBase)
+                    {
+                        ack = dav.ReuseStage(p.Session, offset, take, expected, digest);
+                        if (ack >= 0) Interlocked.Add(ref deltaSavedBytes, take);
+                        else
+                        {
+                            lock (gate) { if (Interrupted(p)) return false; }
+                        }
+                    }
+                }
+                if (ack < 0) ack = dav.PushStage(p.Session, offset, buffer, take, expected, digest);
                 lock (gate)
                 {
                     p.Confirmed = ack;
@@ -375,6 +428,11 @@ namespace SpaceDrive
                     else if (!stopping)
                     {
                         if (countPending == 0 || paused || delay < 0 || delay > 5000) buffer = null;
+                        if (countPending == 0 || paused)
+                        {
+                            deltaSession = null;
+                            deltaBits = null;
+                        }
                         if(journalDelay>=0 && (delay<0 || delay>journalDelay))delay=journalDelay;
                         wake.WaitOne(delay);
                     }

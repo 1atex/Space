@@ -131,8 +131,8 @@ namespace SpaceDrive
             });
             clear.TextAlign = ContentAlignment.MiddleRight;
 
-            Caption(network, Lang.T("Передача между ПК", "PC-to-PC transfers"), 0, 0, 396, 32, 14, true);
-            Caption(network, Lang.T("Соединяйте только доверенные ПК в одной сети. Для проверки доступа к файлам нужен интернет.", "Only pair trusted PCs on the same network. Checking file permissions requires internet access."), 0, 34, 396, 42, 9, false);
+            Caption(network, Lang.T("Swarm · Передача между ПК", "Swarm · PC-to-PC transfers"), 0, 0, 396, 32, 14, true);
+            Caption(network, Lang.T("Соединяйте доверенные ПК в одной сети. Для проверки прав и SHA-256 блоков нужен интернет.", "Only pair trusted PCs on the same network. Permissions and SHA-256 block checks require internet access."), 0, 34, 396, 42, 9, false);
             hostTitle = Caption(network, Lang.T("На ПК с закреплённой папкой", "On the PC with pinned files"), 0, 89, 396, 24, 10, true);
             addresses = new SpaceChoice {
                 AccessibleName = Lang.T("Локальный IP-адрес этого ПК", "Local IP address of this PC"), Bounds = new Rectangle(0, 122, 200, 30),

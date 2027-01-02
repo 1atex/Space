@@ -16,6 +16,7 @@ namespace SpaceDrive
         private readonly object gate = new object();
         private readonly Func<string,object,Reply> post;
         private readonly Func<string,string,long,Stream> open;
+        private readonly Action<Entry,long,Stream,byte[],Action<long,long>> resume;
         private readonly Func<IPAddress,IPAddress,bool> direct = Direct;
         private readonly Func<string,IPEndPoint> parse = ParseAddress;
         private readonly OfflineStore offline;
@@ -80,6 +81,7 @@ namespace SpaceDrive
             AccountApi.Validate(server, username);
             this.offline = offline;
             open = offline.OpenPinned;
+            resume = offline.Source.ResumePin;
             post = (op, body) => Post(server, username, password, op, body);
             offline.TryDownload = TryDownload;
         }

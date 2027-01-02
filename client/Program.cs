@@ -16,7 +16,7 @@ using Microsoft.Win32;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("Veldisk")]
 [assembly: AssemblyProduct("Veldisk Drive")]
-[assembly: AssemblyVersion("0.22.0.0")]
+[assembly: AssemblyVersion("0.23.0.0")]
 
 namespace SpaceDrive {
     internal class Profile {

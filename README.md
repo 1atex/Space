@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.22.0 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
+  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.23.0 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
@@ -38,10 +38,20 @@
 Use a Linux server with Docker and Compose 2.24.4+. Point a domain at the host and open TCP ports 80 and 443.
 
 ~~~sh
-curl -fsSL https://github.com/1atex/Space/releases/download/v0.22.0/install.sh | sudo sh
+curl -fsSL https://github.com/1atex/Space/releases/download/v0.23.0/install.sh | sudo sh
 ~~~
 
 Enter the domain, choose a data directory and open the URL printed in your terminal. The one-time code expires after 30 minutes. Set a password, name the cloud, set the folder quota and invite your team. [Proxy, upgrades and backups](#server).
+
+## Delta and Swarm in 0.23.0
+
+**Delta reduces uploads from the Windows drive.** Save a changed file at the same path. For files of at least 8 MiB, the client checks 2 MiB blocks. The server looks for a match at the same offset in the previous version you can access or among blocks already received in this upload. It verifies the full SHA-256 digest before reusing a block. On a miss, the client sends the bytes as usual.
+
+Open **Transfers** to see how much upload data you saved since the drive connected. In a local test, changing one byte in a 64 MiB file required uploading 2 MiB of file data. This excludes request overhead and reads of the original file. Shifting data, repacking or encrypting files can reduce savings. Web uploads and imports still use the previous transfer path.
+
+**Swarm verifies blocks from a trusted PC.** Pin a folder on the first PC and wait for it to finish downloading. Get a code under **Offline and LAN → Local network**. On a second PC on the same network, enter the code and pin that folder. The server must be reachable to check access and supply checksums. Upgrade the portal and both PCs to 0.23.0.
+
+If a peer disconnects while downloading an offline copy, the client retries the current block. It can fetch the rest of the same version over HTTPS from the last verified boundary. Corrupt peer data stays out of the cache. This release supports one peer. Restarting the client restarts an unfinished offline download.
 
 ## Veldisk Delivery in 0.22.0
 
@@ -63,14 +73,14 @@ Downloads support resuming. Each new request requires access. The sender can rev
 - **Disconnect device**. Revoke a single sign-in approved through the browser. Password-based sign-ins require changing the account password.
 - **First group**. In the tray menu, choose “Receive updates in the first group” to opt in to early releases. Installation still waits for open files and transfers.
 
-## Windows app in 0.22.0
+## Windows app in 0.23.0
 
 Choose **Open app** in the tray panel to upload files and folders, invite members, manage workspaces and links, or browse history, trash and backups. Available actions depend on your permissions. **Open drive** still opens File Explorer. To jump to a specific file, right-click it and choose **Veldisk → Open in Veldisk**.
 
 | What you need | What to open |
 | --- | --- |
 | Explorer drive and app window | **Space.exe** from your server’s `/space/` page. The drive requires WinFsp. Builds with the publisher key receive signed updates. |
-| App window only, without installing a driver | **Veldisk.exe** from the [GitHub release](https://github.com/1atex/Space/releases/tag/v0.22.0). Enter your server domain. Update this file manually. You can also run `Space.exe --app drive.example.org`. |
+| App window only, without installing a driver | **Veldisk.exe** from the [GitHub release](https://github.com/1atex/Space/releases/tag/v0.23.0). Enter your server domain. Update this file manually. You can also run `Space.exe --app drive.example.org`. |
 | Phone or browser access | Open `/space/` on your server. The English and Russian setup guide is at `/space/landing.html`. |
 
 The app window requires Microsoft Edge WebView2 Runtime. Sign in the first time you open it and complete two-factor authentication if enabled. Each drive profile has its own session. Window-only mode keeps a separate session on this PC. On a shared computer, sign out before closing the window.
@@ -116,7 +126,7 @@ Only active ordinary shared folders with matching IDs are eligible. Limits are 6
 | Move to another PC | Use **Transfer settings** to export server addresses, usernames, active profile preferences, favorites and offline paths. Choose **Import settings** on the new PC's sign-in screen. Sign in again and confirm. Keep the file private as it contains readable paths and usernames. Passwords, keys and cache data stay on the original PC. |
 | Move a team | As the owner, open **People → Transfer team** in the browser. Import CSV or JSON up to 1 MiB, match existing accounts and review the permission changes. Import adds groups, shared folders and access. Move files, workspaces and user accounts separately. |
 
-In **Members**, search by name or username, see who accepted new invitations and check when a Windows client last confirmed mounting the drive. Mount confirmations require client 0.16.0. Upgrade the portal to 0.22.0 before distributing the new client.
+In **Members**, search by name or username, see who accepted new invitations and check when a Windows client last confirmed mounting the drive. Mount confirmations require client 0.16.0. Upgrade the portal to 0.23.0 before distributing the new client.
 
 ## Manage folders
 
@@ -183,7 +193,7 @@ Eco mode is on by default. For faster first access, right-click the Veldisk tray
 
 **Check your version.** Click the Veldisk tray icon. The bottom of the panel shows the installed version and the time of the last successful check, or explains a delay or error. Choose **Check now** to contact the server immediately.
 
-With a publisher key, the 0.22.0 drive client checks at startup and then hourly. Opening the tray panel triggers another check if at least five minutes have passed since the previous attempt. If a check fails, Veldisk tries again after five minutes.
+With a publisher key, the 0.23.0 drive client checks at startup and then hourly. Opening the tray panel triggers another check if at least five minutes have passed since the previous attempt. If a check fails, Veldisk tries again after five minutes.
 
 | What you see | What to do |
 | --- | --- |
@@ -227,7 +237,7 @@ For the standard Linux Docker Compose installation, run `sudo python3 backup.py 
 ## Connect a Windows PC
 
 1. Open the invitation from your host. Sign up or choose **I already have an account** to add the folder to an existing account.
-2. Get **Space.exe** from `/space/` or the [release](https://github.com/1atex/Space/releases/tag/v0.22.0). Everyone can use the same file. Enter your drive domain. Windows may ask to install WinFsp on first use.
+2. Get **Space.exe** from `/space/` or the [release](https://github.com/1atex/Space/releases/tag/v0.23.0). Everyone can use the same file. Enter your drive domain. Windows may ask to install WinFsp on first use.
 3. Enter the six digits shown by Veldisk on **your own PC** in the browser. Confirm the account name and server. You can revoke a browser-paired device at `/space/connect.html`.
 4. Open **This PC → Veldisk**. Windows assigns the first available letter starting at D. Copy a file into a shared folder. Other members see it after the server finishes publishing it.
 
@@ -325,7 +335,7 @@ Open **Notification center** in the tray to review up to 30 days of alerts or ch
 For a dedicated server, use the command at the top. If Nginx already handles HTTPS, replace the domain and data path below. For Traefik use `--proxy traefik`.
 
 ~~~sh
-curl -fsSL https://github.com/1atex/Space/releases/download/v0.22.0/install.sh | sudo sh -s -- --domain drive.example.org --data /mnt/storage/veldisk --proxy nginx
+curl -fsSL https://github.com/1atex/Space/releases/download/v0.23.0/install.sh | sudo sh -s -- --domain drive.example.org --data /mnt/storage/veldisk --proxy nginx
 ~~~
 
 External mode prints an example for your proxy and leaves existing rules untouched. Forward every path and WebDAV method to `http://127.0.0.1:19843`, preserve Host and allow large uploads. In the default mode Caddy manages the certificate.
@@ -348,7 +358,7 @@ sudo /opt/veldisk/veldisk backup --archive team.tar
 For a **0.20.0 package installation**, preview the plan first. Repeat without `--plan` during your maintenance window once users finish transferring files.
 
 ~~~sh
-curl -fsSL https://github.com/1atex/Space/releases/download/v0.22.0/install.sh | sudo sh -s -- update --plan
+curl -fsSL https://github.com/1atex/Space/releases/download/v0.23.0/install.sh | sudo sh -s -- update --plan
 ~~~
 
 Starting with 0.21.0 the installed CLI checks for the latest stable release.
@@ -369,7 +379,7 @@ Use `client/tests/MeasureIdle.ps1` to sample memory. `TotalWorkingSetMiB` adds t
 Use Windows x64, .NET Framework 4.8, [WinFsp 2.2](https://winfsp.dev/rel/) and Visual Studio Build Tools with MSVC x64 and the Windows SDK. The first release creates the publisher key on the build PC.
 
 ~~~powershell
-.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.22.0 -InitializeKey
+.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.23.0 -InitializeKey
 ~~~
 
 For future releases, omit `-InitializeKey`, keep the same publisher profile and choose a fresh output directory. Copy **Space.exe** and **update.json** from one build into `selfhost/downloads/` on the server. Publish the executable first and the manifest last. Never upload the signing key. The update signature verifies the release for installed clients. Windows Authenticode signing is separate.
