@@ -58,6 +58,42 @@ namespace SpaceDrive {
             using(var pen=new Pen(c,1.65f)) {
                 pen.StartCap=pen.EndCap=LineCap.Round;pen.LineJoin=LineJoin.Round;
                 switch(name) {
+                    case "back":
+                        g.DrawLine(pen,3,10,17,10);
+                        g.DrawLines(pen,new[]{new Point(9,4),new Point(3,10),new Point(9,16)});break;
+                    case "power":
+                        g.DrawArc(pen,3,3,14,14,-53,286);g.DrawLine(pen,10,1,10,9);break;
+                    case "refresh":
+                        g.DrawArc(pen,3,3,14,14,-91,321);
+                        g.DrawLines(pen,new[]{new Point(10,6),new Point(16,6),new Point(16,1)});break;
+                    case "pause":
+                        g.DrawLine(pen,7,3,7,17);g.DrawLine(pen,13,3,13,17);break;
+                    case "trash":
+                        g.DrawLine(pen,2,5,18,5);g.DrawLine(pen,7,2,13,2);
+                        g.DrawLines(pen,new[]{new Point(4,5),new Point(5,18),new Point(15,18),new Point(16,5)});
+                        g.DrawLine(pen,8,9,8,14);g.DrawLine(pen,12,9,12,14);break;
+                    case "star":
+                        g.DrawPolygon(pen,new[]{new Point(10,1),new Point(13,7),new Point(19,8),new Point(14,12),new Point(16,18),
+                            new Point(10,15),new Point(4,18),new Point(6,12),new Point(1,8),new Point(7,7)});break;
+                    case "send":
+                        g.DrawPolygon(pen,new[]{new Point(2,2),new Point(18,10),new Point(2,18),new Point(5,10)});
+                        g.DrawLine(pen,5,10,12,10);break;
+                    case "delivery":
+                        g.DrawRectangle(pen,2,6,16,11);g.DrawLine(pen,2,6,5,2);g.DrawLine(pen,5,2,15,2);
+                        g.DrawLine(pen,15,2,18,6);g.DrawLine(pen,10,2,10,10);break;
+                    case "link":
+                        g.DrawArc(pen,2,6,8,8,85,190);g.DrawArc(pen,10,6,8,8,-95,190);
+                        g.DrawLine(pen,6,10,14,10);break;
+                    case "account":
+                        g.DrawEllipse(pen,6,2,8,8);g.DrawArc(pen,2,12,16,12,180,180);break;
+                    case "lock":
+                        g.DrawRectangle(pen,4,8,12,10);g.DrawArc(pen,6,1,8,12,180,180);g.DrawLine(pen,10,12,10,14);break;
+                    case "network":
+                        g.DrawEllipse(pen,7,1,6,6);g.DrawEllipse(pen,1,13,6,6);g.DrawEllipse(pen,13,13,6,6);
+                        g.DrawLine(pen,4,13,9,7);g.DrawLine(pen,16,13,11,7);g.DrawLine(pen,7,16,13,16);break;
+                    case "eco":
+                        g.DrawBezier(pen,17,2,0,4,1,15,6,16);g.DrawBezier(pen,6,16,14,20,18,11,17,2);
+                        g.DrawLine(pen,2,18,12,9);break;
                     case "people":
                         g.DrawEllipse(pen,4,2,7,7);g.DrawArc(pen,1,12,13,11,181,178);
                         g.DrawArc(pen,11,3,6,6,-65,135);g.DrawArc(pen,10,12,9,10,-80,80);break;

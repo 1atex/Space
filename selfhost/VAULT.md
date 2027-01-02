@@ -37,8 +37,16 @@ python3 vault_worker.py \
 
 The scheduler is external. The interval in seconds estimates the next UTC boundary. Set `--limit` to the repository quota in bytes to show an estimate of compressed data added. This excludes metadata overhead and can differ from actual disk usage after pruning. Update the timestamp of `--verified` only after a successful independent verification, such as a complete `restic check --read-data`. Omit the file until then.
 
+## Time Machine in 0.26.0
+
+Upgrade the portal first. Wait for active jobs to finish, replace the external worker with this release's [vault_worker.py](vault_worker.py), preserve its permissions and arguments, then restart its supervisor. Check that the private queue's status.json advertises `tree: true` and an online repository. Older workers still provide single-file recovery. No snapshot migration is required.
+
+The worker needs Python 3.11+ with sqlite3, private temporary space for its index and a restic wrapper supporting recursive JSON listings and `dump --archive tar`. Reserve twice the selected payload plus 1 GiB in the queue and sufficient destination quota. Each folder job allows 50,000 entries, a 32 MiB manifest and 64 GiB of content. Only plain files and directories are supported.
+
+Compare a test folder and check added, changed and deleted paths. Matching size and modification time do not prove content equality. Recovery always publishes a new folder at the top level of the original share. Members see completed files immediately, even during a pause. Pausing publication can leave staging running. Resume with the same signed-in session before the job expires. If the portal restarts or the job expires, start a new copy and review the earlier partial folder separately.
+
 ## Restore semantics
 
-The portal verifies the active owner's browser session and resolves the original root ID again before publishing a copy through WebDAV. It never writes directly into a user's storage directory. Only active ordinary shared roots appear. Workspace and private areas are excluded. The viewer lists up to 5,000 snapshots and 10,000 direct children per directory. The worker stages one file at a time, up to 64 GiB, and reserves additional disk space for copying. Allow enough space for both the staged file and its destination. Jobs expire after two hours. Portal restarts can invalidate unfinished jobs.
+The portal verifies the active owner's browser session and resolves the original root ID again before publishing a copy through WebDAV. It never writes directly into a user's storage directory. Only active ordinary shared roots appear. Workspace and private areas are excluded. The viewer lists up to 5,000 snapshots and 10,000 direct children per directory. For individual restores the worker stages one file at a time, up to 64 GiB, and reserves additional disk space for copying. Allow enough space for both the staged file and its destination. Jobs expire after two hours. Portal restarts can invalidate unfinished jobs.
 
 Test with a disposable folder first. Restore a file, check its content and confirm that the original remains intact. Revoke access and test with an ordinary member as well. A trusted administrator must perform full server recovery and service failover separately.

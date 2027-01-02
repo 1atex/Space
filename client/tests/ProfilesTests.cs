@@ -114,10 +114,10 @@ namespace SpaceDrive {
                 window.Close();
             }
         }
-        static ActivitySnapshot Read(HttpStatusCode code,byte[] body,ActivitySnapshot latest){
+        static ActivitySnapshot Read(HttpStatusCode code,byte[] body,ActivitySnapshot latest,long length=-1){
             string cursor;bool refresh=false;
             using(var src=new MemoryStream(body)){
-                var result=ChangeFeed.ReadSnapshot(code,src,latest==null?"":latest.Cursor,latest,out cursor,ref refresh);
+                var result=ChangeFeed.ReadSnapshot(code,src,latest==null?"":latest.Cursor,latest,out cursor,ref refresh,length);
                 Check(!refresh&&cursor==result.Cursor,"snapshot");return result;
             }
         }
@@ -138,6 +138,9 @@ namespace SpaceDrive {
             var body=Encoding.UTF8.GetBytes(Program.Json.Serialize(sample));
             var empty=new byte[0];
             var cached=Read(HttpStatusCode.OK,body,null);
+            Check(Read(HttpStatusCode.OK,body,null,body.Length).Items.Length==40,"fixed-length feed");
+            var marked=Encoding.UTF8.GetPreamble().Concat(body).ToArray();
+            Check(Read(HttpStatusCode.OK,marked,null,marked.Length).Cursor==cached.Cursor,"fixed-length UTF-8 preamble");
             Check(cached.Display.Length==40&&cached==Read(HttpStatusCode.NoContent,empty,cached),"204 reuse");
             Check(cached.Display==cached.Items,"redundant idle display copy");
             sample.Active=new[]{new ActivityEntry{Path="/Team/upload.bin",Action="upload",User="anna"}};
@@ -152,10 +155,13 @@ namespace SpaceDrive {
             for(int i=0;i<30;i++)Read(HttpStatusCode.OK,body,cached);
             long normal=domain.MonitoringTotalAllocatedMemorySize-start;
             start=domain.MonitoringTotalAllocatedMemorySize;
+            for(int i=0;i<30;i++)Read(HttpStatusCode.OK,body,cached,body.Length);
+            long sized=domain.MonitoringTotalAllocatedMemorySize-start;
+            start=domain.MonitoringTotalAllocatedMemorySize;
             for(int i=0;i<30;i++)Read(HttpStatusCode.NoContent,empty,cached);
             long quiet=domain.MonitoringTotalAllocatedMemorySize-start;
             Check(quiet<normal,"idle parsing");
-            Console.WriteLine("OK 30 identical replies of 40 events each, cumulative managed allocations in decoder only: "+normal+" bytes with 200, "+quiet+" with 204");
+            Console.WriteLine("OK 30 identical replies of 40 events each, cumulative managed allocations in decoder only: "+normal+" bytes with streamed 200, "+sized+" bytes with fixed-length 200, "+quiet+" with 204");
         }
         static void UpdateTiming(){
             var now=new DateTime(2027,1,1,13,22,0,DateTimeKind.Utc);

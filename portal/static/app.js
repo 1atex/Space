@@ -351,6 +351,7 @@ function rows(opened=openDevices()){
 async function render(snapshot=null){
  DiskSearch.reset()
  DeliveryUI.reset()
+ BackupUI.release()
  const id=++seq
  let hash=location.hash.slice(1)
  if(hash.startsWith('join=')){
@@ -562,7 +563,7 @@ async function action(command){
   if(restoring)return toast(tr('Дождитесь окончания восстановления.'))
   if(SpaceLang.desktop||BackupUI.restoring()){
    const drive=SpaceLang.desktop?notice(tr('Диск в Проводнике останется подключён.'))+notice(tr('Чтобы отключить диск, выберите «Отключить и выйти» в меню Veldisk рядом с часами.')):''
-   modal(tr('Выйти из аккаунта?'),drive+(BackupUI.restoring()?notice(tr('Восстановление файла может прерваться.')):''),
+   modal(tr('Выйти из аккаунта?'),drive+(BackupUI.restoring()?notice(tr('Восстановление может прерваться.')):''),
     logoutLabel,()=>action('logout-confirmed'))
    break
   }

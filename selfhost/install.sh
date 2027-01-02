@@ -3,7 +3,7 @@
 set -eu
 install_veldisk() (
     umask 077
-    version=0.25.0
+    version=0.26.0
     base=https://github.com/1atex/Space/releases/download/v$version
     [ "$(uname -s)" = Linux ] || { echo "A Linux Docker host is required." >&2; exit 1; }
     case "$(uname -m)" in

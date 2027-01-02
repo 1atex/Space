@@ -22,6 +22,7 @@ type backupSnapshot struct {
 	Files int64  `json:"files"`
 }
 type backupStatus struct {
+	Tree        bool             `json:"tree"`
 	Enabled     bool             `json:"enabled"`
 	Primary     bool             `json:"primary"`
 	Online      bool             `json:"online"`
@@ -36,6 +37,7 @@ type backupStatus struct {
 	Snapshots   []backupSnapshot `json:"snapshots"`
 }
 type backupRequest struct {
+	RootID   string `json:"rootId,omitempty"`
 	Job      string `json:"job"`
 	Action   string `json:"action"`
 	Snapshot string `json:"snapshot,omitempty"`
@@ -55,20 +57,29 @@ type backupResult struct {
 }
 type backupResponse struct {
 	backupResult
-	RootID string `json:"rootId"`
-	Size   int64  `json:"size"`
-	SHA256 string `json:"sha256"`
+	Files          int    `json:"files"`
+	Dirs           int    `json:"dirs"`
+	ManifestSHA256 string `json:"manifestSha256"`
+	RootID         string `json:"rootId"`
+	Size           int64  `json:"size"`
+	SHA256         string `json:"sha256"`
 }
 
 var backupMessages = map[string][2]string{
-	"offline":   {"Нет связи с резервным сервером.", "The backup server is offline."},
-	"stale":     {"Данные о копиях устарели.", "Backup status is out of date."},
-	"missing":   {"Снимок или файл не найден.", "Snapshot or file not found."},
-	"busy":      {"Дождитесь завершения текущего задания.", "Wait for the current job to finish."},
-	"too_large": {"Восстановление поддерживает файлы до 64 ГиБ.", "Restore supports files up to 64 GiB."},
-	"too_many":  {"В папке больше 10 000 элементов.", "This folder has more than 10,000 items."},
-	"no_space":  {"Недостаточно места для восстановления.", "Not enough space to restore this file."},
-	"failed":    {"Не удалось выполнить задание резервного копирования.", "The backup operation failed."},
+	"tree_many":        {"Лимит папки — 50 000 элементов, 128 уровней и 32 МиБ описания.", "The limit is 50,000 entries, 128 levels and a 32 MiB manifest."},
+	"tree_invalid":     {"Папка содержит неподдерживаемые имена, ссылки или повреждённые записи.", "The folder contains unsupported names, links or invalid entries."},
+	"tree_conflict":    {"Папка восстановления изменилась. Создайте новую копию.", "The restore folder changed. Start a new copy."},
+	"tree_unsupported": {"Обновите службу резервного копирования для восстановления папок.", "Update the backup service to restore folders."},
+	"tree_quota":       {"Недостаточно места в общей папке для отдельной копии.", "The shared folder has insufficient space for a separate copy."},
+	"tree_large":       {"Объём папки превышает 64 ГиБ.", "The folder exceeds 64 GiB."},
+	"offline":          {"Нет связи с резервным сервером.", "The backup server is offline."},
+	"stale":            {"Данные о копиях устарели.", "Backup status is out of date."},
+	"missing":          {"Снимок или файл не найден.", "Snapshot or file not found."},
+	"busy":             {"Дождитесь завершения текущего задания.", "Wait for the current job to finish."},
+	"too_large":        {"Восстановление поддерживает файлы до 64 ГиБ.", "Restore supports files up to 64 GiB."},
+	"too_many":         {"В папке больше 10 000 элементов.", "This folder has more than 10,000 items."},
+	"no_space":         {"Недостаточно места для восстановления.", "Not enough space to restore this file."},
+	"failed":           {"Не удалось выполнить задание резервного копирования.", "The backup operation failed."},
 }
 
 func backupMessage(r *http.Request, code string) string {
@@ -91,6 +102,7 @@ var snapshotID = regexp.MustCompile("^[a-f0-9]{64}$")
 // own is never authorization to publish a file.
 type backupJob struct {
 	backupRequest
+	tree               *treeWork
 	dir, session, root string
 	expires            time.Time
 	finished           bool // guarded by backupJobs
@@ -192,7 +204,7 @@ func (j *backupJob) submit() error {
 		if other.dir != j.dir || other.finished {
 			continue
 		}
-		if _, err := os.Lstat(other.file(".json")); err == nil {
+		if _, err := os.Lstat(other.file(".json")); err == nil && other.tree == nil {
 			if _, err := os.Lstat(other.file(".data")); os.IsNotExist(err) {
 				other.finished = true
 				continue
@@ -203,7 +215,7 @@ func (j *backupJob) submit() error {
 			same++
 		}
 	}
-	if active >= 8 || j.Action == "save" && same >= 1 || j.Action == "restore" && same >= 2 || len(backupJobs.byID) >= 4096 {
+	if active >= 8 || j.Action == "save" && same >= 1 || (j.Action == "restore" || j.tree != nil) && same >= 2 || len(backupJobs.byID) >= 4096 {
 		return slow
 	}
 	if err := backupWrite(j.file(".req"), j.backupRequest); err != nil {
@@ -297,7 +309,7 @@ func backupsAPI(w http.ResponseWriter, r *http.Request, c credentials, d map[str
 		return problem{503, backupMessage(r, "offline")}
 	}
 	if r.Method == "GET" {
-		if len(query) != 1 || len(query["job"]) != 1 {
+		if len(query["job"]) != 1 || len(query) != 1 && (len(query) != 2 || len(query["page"]) != 1) {
 			return bad
 		}
 		backupJobs.Lock()
@@ -305,6 +317,12 @@ func backupsAPI(w http.ResponseWriter, r *http.Request, c credentials, d map[str
 		backupJobs.Unlock()
 		if j == nil || j.session != sid(r) || j.dir != dir || time.Now().After(j.expires) {
 			return upstreamError(404)
+		}
+		if j.tree != nil {
+			return j.treeStatus(w, r, c, query.Get("page"))
+		}
+		if len(query) != 1 {
+			return bad
 		}
 		result, err := j.result(cfg)
 		if err != nil {
@@ -317,7 +335,7 @@ func backupsAPI(w http.ResponseWriter, r *http.Request, c credentials, d map[str
 	if r.Method != "POST" || len(query) != 0 {
 		return bad
 	}
-	req := backupRequest{token()[:32], field(d, "action"), field(d, "snapshot"), field(d, "path")}
+	req := backupRequest{Job: token()[:32], Action: field(d, "action"), Snapshot: field(d, "snapshot"), Path: field(d, "path")}
 	j := &backupJob{backupRequest: req, session: sid(r), dir: dir, expires: time.Now().Add(backupLifetime)}
 	switch req.Action {
 	case "save":
@@ -327,11 +345,16 @@ func backupsAPI(w http.ResponseWriter, r *http.Request, c credentials, d map[str
 		if limited("backup-save:"+c.u, 2) {
 			return slow
 		}
-	case "list", "restore":
+	case "pause", "resume", "restore-tree":
+		return treeControl(w, r, c, dir, d)
+	case "list", "restore", "tree":
 		if len(d) != 3 || !snapshotID.MatchString(req.Snapshot) || !validBackupPath(req.Path) {
 			return bad
 		}
 		if req.Action == "restore" && !validPath(req.Path, true) {
+			return bad
+		}
+		if req.Action == "tree" && req.Path == "/" {
 			return bad
 		}
 		if req.Path != "/" {
@@ -341,7 +364,18 @@ func backupsAPI(w http.ResponseWriter, r *http.Request, c credentials, d map[str
 			}
 		}
 		found := false
-		for _, s := range currentBackupStatus(dir).Snapshots {
+		status := currentBackupStatus(dir)
+		if req.Action == "tree" {
+			if !status.Tree {
+				return problem{409, backupMessage(r, "tree_unsupported")}
+			}
+			if _, err := j.treeQuota(c); err != nil {
+				return err
+			}
+			j.RootID = j.root
+			j.tree = &treeWork{status: treeResult{State: "queued", Phase: "prepare", Path: j.Path}}
+		}
+		for _, s := range status.Snapshots {
 			if s.ID == req.Snapshot {
 				found = true
 				break
@@ -356,11 +390,18 @@ func backupsAPI(w http.ResponseWriter, r *http.Request, c credentials, d map[str
 	default:
 		return bad
 	}
+	if j.tree != nil {
+		j.tree.mu.Lock()
+		defer j.tree.mu.Unlock()
+	}
 	if err = j.submit(); err != nil {
 		return err
 	}
 	if req.Action == "restore" {
 		go j.awaitFile(r.Clone(context.Background()), c)
+	}
+	if j.tree != nil {
+		j.startTree(r, c)
 	}
 	respond(w, 200, map[string]string{"job": req.Job})
 	return nil

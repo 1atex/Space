@@ -151,11 +151,10 @@ namespace SpaceDrive
             finally { editing = false; }
         }
 
-        void DeliveryMenu(ContextMenuStrip target)
+        void DeliveryMenu(TrayEntry target)
         {
             if (readyJobs.Count == 0 || storage == null) return;
-            var group = new ToolStripMenuItem(Lang.T("Готовность папок", "Folder notifications") + " · " + readyJobs.Count);
-            target.Items.Add(group);
+            var group = target.Add(Lang.T("Готовность папок", "Folder notifications") + " · " + readyJobs.Count, "bell");
             foreach (var item in readyJobs)
             {
                 var job = item;
@@ -166,18 +165,17 @@ namespace SpaceDrive
                     storage.Offline ? Lang.T("Ждём сеть", "Waiting for network") :
                     left <= 0 ? Lang.T("В очереди", "Queued") :
                     ProgressText(job, left, bytes);
-                var folder = new ToolStripMenuItem(MenuPath(Shortcuts.Visible(job.Root, fs.View)) + " · " + state);
-                group.DropDownItems.Add(folder);
+                var folder = group.Add(MenuPath(Shortcuts.Visible(job.Root, fs.View)) + " · " + state,"folder");
                 if (job.Error != null)
                 {
-                    folder.DropDownItems.Add(Lang.T("Что произошло?", "Show details"), null, delegate { MessageBox.Show(job.Error, "Veldisk"); });
-                    folder.DropDownItems.Add(Lang.T("Повторить проверку", "Retry verification"), null, delegate {
+                    folder.Add(Lang.T("Что произошло?", "Show details"), "search", delegate { MessageBox.Show(job.Error, "Veldisk"); });
+                    folder.Add(Lang.T("Повторить проверку", "Retry verification"), "refresh", delegate {
                         job.Error = null;
                         job.RetryAt = DateTime.MinValue;
                     });
                 }
-                folder.DropDownItems.Add(Lang.T("Открыть передачи", "Open transfers"), null, delegate { ShowTransfers(); });
-                folder.DropDownItems.Add(Lang.T("Отменить уведомление", "Cancel notification"), null, delegate {
+                folder.Add(Lang.T("Открыть передачи", "Open transfers"), "updown", delegate { ShowTransfers(); });
+                folder.Add(Lang.T("Отменить уведомление", "Cancel notification"), "close", delegate {
                     if (job.Sending) return;
                     try { File.Delete(job.FileName); readyJobs.Remove(job); }
                     catch (Exception ex) { MessageBox.Show(ex.Message, "Veldisk"); }

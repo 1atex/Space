@@ -47,7 +47,7 @@ namespace SpaceDrive {
             new Thread(Run){Name="Space changes",IsBackground=true}.Start();
         }
         internal static ActivitySnapshot ReadSnapshot(HttpStatusCode status,Stream body,string revision,ActivitySnapshot latest,
-            out string next,ref bool refresh){
+            out string next,ref bool refresh,long length=-1){
             // A 204 acknowledges our current cursor. Never accept it as an
             // initial snapshot or after invalidation. Old servers still send 200.
             if(status==HttpStatusCode.NoContent&&!refresh&&latest!=null&&revision.Length==64&&revision==latest.Cursor){
@@ -55,26 +55,31 @@ namespace SpaceDrive {
             }
             if(status!=HttpStatusCode.OK)throw new InvalidDataException();
             const int max=2<<20;
-            using(var reader=new StreamReader(body,Encoding.UTF8)){
+            string raw;
+            if(length>0 && length<=65536){
+                // Small events already have a byte count. Avoid a second UTF-16 copy.
+                raw=AccountApi.ReadUtf8(body,length,65536,"Invalid event length");
+                if(raw.Length>0 && raw[0]=='\uFEFF')raw=raw.Substring(1);
+            }else using(var reader=new StreamReader(body,Encoding.UTF8)){
                 var text=new StringBuilder();var chunk=new char[2048];int n;
                 while((n=reader.Read(chunk,0,chunk.Length))>0){
                     if(text.Length+n>max)throw new InvalidDataException();
                     text.Append(chunk,0,n);
                 }
-                var raw=text.ToString();
-                var j=new JavaScriptSerializer{MaxJsonLength=max,RecursionLimit=10};
-                if(raw.StartsWith("{\"revision\":\"",StringComparison.Ordinal)){
-                    next=j.Deserialize<System.Collections.Generic.Dictionary<string,string>>(raw)["revision"];
-                    if(next.Length!=64||next.Any(ch=>!Uri.IsHexDigit(ch)))throw new InvalidDataException();
-                    if(revision!=""&&revision!=next)refresh=true;
-                    return null;
-                }
-                var snap=j.Deserialize<ActivitySnapshot>(raw);
-                snap.Prepare();next=snap.Cursor;
-                if(next.Any(ch=>!Uri.IsHexDigit(ch)))throw new InvalidDataException();
-                if(latest!=null&&latest.Policy!=snap.Policy)refresh=true;
-                return snap;
+                raw=text.ToString();
             }
+            var j=new JavaScriptSerializer{MaxJsonLength=max,RecursionLimit=10};
+            if(raw.StartsWith("{\"revision\":\"",StringComparison.Ordinal)){
+                next=j.Deserialize<System.Collections.Generic.Dictionary<string,string>>(raw)["revision"];
+                if(next.Length!=64||next.Any(ch=>!Uri.IsHexDigit(ch)))throw new InvalidDataException();
+                if(revision!=""&&revision!=next)refresh=true;
+                return null;
+            }
+            var snap=j.Deserialize<ActivitySnapshot>(raw);
+            snap.Prepare();next=snap.Cursor;
+            if(next.Any(ch=>!Uri.IsHexDigit(ch)))throw new InvalidDataException();
+            if(latest!=null&&latest.Policy!=snap.Policy)refresh=true;
+            return snap;
         }
         void Run(){
             string revision="";
@@ -103,7 +108,7 @@ namespace SpaceDrive {
                         using(var response=(HttpWebResponse)req.GetResponse()){
                             ecoPoll=null;
                             var body=response.StatusCode==HttpStatusCode.NoContent?null:response.GetResponseStream();
-                            snap=ReadSnapshot(response.StatusCode,body,revision,Latest,out next,ref refresh);
+                            snap=ReadSnapshot(response.StatusCode,body,revision,Latest,out next,ref refresh,response.ContentLength);
                         }
                         if(stopping)break;
                         if(storage.Offline)refresh=true;

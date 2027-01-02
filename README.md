@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.25.0 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
+  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.26.0 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
@@ -38,12 +38,32 @@
 Use a Linux server with Docker and Compose 2.24.4+. Point a domain at the host and open TCP ports 80 and 443.
 
 ~~~sh
-curl -fsSL https://github.com/1atex/Space/releases/download/v0.25.0/install.sh | sudo sh
+curl -fsSL https://github.com/1atex/Space/releases/download/v0.26.0/install.sh | sudo sh
 ~~~
 
 Enter the domain, choose a data directory and open the URL printed in your terminal. The one-time code expires after 30 minutes. Set a password, name the cloud, set the folder quota and invite your team. [Proxy, upgrades and backups](#server).
 
-## AutoSwarm in 0.25.0
+## Veldisk Time Machine in 0.26.0
+
+To recover yesterday’s project and keep today's edits, open **Time Machine** from the Windows tray as the owner, or choose **Backups** in the app or browser.
+
+1. Choose the day and snapshot time. Open a folder and select **Compare with drive**. Changes are relative to the snapshot. The comparison uses paths, types, sizes and modification times, so matching metadata cannot guarantee identical content.
+2. Check the file count, available space and destination. Choose **Restore folder → Create separate copy** to recover the entire selected folder, including empty directories.
+3. Open the new folder at the top level of the original share. Current files stay in place. **Everyone with access to that share can see each file as it arrives.** Pause and resume within the same session. If the job expires after two hours or the portal restarts, start again. Completed files remain available.
+
+![Comparing a sample project with a snapshot](assets/readme/time-machine-en.png)
+
+Only active ordinary shares with a matching ID are eligible. Limits per folder restore are 50,000 entries, a 32 MiB manifest and 64 GiB of data. Self-hosters must [connect or update the external restic worker](selfhost/VAULT.md). The default install leaves it disabled. Older workers still support single files.
+
+### A shorter tray menu
+
+Right-click Veldisk or open the controls on its panel. Open the drive or app directly, or search across sections with **Ctrl+F**. Use the arrow keys and **Enter** to select a command and **Esc** to go back. **Settings and network** includes Eco mode and language. Time Machine appears for the owner.
+
+![Windows tray menu for the owner](assets/readme/tray-menu-en.png)
+
+The menu releases its controls on close. The Windows activity feed reads small fixed-length responses directly, avoiding an extra text buffer. Folder recovery runs on the server and uses a temporary SQLite index and paginated results.
+
+## AutoSwarm
 
 Pin a shared folder on a few PCs. The next person can fetch it from those PCs without entering pairing codes. Veldisk downloads any missing blocks from the server over HTTPS.
 
@@ -52,7 +72,7 @@ Pin a shared folder on a few PCs. The next person can fetch it from those PCs wi
 3. **On the receiving PC**, enable AutoSwarm and leave all folders unchecked to download only. Pin the folder. **Transfers → AutoSwarm** shows the amount of pinned data received from peers and the server during the current mount.
 4. Owners can block automatic transfers for all PCs of a member. Drive permissions and manual pairing are managed separately.
 
-Use portal and Windows client 0.25.0 on a directly connected private or domain IPv4 subnet with the same outbound address as seen by the portal. AutoSwarm stops on Windows public networks. No extra public server port is required. When enabled, clients refresh discovery every 45 seconds and reconnect after a restart. Each new block requires the portal to authorize both users. Previously downloaded files stay with their recipients.
+Use portal and Windows client 0.26.0 on a directly connected private or domain IPv4 subnet with the same outbound address as seen by the portal. AutoSwarm stops on Windows public networks. No extra public server port is required. When enabled, clients refresh discovery every 45 seconds and reconnect after a restart. Each new block requires the portal to authorize both users. Previously downloaded files stay with their recipients.
 
 The portal offers up to eight sources. The client ranks them by recent throughput and current load, uses up to four at once and reuses TLS connections during the transfer. Disabling AutoSwarm stops its background timer.
 
@@ -70,7 +90,7 @@ Use **Sign out everywhere** in the account menu to sign out in the app and brows
 
 If several PCs already have a copy of a folder, a new member can download it from multiple sources. Veldisk remembers up to eight trusted PCs on one local network. When you pin a file, up to four sources send different 2 MiB blocks in parallel. Another source can take over a missing block if a PC disconnects. The client fetches remaining gaps from the server over HTTPS.
 
-1. Update the portal and Windows clients to 0.25.0. On each source PC, pin the shared folder and let the download finish.
+1. Update the portal and Windows clients to 0.26.0. On each source PC, pin the shared folder and let the download finish.
 2. Open **Offline and LAN → Local network** in the tray panel. Select the local address and choose **Get code**. The single-use code expires after 10 minutes.
 3. On the receiving PC, enter the code in the same section and choose **Add PC**. Repeat for other sources, then pin the folder on the receiving PC. The list shows how much data each source has sent.
 
@@ -106,14 +126,14 @@ Downloads support resuming. Each new request requires access. The sender can rev
 - **Disconnect device**. Revoke a single sign-in approved through the browser. Password-based sign-ins require changing the account password.
 - **First group**. In the tray menu, choose “Receive updates in the first group” to opt in to early releases. Installation still waits for open files and transfers.
 
-## Windows app in 0.25.0
+## Windows app in 0.26.0
 
 Choose **Open app** in the tray panel to upload files and folders, invite members, manage workspaces and links, or browse history, trash and backups. Available actions depend on your permissions. **Open drive** still opens File Explorer. To jump to a specific file, right-click it and choose **Veldisk → Open in Veldisk**.
 
 | What you need | What to open |
 | --- | --- |
 | Explorer drive and app window | **Space.exe** from your server’s `/space/` page. The drive requires WinFsp. Builds with the publisher key receive signed updates. |
-| App window only, without installing a driver | **Veldisk.exe** from the [GitHub release](https://github.com/1atex/Space/releases/tag/v0.25.0). Enter your server domain. Update this file manually. You can also run `Space.exe --app drive.example.org`. |
+| App window only, without installing a driver | **Veldisk.exe** from the [GitHub release](https://github.com/1atex/Space/releases/tag/v0.26.0). Enter your server domain. Update this file manually. You can also run `Space.exe --app drive.example.org`. |
 | Phone or browser access | Open `/space/` on your server. The English and Russian setup guide is at `/space/landing.html`. |
 
 The app window requires Microsoft Edge WebView2 Runtime. Sign in the first time you open it and complete two-factor authentication if enabled. Each drive profile has its own session. Window-only mode keeps a separate session on this PC. On a shared computer, sign out before closing the window.
@@ -122,11 +142,11 @@ The app window requires Microsoft Edge WebView2 Runtime. Sign in the first time 
 
 Restore the window to return to the same section and folder. Veldisk rechecks access, loads the current data and restores the view, sort order and scroll position where possible. If 12 hours have passed since unloading or you switched accounts, the window opens **My drive**. If your session has expired, sign in again. Closing the window releases WebView2 immediately. The mounted drive and tray icon keep working.
 
-## Server backups in 0.17.0
+## Server backups
 
 Space is now **Veldisk**. Keep your existing drive letter, profile and links. The launcher retains the name **Space.exe** for compatibility with the updater.
 
-As the owner, open **Server backups** from the Windows tray or **Backups** in the app or browser. Check server availability, the latest snapshot, data verification and the next scheduled run. Storage use is estimated from compressed bytes added. Status refreshes about every five minutes.
+As the owner, open **Time Machine** from the Windows tray or **Backups** in the app or browser. Check server availability, the latest snapshot, data verification and the next scheduled run. Storage use is estimated from compressed bytes added. Status refreshes about every five minutes.
 
 1. Choose a day and snapshot time. Browse a shared folder. The view flags missing entries and differences in size, type or modification time. Matching metadata cannot prove identical contents.
 2. Choose **Restore** on a file and confirm who will see it. A new copy appears at the top level of the original shared folder. Everyone with access can see it. The current file stays in place.
@@ -159,7 +179,7 @@ Only active ordinary shared folders with matching IDs are eligible. Limits are 6
 | Move to another PC | Use **Transfer settings** to export server addresses, usernames, active profile preferences, favorites and offline paths. Choose **Import settings** on the new PC's sign-in screen. Sign in again and confirm. Keep the file private as it contains readable paths and usernames. Passwords, keys and cache data stay on the original PC. |
 | Move a team | As the owner, open **People → Transfer team** in the browser. Import CSV or JSON up to 1 MiB, match existing accounts and review the permission changes. Import adds groups, shared folders and access. Move files, workspaces and user accounts separately. |
 
-In **Members**, search by name or username, see who accepted new invitations and check when a Windows client last confirmed mounting the drive. Mount confirmations require client 0.16.0. Upgrade the portal to 0.25.0 before distributing the new client.
+In **Members**, search by name or username, see who accepted new invitations and check when a Windows client last confirmed mounting the drive. Mount confirmations require client 0.16.0. Upgrade the portal to 0.26.0 before distributing the new client.
 
 ## Manage folders
 
@@ -208,7 +228,7 @@ The Windows tray panel opens in the center of the work area on the monitor under
 
 The Windows app and web portal use a dark Fluent 2 theme. On Windows 11 22H2 or later, Veldisk requests Mica for the native window frame. The tray panel stays opaque. The blue button highlights the primary action. After copying files, open **Transfers** in the tray panel to check what has reached the server.
 
-The Windows app and website support English and Russian. On first use, Russian system or browser settings select Russian. Other languages default to English. Choose **Language** in the tray or use the language button on the website. Each device and browser saves its own preference. Reopen existing windows to apply changes. Virtual workspace labels change on the next mount to keep open paths valid. File and folder names stay as entered.
+The Windows app and website support English and Russian. On first use, Russian system or browser settings select Russian. Other languages default to English. Choose **Settings and network → Language / Язык** in the tray or use the language button on the website. Each device and browser saves its own preference. Reopen existing windows to apply changes. Virtual workspace labels change on the next mount to keep open paths valid. File and folder names stay as entered.
 
 ## Eco mode
 
@@ -226,7 +246,7 @@ Eco mode is on by default. For faster first access, right-click the Veldisk tray
 
 **Check your version.** Click the Veldisk tray icon. The bottom of the panel shows the installed version and the time of the last successful check, or explains a delay or error. Choose **Check now** to contact the server immediately.
 
-With a publisher key, the 0.25.0 drive client checks at startup and then hourly. Opening the tray panel triggers another check if at least five minutes have passed since the previous attempt. If a check fails, Veldisk tries again after five minutes.
+With a publisher key, the 0.26.0 drive client checks at startup and then hourly. Opening the tray panel triggers another check if at least five minutes have passed since the previous attempt. If a check fails, Veldisk tries again after five minutes.
 
 | What you see | What to do |
 | --- | --- |
@@ -270,7 +290,7 @@ For the standard Linux Docker Compose installation, run `sudo python3 backup.py 
 ## Connect a Windows PC
 
 1. Open the invitation from your host. Sign up or choose **I already have an account** to add the folder to an existing account.
-2. Get **Space.exe** from `/space/` or the [release](https://github.com/1atex/Space/releases/tag/v0.25.0). Everyone can use the same file. Enter your drive domain. Windows may ask to install WinFsp on first use.
+2. Get **Space.exe** from `/space/` or the [release](https://github.com/1atex/Space/releases/tag/v0.26.0). Everyone can use the same file. Enter your drive domain. Windows may ask to install WinFsp on first use.
 3. Enter the six digits shown by Veldisk on **your own PC** in the browser. Confirm the account name and server. You can revoke a browser-paired device at `/space/connect.html`.
 4. Open **This PC → Veldisk**. Windows assigns the first available letter starting at D. Copy a file into a shared folder. Other members see it after the server finishes publishing it.
 
@@ -368,7 +388,7 @@ Open **Notification center** in the tray to review up to 30 days of alerts or ch
 For a dedicated server, use the command at the top. If Nginx already handles HTTPS, replace the domain and data path below. For Traefik use `--proxy traefik`.
 
 ~~~sh
-curl -fsSL https://github.com/1atex/Space/releases/download/v0.25.0/install.sh | sudo sh -s -- --domain drive.example.org --data /mnt/storage/veldisk --proxy nginx
+curl -fsSL https://github.com/1atex/Space/releases/download/v0.26.0/install.sh | sudo sh -s -- --domain drive.example.org --data /mnt/storage/veldisk --proxy nginx
 ~~~
 
 External mode prints an example for your proxy and leaves existing rules untouched. Forward every path and WebDAV method to `http://127.0.0.1:19843`, preserve Host and allow large uploads. In the default mode Caddy manages the certificate.
@@ -391,7 +411,7 @@ sudo /opt/veldisk/veldisk backup --archive team.tar
 For a **0.20.0 package installation**, preview the plan first. Repeat without `--plan` during your maintenance window once users finish transferring files.
 
 ~~~sh
-curl -fsSL https://github.com/1atex/Space/releases/download/v0.25.0/install.sh | sudo sh -s -- update --plan
+curl -fsSL https://github.com/1atex/Space/releases/download/v0.26.0/install.sh | sudo sh -s -- update --plan
 ~~~
 
 Starting with 0.21.0 the installed CLI checks for the latest stable release.
@@ -412,7 +432,7 @@ Use `client/tests/MeasureIdle.ps1` to sample memory. `TotalWorkingSetMiB` adds t
 Use Windows x64, .NET Framework 4.8, [WinFsp 2.2](https://winfsp.dev/rel/) and Visual Studio Build Tools with MSVC x64 and the Windows SDK. The first release creates the publisher key on the build PC.
 
 ~~~powershell
-.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.25.0 -InitializeKey
+.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.26.0 -InitializeKey
 ~~~
 
 For future releases, omit `-InitializeKey`, keep the same publisher profile and choose a fresh output directory. Copy **Space.exe** and **update.json** from one build into `selfhost/downloads/` on the server. Publish the executable first and the manifest last. Never upload the signing key. The update signature verifies the release for installed clients. Windows Authenticode signing is separate.

@@ -373,8 +373,7 @@ namespace SpaceDrive {
     // Only the notification icon and message loop live for the lifetime of the mount.
     internal sealed partial class Dashboard:ApplicationContext {
         Profile p; Storage storage; SpaceFs fs; FileSystemHost host;
-        NotifyIcon tray; ContextMenuStrip menu;
-        ToolStripMenuItem passwords;
+        NotifyIcon tray; TrayMenu menu;
         DrivePanel panel; Transfers transfers;
         ChangeFeed feed;
         OfflineStore offline;
@@ -443,73 +442,99 @@ namespace SpaceDrive {
             if(storage==null)return;
             try{storage.Paused=!storage.Paused;}catch(Exception e){Note(Lang.T("Передачи", "Transfers"),e.Message);}
         }
-        void ShowOptions(){
+        void ShowOptions(bool fromPanel=false){
             WakeEco();
-            if(menu!=null)menu.Dispose();
-            menu=Artwork.Menu();
-            menu.Items.Add(Lang.T("Открыть приложение", "Open app"),null,delegate{Go("files");});
-            menu.Items.Add(Lang.T("Открыть диск", "Open drive"),null,delegate{Explore();});
-            menu.Items.Add(Lang.T("Управление папками", "Manage folders"),null,delegate{Go("shared-manage");});
-            menu.Items.Add(Lang.T("Veldisk Drop · Отправить файл", "Veldisk Drop · Send file"),null,delegate{ShowSend(null);}).Enabled=host!=null;
-            menu.Items.Add(Lang.T("Центр уведомлений", "Notification center"),null,delegate{ShowInbox();}).Enabled=host!=null;
-            menu.Items.Add(Lang.T("Значки статуса в Проводнике", "File status icons in Explorer"),null,delegate{OverlaySetup.Choose();});
-            AddFavoriteMenu(menu);
-            menu.Items.Add("Veldisk Delivery",null,delegate{Go("delivery");});
-            DeliveryMenu(menu);
-            menu.Items.Add(Lang.T("Поиск по диску", "Search drive"),null,delegate{SearchDisk();}).Enabled=host!=null&&!storage.Offline;
-            menu.Items.Add(Lang.T("Передачи", "Transfers"),null,delegate{ShowTransfers();});
-            menu.Items.Add(MigrationPanel.Title,null,delegate{ShowMigration();}).Enabled=host!=null;
-            if(p.owner)menu.Items.Add(MigrationPanel.BackupTitle,null,delegate{ShowServerBackups();});
-            menu.Items.Add(Lang.T("Скорость и кеш", "Speed and cache"),null,delegate{ShowLimits();});
-            menu.Items.Add(Lang.T("Кеш на диске", "Disk cache"),null,delegate{CacheSettings();}).Enabled=host!=null;
-            menu.Items.Add(Lang.T("Офлайн и локальная сеть", "Offline and local network"),null,delegate{ShowOffline();}).Enabled=host!=null;
-            AddEcoOption();
-            AddLanguageOption();
+            if(exiting||editing)return;
+            if(menu!=null&&!menu.IsDisposed)menu.Close();
+            Rectangle? anchor=fromPanel && panel!=null && panel.Visible ? (Rectangle?)panel.Bounds : null;
+            var launcher=new TrayMenu(TrayCommands(Updater.ForServer(p.server)),Cursor.Position,anchor);
+            menu=launcher;
+            launcher.FormClosed+=delegate{if(menu==launcher)menu=null;};
+            launcher.Show();
+            launcher.Activate();
+        }
+
+        TrayEntry TrayCommands(bool updatesAvailable){
+            var root=new TrayEntry("Veldisk","app");
+            bool mounted=host!=null && storage!=null;
+            root.Add(Lang.T("Открыть диск","Open drive"),"folder",Explore);
+            root.Add(Lang.T("Открыть приложение","Open app"),"app",delegate{Go("files");});
+            root.Add(Lang.T("Передачи","Transfers"),"updown",ShowTransfers);
             if(storage!=null&&(storage.Busy||storage.Paused))
-                menu.Items.Add(storage.Paused?Lang.T("Продолжить отправку", "Resume uploads"):Lang.T("Приостановить отправку", "Pause uploads"),null,delegate{Pause();});
-            menu.Items.Add(Lang.T("Пространства", "Workspaces"),null,delegate{Go("spaces");});
-            menu.Items.Add(Lang.T("Ссылки", "Links"),null,delegate{Go("links");});
-            menu.Items.Add(Lang.T("Открыть в браузере", "Open in browser"),null,delegate{Web("files");});
+                root.Add(storage.Paused?Lang.T("Продолжить отправку","Resume uploads"):Lang.T("Приостановить отправку","Pause uploads"),"pause",Pause);
+            if(p.owner)root.Add("Time Machine","history",ShowServerBackups).Keywords="резервные копии сервера восстановить снимок restore backups snapshot";
+            var files=root.Add(Lang.T("Файлы и папки","Files and folders"),"folder");
+            files.Add(Lang.T("Поиск по диску","Search drive"),"search",SearchDisk).Enabled=mounted&&!storage.Offline;
+            files.Add(Lang.T("Создать общую папку","Create shared folder"),"new",delegate{Go("shared-create");});
+            files.Add(Lang.T("Управление папками","Manage folders"),"folder",delegate{Go("shared-manage");});
+            AddFavoriteMenu(files);
+            files.Add(Lang.T("Пространства","Workspaces"),"app",delegate{Go("spaces");});
             if(p.owner){
-                menu.Items.Add(Lang.T("Корзина", "Trash"),null,delegate{Go("trash");});
-                menu.Items.Add(Lang.T("История изменений", "File history"),null,delegate{Go("history");});
+                files.Add(Lang.T("История изменений","File history"),"history",delegate{Go("history");});
+                files.Add(Lang.T("Корзина","Trash"),"trash",delegate{Go("trash");});
             }
-            menu.Items.Add(Lang.T("Создать общую папку", "Create shared folder"),null,delegate{Go("shared-create");});
-            menu.Items.Add(Lang.T("Пригласить", "Invite"),null,delegate{Invite();}).Enabled=host!=null;
-            menu.Items.Add(Lang.T("Уведомления по папкам", "Folder alerts"),null,delegate{Alerts();}).Enabled=host!=null;
-            if(p.owner)menu.Items.Add(Lang.T("Участники диска", "Drive members"),null,delegate{Go("people");});
-            menu.Items.Add(Lang.T("Обновить папки", "Refresh folders"),null,delegate{
+            files.Add(Lang.T("Обновить папки","Refresh folders"),"refresh",delegate{
                 if(storage!=null)storage.Refresh();
                 if(feed!=null)feed.RefreshNow();
                 retry=DateTime.MinValue;
             });
-            menu.Items.Add(new ToolStripSeparator());
-            var auto=new ToolStripMenuItem(Lang.T("Подключать при входе", "Connect at sign-in")){Checked=Program.Automatic(),CheckOnClick=true};
-            auto.Click+=delegate{Program.Auto(auto.Checked);};menu.Items.Add(auto);
+
+            var share=root.Add(Lang.T("Поделиться и пригласить","Sharing and invites"),"people");
+            share.Add(Lang.T("Пригласить","Invite"),"invite",Invite).Enabled=mounted;
+            share.Add(Lang.T("Veldisk Drop · Отправить файл","Veldisk Drop · Send file"),"send",delegate{ShowSend(null);}).Enabled=mounted;
+            share.Add("Veldisk Delivery","delivery",delegate{Go("delivery");});
+            share.Add(Lang.T("Ссылки","Links"),"link",delegate{Go("links");});
+            if(p.owner)share.Add(Lang.T("Участники диска","Drive members"),"people",delegate{Go("people");});
+            share.Add(Lang.T("Открыть в браузере","Open in browser"),"browser",delegate{Web("files");});
+
+            var alerts=root.Add(Lang.T("Уведомления","Notifications"),"bell");
+            alerts.Add(Lang.T("Центр уведомлений","Notification center"),"bell",ShowInbox).Enabled=mounted;
+            alerts.Add(Lang.T("Уведомления по папкам","Folder alerts"),"folder",Alerts).Enabled=mounted;
+            alerts.Add(Lang.T("Подписки на файлы","File alerts"),"star",delegate{ShowWatches(null,true);}).Enabled=mounted&&shortcuts!=null;
+            DeliveryMenu(alerts);
+
+            var settings=root.Add(Lang.T("Настройки и сеть","Settings and network"),"settings");
+            settings.Add(Lang.T("Офлайн и локальная сеть","Offline and local network"),"offline",delegate{ShowOffline();}).Enabled=mounted;
+            settings.Add("AutoSwarm","network",ShowAutoSwarm).Enabled=mounted&&lan!=null&&offline!=null;
+            settings.Add(Lang.T("Скорость и кеш","Speed and cache"),"updown",ShowLimits);
+            settings.Add(Lang.T("Кеш на диске","Disk cache"),"drive",CacheSettings).Enabled=mounted;
+            AddEcoOption(settings);
+            settings.Add(Lang.T("Значки статуса в Проводнике","File status icons in Explorer"),"folder",OverlaySetup.Choose);
+            bool automatic=Program.Automatic();
+            settings.Add(Lang.T("Подключать при входе","Connect at sign-in"),"app",delegate{Program.Auto(!automatic);}).Mark=automatic;
+            AddLanguageOption(settings);
+            if(updatesAvailable)
+                settings.Add(Lang.T("Первая группа обновлений","Early update group"),"refresh",TogglePilot).Mark=Updater.Pilot;
+
+            var account=root.Add(Lang.T("Аккаунт и сервер","Account and server"),"account");
+            account.Add(Lang.T("Серверы и аккаунты","Servers and accounts"),"drive",Profiles);
+            account.Add(MigrationPanel.Title,"updown",ShowMigration).Enabled=mounted;
+            account.Add(Lang.T("Войти заново на этом ПК","Sign in again on this PC"),"account",Login);
             if(!BrowserLogin.IsDevice(p)){
-                passwords=new ToolStripMenuItem(Lang.T("Пароли", "Passwords"));menu.Items.Add(passwords);
-                passwords.DropDownOpening+=delegate{LoadPasswords();};
-                AddPassword(Lang.T("Мой пароль", "My password"),p.secret);
+                var passwords=account.Add(Lang.T("Пароли","Passwords"),"lock");
+                passwords.Populate=delegate{LoadPasswords(passwords);};
             }
-            menu.Items.Add((Updater.ForServer(p.server)?Lang.T("Проверить обновления · ", "Check for updates · "):Lang.T("Обновления вручную · ", "Manual updates · "))+Installation.Version,null,delegate{StartCheck(true);});
-            if(Updater.ForServer(p.server)){
-                var pilot=new ToolStripMenuItem(Lang.T("Получать обновления в первой группе","Receive updates in the first group")) { Checked=Updater.Pilot };
-                pilot.Click+=delegate{
-                    try {
-                        if(Updater.Pilot)File.Delete(Updater.PilotFile);
-                        else File.WriteAllBytes(Updater.PilotFile,new byte[0]);
-                        StartCheck(false);
-                    } catch(Exception ex) {
-                        if(!(ex is IOException||ex is UnauthorizedAccessException))throw;
-                        Note("Veldisk",Lang.T("Не удалось сохранить выбор группы.","Could not save your update group."));
-                    }
-                };
-                menu.Items.Add(pilot);
+            root.Add(updatesAvailable?Lang.T("Проверить обновления","Check for updates"):Lang.T("Обновления вручную","Manual updates"),"refresh",delegate{StartCheck(true);});
+            root.Add(Lang.T("Отключить и выйти","Disconnect and exit"),"power",ExitDrive);
+            return root;
+        }
+
+        void ShowAutoSwarm(){
+            if(editing||exiting||lan==null||offline==null)return;
+            editing=true;
+            try{using(var dialog=new AutoSwarmPanel(lan,offline))dialog.ShowDialog();}
+            finally{editing=false;}
+        }
+
+        void TogglePilot(){
+            try {
+                if(Updater.Pilot)File.Delete(Updater.PilotFile);
+                else File.WriteAllBytes(Updater.PilotFile,new byte[0]);
+                StartCheck(false);
+            } catch(Exception ex) {
+                if(!(ex is IOException||ex is UnauthorizedAccessException))throw;
+                Note("Veldisk",Lang.T("Не удалось сохранить выбор группы.","Could not save your update group."));
             }
-            menu.Items.Add(Lang.T("Серверы и аккаунты", "Servers and accounts"),null,delegate{Profiles();});
-            menu.Items.Add(Lang.T("Войти заново на этом ПК", "Sign in again on this PC"),null,delegate{Login();});
-            menu.Items.Add(Lang.T("Отключить и выйти", "Disconnect and exit"),null,delegate{ExitDrive();});
-            menu.Show(Cursor.Position);
         }
         protected override void Dispose(bool disposing){
             if(disposing){
@@ -521,9 +546,8 @@ namespace SpaceDrive {
             }
             base.Dispose(disposing);
         }
-        void LoadPasswords(){
-            passwords.DropDownItems.Clear();
-            AddPassword(Lang.T("Мой пароль", "My password"),p.secret);
+        void LoadPasswords(TrayEntry passwords){
+            AddPassword(passwords,Lang.T("Мой пароль", "My password"),p.secret);
             if(!p.owner||!String.Equals(p.server,Updater.Publisher,StringComparison.OrdinalIgnoreCase))return;
             string access=Path.Combine(Program.Root,"access.json");
             if(!File.Exists(access))return;
@@ -531,11 +555,11 @@ namespace SpaceDrive {
                 var old=Program.Json.Deserialize<Dictionary<string,string>>(File.ReadAllText(access));
                 if(old!=null)foreach(var item in old)
                     if(!String.Equals(item.Key,p.username,StringComparison.OrdinalIgnoreCase))
-                        AddPassword(Lang.T("Начальный пароль · ", "Initial password · ")+item.Key.Replace("&","&&"),item.Value);
+                        AddPassword(passwords,Lang.T("Начальный пароль · ", "Initial password · ")+item.Key,item.Value);
             } catch {Note(Lang.T("Пароли", "Passwords"),Lang.T("Не удалось прочитать локальный архив.", "Could not read the local archive."));}
         }
-        void AddPassword(string name,string blob){
-            passwords.DropDownItems.Add(name,null,delegate{
+        void AddPassword(TrayEntry passwords,string name,string blob){
+            passwords.Add(name,"lock",delegate{
                 try {Clipboard.SetText(Program.Reveal(blob));Note(Lang.T("Пароль скопирован", "Password copied"),Lang.T("После использования очистите буфер обмена.", "Clear the clipboard after use."));}
                 catch{MessageBox.Show(Lang.T("Не удалось скопировать пароль.", "Could not copy the password."),"Veldisk");}
             });
@@ -569,7 +593,7 @@ namespace SpaceDrive {
                 window.Search.Click+=delegate{SearchDisk();};
                 window.Locate+=Locate;
                 window.UpdateLink.LinkClicked+=delegate{StartCheck(true);};
-                window.Options.Click+=delegate{ShowOptions();};
+                window.Options.Click+=delegate{ShowOptions(true);};
                 window.OfflineButton.Click+=delegate{ShowOffline();};
                 window.Explorer.Click+=delegate{Explore();};
                 window.OpenApp.Click+=delegate{Go("files");};
@@ -667,7 +691,7 @@ namespace SpaceDrive {
         void Tick(){
             if(exiting)return;
             TransferLimits.Refresh();
-            if(menu!=null&&!menu.Visible&&!editing){menu.Dispose();menu=null;passwords=null;}
+            if(menu!=null&&!menu.Visible&&!editing){menu.Dispose();menu=null;}
             if(Updater.RollbackRequested && !MovingFiles && !starting && !editing && (fs==null||fs.ReserveUpdate())){
                 exiting=true;ExitThread();return;
             }

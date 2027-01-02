@@ -26,31 +26,24 @@ namespace SpaceDrive {
         static string MenuPath(string label){
             if(label==null)return Lang.T("Папка без доступа", "Folder access denied");
             if(label.Length>58)label=label.Substring(0,20)+"…"+label.Substring(label.Length-34);
-            return label.Replace("&","&&");
+            return label;
         }
-        void AddFavoriteMenu(ContextMenuStrip target){
-            bool enabled=host!=null&&fs!=null&&shortcuts!=null;
-            var favorites=new ToolStripMenuItem(Lang.T("Избранное", "Favorites")){Enabled=enabled};
-            target.Items.Add(favorites);
-            if(enabled){
-                var remove=new ToolStripMenuItem(Lang.T("Убрать из избранного", "Remove from favorites"));
-                foreach(var path in shortcuts.Favorites){
-                    var key=path;
-                    var name=Shortcuts.Visible(key,fs.View);
-                    if(name!=null)
-                        favorites.DropDownItems.Add(MenuPath(name),null,delegate{OpenFavorite(key);}).ToolTipText=name;
-                    remove.DropDownItems.Add(MenuPath(name),null,delegate{
-                        if(fs!=null&&IsFavorite(key))ToggleFavorite(key);
-                    });
-                }
-                if(favorites.DropDownItems.Count==0)
-                    favorites.DropDownItems.Add(Lang.T("ПКМ по папке → Veldisk → В избранное", "Right-click a folder → Veldisk → Add to favorites")).Enabled=false;
-                if(remove.DropDownItems.Count>0){
-                    favorites.DropDownItems.Add(new ToolStripSeparator());
-                    favorites.DropDownItems.Add(remove);
-                }else remove.Dispose();
+        void AddFavoriteMenu(TrayEntry target){
+            var favorites=target.Add(Lang.T("Избранное","Favorites"),"star");
+            favorites.Enabled=host!=null&&fs!=null&&shortcuts!=null;
+            if(!favorites.Enabled)return;
+            var remove=new TrayEntry(Lang.T("Убрать из избранного","Remove from favorites"),"star");
+            foreach(var path in shortcuts.Favorites){
+                var key=path;
+                var name=Shortcuts.Visible(key,fs.View);
+                if(name!=null)favorites.Add(name,"folder",delegate{OpenFavorite(key);});
+                remove.Add(MenuPath(name),"close",delegate{
+                    if(fs!=null&&IsFavorite(key))ToggleFavorite(key);
+                });
             }
-            target.Items.Add(Lang.T("Подписки на файлы", "File alerts"),null,delegate{ShowWatches(null,true);}).Enabled=enabled;
+            if(favorites.Children.Count==0)
+                favorites.Add(Lang.T("Добавляйте папки из Проводника","Add favorites in Explorer"),"folder").Enabled=false;
+            if(remove.Children.Count>0)favorites.Children.Add(remove);
         }
         void OpenFavorite(string path){OpenReady(path,true);}
         async void OpenReady(string path,bool favorite=false){

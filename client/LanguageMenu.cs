@@ -6,16 +6,12 @@ namespace SpaceDrive
 {
     internal sealed partial class Dashboard
     {
-        private void AddLanguageOption()
+        private void AddLanguageOption(TrayEntry settings)
         {
-            var language = new ToolStripMenuItem("Language / Язык") { Enabled = !editing && !starting };
-            var en = new ToolStripMenuItem("English") { Checked = Lang.English };
-            var ru = new ToolStripMenuItem("Русский") { Checked = !Lang.English };
-            en.Click += delegate { SetLanguage(true); };
-            ru.Click += delegate { SetLanguage(false); };
-            language.DropDownItems.Add(en);
-            language.DropDownItems.Add(ru);
-            menu.Items.Add(language);
+            var language = settings.Add("Language / Язык", "browser");
+            language.Enabled = !editing && !starting;
+            language.Add("English", "browser", delegate { SetLanguage(true); }).Mark = Lang.English;
+            language.Add("Русский", "browser", delegate { SetLanguage(false); }).Mark = !Lang.English;
         }
 
         private void ExplorerLanguagePending()

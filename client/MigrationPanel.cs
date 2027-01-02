@@ -11,7 +11,7 @@ namespace SpaceDrive
     internal sealed partial class MigrationPanel : Surface
     {
         internal static string Title { get { return Lang.T("Перенос и резервные копии", "Transfers and backups"); } }
-        internal static string BackupTitle { get { return Lang.T("Копии сервера", "Server backups"); } }
+        internal static string BackupTitle { get { return "Time Machine"; } }
         readonly Profile profile;
         readonly Storage storage;
         readonly SpaceFs volume;

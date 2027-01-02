@@ -89,18 +89,13 @@ namespace SpaceDrive
             SetFeedEco(false);
         }
 
-        private void AddEcoOption()
+        private void AddEcoOption(TrayEntry settings)
         {
-            var option = new ToolStripMenuItem(Lang.T("Экономичный режим", "Eco mode")) {
-                Checked = eco.Enabled,
-                ToolTipText = Lang.T("Через 45 секунд простоя Veldisk освобождает память. Диск остаётся подключённым.", "Veldisk releases memory after 45 seconds of inactivity. The drive stays connected.")
-            };
-            option.Click += delegate {
+            settings.Add(Lang.T("Экономичный режим", "Eco mode"), "eco", delegate {
                 WakeEco();
-                if (eco.SetEnabled(!eco.Enabled)) option.Checked = eco.Enabled;
-                else Note("Veldisk", Lang.T("Не удалось сохранить настройку экономичного режима.", "Could not save your Eco mode setting."));
-            };
-            menu.Items.Add(option);
+                if (!eco.SetEnabled(!eco.Enabled))
+                    Note("Veldisk", Lang.T("Не удалось сохранить настройку экономичного режима.", "Could not save your Eco mode setting."));
+            }).Mark = eco.Enabled;
         }
 
         private bool ReleaseIdleCaches()
