@@ -67,6 +67,16 @@ namespace Veldisk
                 destination.IdnHost == origin.IdnHost && String.IsNullOrEmpty(destination.UserInfo);
         }
 
+        static bool DeliveryDownload(Uri uri)
+        {
+            if (uri.AbsolutePath != "/_space/api/delivery-download" || uri.Fragment.Length != 0) return false;
+            string q = uri.Query;
+            if (q.Length != 68 || !q.StartsWith("?id=", StringComparison.Ordinal)) return false;
+            for (int i = 4; i < q.Length; i++)
+                if (!(q[i] >= '0' && q[i] <= '9' || q[i] >= 'a' && q[i] <= 'f')) return false;
+            return true;
+        }
+
         internal static bool Portal(Uri origin, string url, bool navigation)
         {
             Uri uri;
@@ -74,7 +84,7 @@ namespace Veldisk
             string path = uri.AbsolutePath;
             return path.StartsWith("/space/", StringComparison.Ordinal) ||
                 (!navigation && path.StartsWith("/_space/", StringComparison.Ordinal)) ||
-                path == "/_space/api/download" || path == "/_space/api/zip";
+                path == "/_space/api/download" || path == "/_space/api/zip" || DeliveryDownload(uri);
         }
 
         internal static bool AllowedDownload(Uri origin, string url)
@@ -84,7 +94,7 @@ namespace Veldisk
             Uri uri;
             if (!Uri.TryCreate(blob ? url.Substring(5) : url, UriKind.Absolute, out uri) || !SameSite(origin, uri))
                 return false;
-            return blob || uri.AbsolutePath == "/_space/api/download" || uri.AbsolutePath == "/_space/api/zip";
+            return blob || uri.AbsolutePath == "/_space/api/download" || uri.AbsolutePath == "/_space/api/zip" || DeliveryDownload(uri);
         }
 
         internal static string ResumeAddress(Uri origin, string address)
@@ -416,6 +426,51 @@ namespace Veldisk
             Close();
         }
 
+        internal static bool NetworkInterruption(CoreWebView2DownloadInterruptReason reason)
+        {
+            return reason == CoreWebView2DownloadInterruptReason.NetworkDisconnected ||
+                   reason == CoreWebView2DownloadInterruptReason.NetworkTimeout ||
+                   reason == CoreWebView2DownloadInterruptReason.NetworkFailed ||
+                   reason == CoreWebView2DownloadInterruptReason.NetworkServerDown;
+        }
+
+        void WatchDownload(WebView2 browser, CoreWebView2DownloadOperation operation)
+        {
+            bool delivery = DeliveryDownload(new Uri(operation.Uri));
+            int retries = 0;
+            bool pending = false, done = false;
+            EventHandler<object> changed = null;
+            changed = async delegate
+            {
+                if (done || pending) return;
+                pending = true;
+                try
+                {
+                    while (delivery && retries < 3 && operation.State == CoreWebView2DownloadState.Interrupted &&
+                        NetworkInterruption(operation.InterruptReason))
+                    {
+                        await Task.Delay(1500 << retries++);
+                        if (browser != view || browser.IsDisposed || IsDisposed) break;
+                        if (operation.State != CoreWebView2DownloadState.Interrupted ||
+                            !NetworkInterruption(operation.InterruptReason) || !operation.CanResume) break;
+                        operation.Resume();
+                    }
+                    if (operation.State == CoreWebView2DownloadState.InProgress) return;
+                }
+                catch (InvalidOperationException) { }
+                catch (COMException) { }
+                finally { pending = false; }
+                done = true;
+                downloads--;
+                try { operation.StateChanged -= changed; }
+                catch (InvalidOperationException) { }
+                catch (COMException) { }
+            };
+            operation.StateChanged += changed;
+            downloads++;
+            changed(operation, EventArgs.Empty);
+        }
+
         void SaveDownload(WebView2 browser, CoreWebView2DownloadStartingEventArgs e)
         {
             if (!available || browser != view || !AllowedDownload(origin, e.DownloadOperation.Uri))
@@ -439,18 +494,7 @@ namespace Veldisk
                             if (prompt.ShowDialog(this) != DialogResult.OK) { e.Cancel = true; return; }
                             e.ResultFilePath = prompt.FileName;
                             var operation = e.DownloadOperation;
-                            if (operation.State == CoreWebView2DownloadState.InProgress)
-                            {
-                                downloads++;
-                                EventHandler<object> changed = null;
-                                changed = delegate
-                                {
-                                    if (operation.State == CoreWebView2DownloadState.InProgress) return;
-                                    operation.StateChanged -= changed;
-                                    downloads--;
-                                };
-                                operation.StateChanged += changed;
-                            }
+                            WatchDownload(browser, operation);
                         }
                     }
                     catch (Exception) { e.Cancel = true; }

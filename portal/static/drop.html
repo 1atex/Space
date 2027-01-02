@@ -20,6 +20,8 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100svh}
 #guard{display:flex;gap:9px;justify-content:center;align-items:center;margin-top:24px;line-height:1.6;font-size:13px}
 #guard svg{flex-shrink:0;width:17px}
 #files{margin-top:28px}
+#senderField{margin-bottom:20px}
+#senderField small{display:block;color:var(--secondary);margin-top:6px;line-height:1.45}
 #pick{padding:36px 12px;width:100%;border:1.5px dashed var(--line);border-radius:8px;display:grid;justify-items:center;gap:16px;background:var(--card);color:var(--ink);height:auto}
 #pick:focus-visible,#pick:hover,#pick.over{border-color:var(--accent);background:var(--tint)}
 #pick .icon{width:44px;height:44px;color:var(--accent)}
@@ -49,6 +51,10 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100svh}
 <h1 id="heading">Проверяем ссылку…</h1>
 <p id="info" role="status"></p>
 <div id="files" hidden>
+<label id="senderField" hidden>Имя отправителя
+<input id="sender" maxlength="60" autocomplete="off" required aria-describedby="senderHint">
+<small id="senderHint">Имя появится в названии папки. Оно не проверяется. Можно указать псевдоним.</small>
+</label>
 <input id="picker" type="file" multiple hidden>
 <button type="button" id="pick"><svg class="icon" aria-hidden="true"><use href="/space/icons.svg#cloud-upload"/></svg>
 <span class="primary">Выбрать файлы</span><small>или перетащить их сюда</small></button>

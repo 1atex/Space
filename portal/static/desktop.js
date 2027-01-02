@@ -42,7 +42,7 @@ const DesktopSession=(()=>{
  }
  async function ready(id,snapshot){
   const user=me?.username,hash=route()
-  if(!user||seq!==id||!/^#(?:files(?:\/.*)?|spaces(?:\/[0-9a-f]{24})?|history|trash|people|links|backups)$/.test(hash))return
+  if(!user||seq!==id||!/^#(?:files(?:\/.*)?|spaces(?:\/[0-9a-f]{24})?|history|trash|people|links|backups|delivery(?:\/sent)?)$/.test(hash))return
   if(snapshot){
    if(Number.isFinite(snapshot.scroll))window.scrollTo(0,snapshot.scroll)
    if(Number.isFinite(snapshot.rail))$('.rail').scrollTop=snapshot.rail

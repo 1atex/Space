@@ -12,13 +12,16 @@ import (
 
 // Each publication gets a short-lived internal DAV identity. Its random
 // password never leaves this process over the public API or enters SQLite.
-func dropGuest(a *memberAdmin, folder memberSpace) (credentials, error) {
+func dropGuest(a *memberAdmin, folder memberSpace, grouped bool) (credentials, error) {
 	user := "sdguest_" + memberRandomHex(12)
 	password := token() + "1aA!"
 	policy := memberPolicy{
 		Status: 1, Permissions: map[string][]string{"/": {"list"}, "/Inbox": {"list", "upload", "rename", "delete"}},
 		Mounts:  []memberMount{{Name: folder.ID, Path: "/Inbox", Quota: folder.GiB << 30}},
 		Filters: memberFilters{Web: []string{"shares-disabled"}, Expiry: 7},
+	}
+	if grouped {
+		policy.Permissions["/Inbox"] = append(policy.Permissions["/Inbox"], "create_dirs")
 	}
 	b, e := memberBody(user, policy, nil)
 	if e != nil {
@@ -62,7 +65,7 @@ func (s *dropStore) publish(link dropLink, folder memberSpace, id, name string, 
 	if _, e = a.folder(folder.ID); e != nil {
 		return
 	}
-	c, e := dropGuest(a, folder)
+	c, e := dropGuest(a, folder, link.grouped)
 	if e != nil {
 		log.Print("Space: inbox writer unavailable")
 		return
@@ -94,9 +97,20 @@ func (s *dropStore) publish(link dropLink, folder memberSpace, id, name string, 
 	}
 	mount := "/Inbox" + strings.TrimPrefix(base, "/"+folder.Name)
 	tmp := mount + "/.space-" + token() + ".part"
+	if link.grouped {
+		var label string
+		if err := s.db.QueryRow("SELECT label FROM senders WHERE job=?", id).Scan(&label); err != nil || !validPath("/"+label, false) || strings.Contains(label, "/") || label == "" {
+			return
+		}
+		base += "/" + label
+		mount += "/" + label
+	}
 	leaf := memberRandomHex(8) + " · " + name
 	dest := mount + "/" + leaf
 	real := base + "/" + leaf
+	if !validPath(real, true) || !validPath(dest, true) {
+		return
+	}
 	// Reserve a random sibling, then atomically move it without replacing anything.
 	res, e := davRequest(r, c, "PUT", tmp, io.NewSectionReader(file, 0, size), map[string]string{"Content-Type": "application/octet-stream"})
 	if e != nil {
@@ -112,7 +126,11 @@ func (s *dropStore) publish(link dropLink, folder memberSpace, id, name string, 
 			mutate(r.WithContext(timeout), c, "DELETE", tmp, "")
 		}
 	}()
-	unlock, e := lockPaths(ctx, false, real)
+	lockTarget := real
+	if link.grouped {
+		lockTarget = base
+	}
+	unlock, e := lockPaths(ctx, false, lockTarget)
 	if e != nil {
 		return
 	}
@@ -125,6 +143,14 @@ func (s *dropStore) publish(link dropLink, folder memberSpace, id, name string, 
 	}
 	if historyJournal == nil {
 		return
+	}
+	if link.grouped {
+		if err := mutate(r, c, "MKCOL", mount, ""); err != nil {
+			existing, err := findFiles(r, c, mount, true)
+			if err != nil || len(existing) != 1 || !existing[0].Dir {
+				return
+			}
+		}
 	}
 	v := &historyRow{User: "Гость", Action: "create", Path: real, Size: size, space: folder.ID}
 	if e = historyJournal.stage(v); e != nil {

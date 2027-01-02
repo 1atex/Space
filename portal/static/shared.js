@@ -91,7 +91,7 @@ const SharedUI=(()=>{
   const canManage=!!target
   if(me?.folders[n]!==f)return
   const controls=canManage?button('invite:'+n,'user-plus',tr('Пригласить людей'))+button('access:'+n,'users-round',tr('Управление доступом')):notice(role(f.role)+' '+tr('· Управлять доступом может создатель папки или владелец диска.'))
-  RootUI.menu(f,n,controls+button('link:'+n,'link-2',linkLabel)+(me.owner?act('sharefolder:'+n,'link-2',tr('Публичная ссылка'),'flat')+button('drop:'+n,'inbox',tr('Запросить файлы')):''),target)
+  RootUI.menu(f,n,controls+(f.role==='write'?DeliveryUI.button('root:'+n):'')+button('link:'+n,'link-2',linkLabel)+(me.owner?act('sharefolder:'+n,'link-2',tr('Публичная ссылка'),'flat')+button('drop:'+n,'inbox',tr('Запросить файлы')):''),target)
  }
  function folderLinkDialog(f,p){
   const internal=location.origin+'/space/'+folderLink(p)
@@ -105,6 +105,16 @@ const SharedUI=(()=>{
   const select=$('dialog [name=audience]')
   select.onchange=()=>$('#sh-public').hidden=select.value!=='anyone'
  }
+ const collectMode=()=>'<label>'+tr('Как разложить файлы')+'<select name="mode"><option value="grouped">'+tr('По папкам отправителей')+'</option><option value="flat">'+tr('В одну папку без имён')+'</option></select></label>'+
+  notice(tr('В режиме с папками гости сами указывают имя. Оно не проверяется. При повторном открытии ссылки создаётся новая папка для загрузки.'))
+ async function report(link){
+  if(!me?.owner||!link?.grouped)return
+  const owner=me,data=await api('drop-report',{id:link.id})
+  if(owner!==me)return
+  const rows=data.items.map(v=>line(v.folder,tr('Файлов')+' '+v.files+' · '+size(v.bytes)+' · '+date(v.at),'')).join('')
+  modal(tr('Кто отправил файлы'),notice(tr('Показаны только завершённые загрузки. Имена указаны гостями и не проверены.'))+
+   (rows||notice(tr('Пока никто не отправил файлы.'))))
+ }
  async function request(f,p){
   if(!me.owner)return modal(tr('Нужны права владельца'),notice(tr('Сбор файлов без регистрации может открыть владелец диска.')))
   const target=f.workspaceId?{workspaceId:f.workspaceId}:{folderId:f.id,path:p}
@@ -112,12 +122,13 @@ const SharedUI=(()=>{
   const max=Math.floor(dest.quotaBytes/1073741824)
   const data=await api('drops')
   dropList=(data.items||[]).filter(v=>f.workspaceId?v.workspaceId===f.workspaceId:v.folderId===f.id&&(v.path||fullPath(f))===p)
-  const entries=dropList.map((v,i)=>line(tr('До')+' '+date(v.expiresAt),size(v.usedBytes)+' '+tr('из')+' '+size(v.quotaBytes),act('sh-copydrop:'+i,'copy',tr('Скопировать ссылку'))+act('sh-revokedrop:'+i,'link-2-off',tr('Закрыть сбор')))).join('')
+  const entries=dropList.map((v,i)=>line(tr('До')+' '+date(v.expiresAt),size(v.usedBytes)+' / '+size(v.quotaBytes)+' '+tr('· Файлов')+'\u00a0'+v.files,
+   (v.grouped?act('sh-dropreport:'+i,'users-round',tr('Кто отправил файлы')):'')+act('sh-copydrop:'+i,'copy',tr('Скопировать ссылку'))+act('sh-revokedrop:'+i,'link-2-off',tr('Закрыть сбор')))).join('')
   modal(tr('Запросить файлы'),notice(f.workspaceId?tr('Гости отправят файлы во «Входящие» пространства «')+f.workspaceName+tr('». Видеть их будете только вы.'):tr('Файлы появятся в «')+p+tr('». Их увидят все, кому доступна эта папка.'))+
-   '<div class="pair">'+num(tr('Лимит, ГиБ'),'gib',Math.min(max,5),max)+duration+'</div>'+
+   '<div class="pair">'+num(tr('Лимит, ГиБ'),'gib',Math.min(max,5),max)+duration+'</div>'+collectMode()+
    notice(tr('Гости смогут только отправить файлы по ссылке. Вход не требуется.'))+(entries?'<h3>'+tr('Действующие ссылки')+'</h3>'+entries:''),
    tr('Скопировать ссылку'),async d=>{
-    const v=await api('drop-create',{...target,gib:+d.gib,days:+d.days})
+    const v=await api('drop-create',{...target,gib:+d.gib,days:+d.days,grouped:d.mode==='grouped'})
     present(location.origin+v.url,false,false,tr('Гости смогут отправлять файлы до')+' '+date(v.expiresAt)+'.')
    })
  }
@@ -157,10 +168,11 @@ const SharedUI=(()=>{
   case 'sh-linkitem':return folderLinkDialog(rootAt(path),path+'/'+items[n].name)
   case 'sh-drop':return request(f,fullPath(f))
   case 'sh-dropitem':return request(rootAt(path),path+'/'+items[n].name)
+  case 'sh-dropreport':return report(dropList[n])
   case 'sh-copydrop':return copy(location.origin+dropList[n].url)
   case 'sh-revokedrop':return confirmAct(tr('Закрыть сбор файлов?'),tr('Полученные материалы останутся на диске.'),tr('Закрыть ссылку'),'drop-revoke',{id:dropList[n].id})
   default:return RootUI.action(op,n)
   }
  }
- return {action,connect,shortcut,dispatch,create}
+ return {action,connect,shortcut,dispatch,create,collectMode,report}
 })()

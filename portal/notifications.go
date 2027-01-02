@@ -107,6 +107,7 @@ func refreshNoticeGrants(db *sql.DB, cfg *memberConfig) error {
 		return e
 	}
 	first := len(old) == 0
+	var demoted []noticeGrant
 	var since int64
 	if e = tx.QueryRow("SELECT COALESCE(MAX(id),0) FROM notices").Scan(&since); e != nil {
 		return e
@@ -122,6 +123,9 @@ func refreshNoticeGrants(db *sql.DB, cfg *memberConfig) error {
 			delete(old, k)
 			if was == role {
 				continue
+			}
+			if was == "write" {
+				demoted = append(demoted, k)
 			}
 			if _, e = tx.Exec("INSERT INTO notice_grants VALUES(?,?,?,?) ON CONFLICT(login,space) DO UPDATE SET role=excluded.role", u, id, since, role); e != nil {
 				return e
@@ -156,6 +160,9 @@ func refreshNoticeGrants(db *sql.DB, cfg *memberConfig) error {
 				return e
 			}
 		}
+	}
+	if e = deliveries.withdraw(old, demoted); e != nil {
+		return e
 	}
 	return tx.Commit()
 }

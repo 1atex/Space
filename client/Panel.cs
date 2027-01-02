@@ -447,6 +447,7 @@ namespace SpaceDrive {
             menu.Items.Add(Lang.T("Центр уведомлений", "Notification center"),null,delegate{ShowInbox();}).Enabled=host!=null;
             menu.Items.Add(Lang.T("Значки статуса в Проводнике", "File status icons in Explorer"),null,delegate{OverlaySetup.Choose();});
             AddFavoriteMenu(menu);
+            menu.Items.Add("Veldisk Delivery",null,delegate{Go("delivery");});
             DeliveryMenu(menu);
             menu.Items.Add(Lang.T("Поиск по диску", "Search drive"),null,delegate{SearchDisk();}).Enabled=host!=null&&!storage.Offline;
             menu.Items.Add(Lang.T("Передачи", "Transfers"),null,delegate{ShowTransfers();});
@@ -598,7 +599,7 @@ namespace SpaceDrive {
                     :update=="trial"?Lang.T("Проверяем подключение…","Testing connection…"):updateStatus);
         }
         internal static string PortalUrl(Profile profile,string anchor,string path=null){
-            if(path!=null)anchor+="/"+Uri.EscapeDataString(path.TrimStart('/'));
+            if(path!=null)anchor+=anchor=="delivery"?"="+Uri.EscapeDataString(path):"/"+Uri.EscapeDataString(path.TrimStart('/'));
             return "https://"+profile.server+"/space/"+Lang.WebQuery+"#"+anchor;
         }
         void Go(string anchor,string path=null){

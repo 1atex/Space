@@ -261,7 +261,7 @@ namespace SpaceDrive
 
         private static void Copy(Stream source, Stream destination, long total, Action<long, long> progress, bool download = false)
         {
-            var buffer = System.Threading.Interlocked.Exchange(ref copyBuffer, null) ?? new byte[128 * 1024];
+            var buffer = System.Threading.Interlocked.Exchange(ref copyBuffer, null) ?? new byte[64 * 1024];
             try
             {
                 CopyStream(source, destination, total, progress, download, buffer);

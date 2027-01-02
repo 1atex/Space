@@ -13,7 +13,7 @@ const submit=s=>'<p role="alert"></p><button class="primary" type="submit">'+s+'
 let me,info,links,items=[],seq=0,mode,path='',writable=false,timer,uploading=false
 let logbook,restoring=false,partialLinks=false
 const inLog=()=>mode==='history'||mode==='trash'
-const screens={files:tr('Мой диск'),spaces:tr('Пространства'),people:tr('Участники'),links:tr('Ссылки'),history:tr('История'),trash:tr('Корзина'),backups:tr('Резервные копии')}
+const screens={delivery:'Delivery',files:tr('Мой диск'),spaces:tr('Пространства'),people:tr('Участники'),links:tr('Ссылки'),history:tr('История'),trash:tr('Корзина'),backups:tr('Резервные копии')}
 const url=(op,p)=>base+op+'?path='+encodeURIComponent(p)
 const folderLink=p=>'#files'+p.split('/').map(encodeURIComponent).join('/')
 if(!SpaceLang.desktop)fetch('/space/Space.exe',{method:'HEAD'}).then(r=>document.body.classList.toggle('noexe',!r.ok)).catch(()=>{})
@@ -109,8 +109,8 @@ function auth(inv,error,existing=false){
 }
 function shell(){
  const nav=(id,i)=>'<a aria-label="'+esc(screens[id])+'" title="'+esc(screens[id])+'" '+(mode===id?'class="on" aria-current="page"':'')+' href="#'+id+'">'+icon(i)+'<span>'+screens[id]+'</span></a>'
- const menu=nav('files','hard-drive')+(me.owner||me.folders.some(f=>f.workspaceId)?nav('spaces','layout-grid'):'')+(me.owner?nav('people','users-round'):'')+nav('links','link-2')+(me.owner?nav('history','clock-3')+nav('trash','trash-2')+nav('backups','shield-check'):'')
- const hint=mode==='backups'?tr('Поиск в папке снимка'):inLog()?tr('Поиск по пути или автору'):mode==='spaces'?SpaceUI.hint():mode==='files'?tr('Поиск по всему диску'):tr('Поиск')
+ const menu=nav('files','hard-drive')+(me.owner||me.folders.some(f=>f.workspaceId)?nav('spaces','layout-grid'):'')+(me.owner?nav('people','users-round'):'')+nav('delivery','file-archive')+nav('links','link-2')+(me.owner?nav('history','clock-3')+nav('trash','trash-2')+nav('backups','shield-check'):'')
+ const hint=mode==='delivery'?tr('Папка или участник'):mode==='backups'?tr('Поиск в папке снимка'):inLog()?tr('Поиск по пути или автору'):mode==='spaces'?SpaceUI.hint():mode==='files'?tr('Поиск по всему диску'):tr('Поиск')
  const search='<label class="find">'+icon('search')+'<input type="search" aria-label="'+tr('Поиск')+'" placeholder="'+hint+'">'+
   (mode==='files'?'<kbd>Ctrl K</kbd>':'')+'</label>'
  const profile='<button class="account" data-do="account" aria-label="'+esc(me.username)+'"><b>'+esc(me.username[0].toUpperCase())+'</b><span>'+esc(me.username)+'</span>'+icon('chevron-down')+'</button>'
@@ -131,7 +131,7 @@ function folderSymbol(f){
 }
 function inspectFolder(f){
  const i=me.folders.indexOf(f)
- const actions=act('sh-link:'+i,'link-2',tr('Ссылка для участников'),'flat')+
+ const actions=(f.role==='write'?DeliveryUI.button('root:'+i):'')+act('sh-link:'+i,'link-2',tr('Ссылка для участников'),'flat')+
   (me.owner?act('sh-access:'+i,'users-round',tr('Управление доступом'),'flat')+act('sh-drop:'+i,'inbox',tr('Запросить файлы'),'flat'):'')
  return '<section class="inspect"><header><h3>'+tr('Сведения о папке')+'</h3>'+act('sh-menu:'+i,'ellipsis',tr('Действия'))+'</header><div class="detail-title">'+folderSymbol(f)+'<div class="grow"><h2>'+esc(f.name)+'</h2><small>'+role(f.role)+'</small></div>'+
   '</div>'+meter(f.usedBytes,f.quotaBytes)+
@@ -350,6 +350,7 @@ function rows(opened=openDevices()){
 }
 async function render(snapshot=null){
  DiskSearch.reset()
+ DeliveryUI.reset()
  const id=++seq
  let hash=location.hash.slice(1)
  if(hash.startsWith('join=')){
@@ -376,7 +377,7 @@ async function render(snapshot=null){
  const reloading=mode===hash&&inLog()
  const versions=snapshot?.versions===true||reloading&&$('[data-do=versions]')?.getAttribute('aria-pressed')==='true'
  const query=shortcut?.action==='file-history'?shortcut.path:reloading?$('.find input')?.value:''
- mode=SpaceUI.route(hash)?'spaces':hash==='links'||me.owner&&['people','history','trash','backups'].includes(hash)?hash:'files'
+ mode=SpaceUI.route(hash)?'spaces':DeliveryUI.route(hash)?'delivery':hash==='links'||me.owner&&['people','history','trash','backups'].includes(hash)?hash:'files'
  try{path=hash.startsWith('files/')?decodeURIComponent(hash.slice(5)):''}catch{path=''}
  const f=me.folders.find(f=>f.name===path.split('/')[1])
  writable=f?.role==='write'
@@ -393,7 +394,12 @@ async function render(snapshot=null){
  const v=$('#view')
  v.innerHTML='<div class="loading">'+tr('Загрузка…')+'</div>'
  try{
-  if(mode==='backups'){
+  if(mode==='delivery'){
+   Inbox.refresh()
+   await DeliveryUI.mount(v,id,hash)
+   DesktopSession?.ready(id,snapshot)
+   return
+  }else if(mode==='backups'){
    Inbox.refresh()
    await BackupUI.mount(v,id)
    DesktopSession?.ready(id,snapshot)
@@ -476,6 +482,8 @@ function nameModal(f){
 }
 async function action(command){
  const [op,n]=command.split(':'),f=items[n],p=path+'/'+f?.name
+ if(op==='delivery-root')return DeliveryUI.compose('/'+me.folders[n].name)
+ if(op==='delivery-sub'&&f?.dir&&writable)return DeliveryUI.compose(p)
  if(op.startsWith('fm-'))return Explorer.action(op,n)
  if(op.startsWith('ws-'))return SpaceUI.action(op,n)
  if(op.startsWith('team-'))return TeamUI.action(op,n)
@@ -559,7 +567,7 @@ async function action(command){
  case 'revoke':confirmAct(tr('Закрыть приглашение?'),info.invites[n].label+' '+tr('· Уже подключённые участники сохранят доступ.'),tr('Закрыть приглашение'),'revoke',{id:info.invites[n].id});break
  case 'upload':$('#pick').click();break
  case 'mkdir':nameModal();break
- case 'more':modal(f.name,(!f.dir&&writable?Inbox.sendButton(n):'')+Explorer.options(f,n)+(!f.dir?'<a class="flat" href="'+url('download',p)+'">'+icon('download')+tr('Скачать')+'</a>':'')+SpaceUI.publishButton(f,n,true)+(me.owner&&f.dir?act('sh-dropitem:'+n,'inbox',tr('Запросить файлы'),'flat'):'')+(writable?act('rename:'+n,'pencil',tr('Переименовать'),'flat')+act('delete:'+n,'trash-2',tr('Удалить'),'flat red'):''));break
+ case 'more':modal(f.name,(f.dir&&writable?DeliveryUI.button('sub:'+n):'')+(!f.dir&&writable?Inbox.sendButton(n):'')+Explorer.options(f,n)+(!f.dir?'<a class="flat" href="'+url('download',p)+'">'+icon('download')+tr('Скачать')+'</a>':'')+SpaceUI.publishButton(f,n,true)+(me.owner&&f.dir?act('sh-dropitem:'+n,'inbox',tr('Запросить файлы'),'flat'):'')+(writable?act('rename:'+n,'pencil',tr('Переименовать'),'flat')+act('delete:'+n,'trash-2',tr('Удалить'),'flat red'):''));break
  case 'preview':modal(f.name,'<img class="preview" alt="" src="'+url('preview',p)+'"><a class="flat" href="'+url('download',p)+'">'+icon('download')+tr('Скачать')+'</a>');break
  case 'rename':nameModal(f);break
  case 'delete':confirmAct(tr('Переместить в корзину?'),f.name+(f.dir?' '+tr('и всё содержимое папки'):'')+' '+tr('исчезнет у всех участников. Владелец диска сможет восстановить удалённое.'),tr('В корзину'),'delete',{path:p});break

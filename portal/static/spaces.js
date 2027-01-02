@@ -118,7 +118,8 @@ const SpaceUI=(()=>{
   const list=drops.map((d,i)=>{
    const label=tr('Сдать файлы ·')+' '+(drops.length-i),summary=tr('До')+' '+date(d.expiresAt)+' '+tr('· Файлов')+' '+d.files+' · '+size(d.usedBytes)+' '+tr('из')+' '+size(d.quotaBytes)
    if(!ok(label+' '+summary))return ''
-   return '<div class="row share-row"><b>'+icon('inbox')+'</b><div class="grow"><strong>'+label+'</strong><small>'+summary+'</small></div>'+act('ws-copy:'+i,'copy',tr('Скопировать ссылку'))+act('ws-dropclose:'+i,'link-2-off',tr('Закрыть ссылку'))+'</div>'
+   const lead=d.grouped?act('ws-dropreport:'+i,'users-round',tr('Кто отправил файлы')):'<b>'+icon('inbox')+'</b>'
+   return '<div class="row share-row">'+lead+'<div class="grow"><strong>'+label+'</strong><small>'+summary+'</small></div>'+act('ws-copy:'+i,'copy',tr('Скопировать ссылку'))+act('ws-dropclose:'+i,'link-2-off',tr('Закрыть ссылку'))+'</div>'
   }).join('')
   return notice(tr('Гости загружают файлы без регистрации. Содержимое «Входящих» видите только вы.'))+(list||empty(q?'search':'inbox',q?tr('Ссылок не найдено'):tr('Нет активных ссылок'),q?tr('Измените запрос.'):tr('Нажмите «Сбор файлов», чтобы открыть приём материалов с телефона или компьютера.')))
  }
@@ -186,10 +187,10 @@ const SpaceUI=(()=>{
  }
  function accept(){
   const target=id
-  modal(tr('Сбор файлов'),'<div class="pair">'+number(tr('Лимит, ГиБ'),'gib',Math.min(5,space.inboxGiB),space.inboxGiB)+duration+'</div>'+
+  modal(tr('Сбор файлов'),'<div class="pair">'+number(tr('Лимит, ГиБ'),'gib',Math.min(5,space.inboxGiB),space.inboxGiB)+duration+'</div>'+SharedUI.collectMode()+
    notice(tr('Гости смогут отправлять файлы по ссылке без регистрации. Файлы появятся во «Входящих» пространства «')+space.name+tr('». Увидеть или заменить чужие файлы гости не смогут.'))+
    notice(tr('Лимит общий для всех отправителей по этой ссылке. Вся папка «Входящие» вмещает до')+' '+space.inboxGiB+' '+tr('ГиБ.')),tr('Создать ссылку'),async d=>{
-    const result=await api('drop-create',{workspaceId:target,days:+d.days,gib:+d.gib})
+    const result=await api('drop-create',{workspaceId:target,days:+d.days,gib:+d.gib,grouped:d.mode==='grouped'})
     if(id!==target||!me?.owner)return
     tab='drops'
     const address=location.origin+result.url
@@ -243,6 +244,7 @@ const SpaceUI=(()=>{
   case 'ws-person':return person(space.members[n])
   case 'ws-revoke':return confirmAct(tr('Закрыть приглашение?'),invites[n].label+' '+tr('· Подключённые участники сохранят доступ.'),tr('Закрыть приглашение'),'revoke',{id:invites[n].id})
   case 'ws-drop':return accept()
+  case 'ws-dropreport':return SharedUI.report(drops[n])
   case 'ws-copy':return copy(location.origin+drops[n].url)
   case 'ws-dropclose':return confirmAct(tr('Закрыть сбор файлов?'),tr('Эта ссылка перестанет принимать новые файлы. Полученные материалы останутся во «Входящих».'),tr('Закрыть ссылку'),'drop-revoke',{id:drops[n].id})
   }

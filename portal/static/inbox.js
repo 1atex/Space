@@ -83,6 +83,7 @@ const Inbox=(()=>{
    (item.detail?notice(item.detail):'')+
    (path?'<p>'+esc(path)+'</p>':'')+
    (file?'<a class="flat" href="#browse-file/'+encodeURIComponent(path.slice(1))+'">'+icon('folder-open')+tr('Показать в папке')+'</a>':'')+
+   (item.kind===32&&item.title?.startsWith('Veldisk Delivery · ')?'<a class="flat" href="#delivery">'+icon('file-archive')+tr('Открыть Delivery')+'</a>':'')+
    (folder?'<a class="flat" href="'+esc(folderLink(path))+'">'+icon('folder-open')+tr('Открыть папку')+'</a>':'')+'</li>'
  }
 

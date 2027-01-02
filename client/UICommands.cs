@@ -24,6 +24,16 @@ namespace SpaceDrive {
             try{
                 switch(op){
                     case ExplorerBridge.Verb.Send:ShowSend(path);return;
+                    case ExplorerBridge.Verb.Delivery:
+                        if(!folder||storage.Offline||!storage.CanWrite(path))return;
+                        long pendingBytes;
+                        if(storage.FolderPending(path,out pendingBytes)!=0){
+                            Note("Veldisk Delivery",Lang.T("Дождитесь загрузки всех файлов папки и повторите.", "Wait for all files in this folder to upload and try again."));
+                            ShowTransfers();
+                            return;
+                        }
+                        Go("delivery",path);
+                        return;
                     case ExplorerBridge.Verb.OpenApp:Go(folder?"files":"browse-file",path);return;
                     case ExplorerBridge.Verb.Web:Web(folder?"files":"browse-file",path);return;
                     case ExplorerBridge.Verb.Share:Go("share-file",path);return;

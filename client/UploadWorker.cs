@@ -264,7 +264,7 @@ namespace SpaceDrive
         internal static int UploadBufferSize(int bytes)
         {
             if (bytes < 0 || bytes > Chunk) throw new ArgumentOutOfRangeException("bytes");
-            int capacity = 65536;
+            int capacity = 4096;
             while (capacity < bytes) capacity *= 2;
             return capacity;
         }
@@ -295,6 +295,8 @@ namespace SpaceDrive
         {
             try
             {
+                if (buffer != null && buffer.Length > 65536 && p.Ready && p.Size <= 65536)
+                    buffer = null;
                 if (p.Cancelling)
                 {
                     sending = Lang.T("Отмена отправки ", "Canceling upload ") + Leaf(p.Path);

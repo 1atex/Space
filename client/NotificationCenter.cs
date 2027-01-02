@@ -12,6 +12,8 @@ namespace SpaceDrive {
         public string title {get;set;}
         public string detail {get;set;}
         public string path {get;set;}
+        internal bool IsDelivery { get { return kind==32 && String.IsNullOrEmpty(path) &&
+            title!=null && title.StartsWith("Veldisk Delivery",StringComparison.Ordinal); } }
         internal string Time {get{return DateTimeOffset.FromUnixTimeMilliseconds(at).LocalDateTime.ToString("dd.MM · HH:mm");}}
     }
     internal sealed class NoticePage {
@@ -178,7 +180,8 @@ namespace SpaceDrive {
                 using(var form=new NotificationCenter()){
                     inbox=form;
                     form.Open=n=>{
-                        if(n.kind==32&&fs!=null&&Shortcuts.Visible(n.path,fs.View)!=null)OpenReady(n.path);
+                        if(n.IsDelivery){form.Close();Go("delivery");}
+                        else if(n.kind==32&&fs!=null&&Shortcuts.Visible(n.path,fs.View)!=null)OpenReady(n.path);
                         else if(!String.IsNullOrEmpty(n.path)&&ActivitySnapshot.Valid(n.path))
                             Locate(new ActivityEntry{Path=n.path,Action="create"},true);
                         else MessageBox.Show(form,n.detail+"\n"+n.Time,n.title,MessageBoxButtons.OK,MessageBoxIcon.Information);
@@ -221,7 +224,8 @@ namespace SpaceDrive {
                             if(upload&&(!ActivitySnapshot.Valid(top.path)||Muted(top.path)))return;
                             Note(top.title,top.detail);
                             if(upload)noticeFile=top.path;
-                            if(top.kind==32&&fs!=null){
+                            if(top.IsDelivery)activityTarget=DeliveryTarget;
+                            else if(top.kind==32&&fs!=null){
                                 var shown=Shortcuts.Visible(top.path,fs.View);
                                 if(shown!=null)activityTarget=p.drive+@":\"+shown;
                             }

@@ -26,7 +26,7 @@ class RehearsalTests(unittest.TestCase):
             '{"owner":"owner","spaces":[{"id":"art","name":"Art","gib":2,"members":["sam"]}]}')
         (self.src["storage"] / "customer.sqlite3").write_bytes(b"user file, not a Space database")
         for location in ("state/sftpgo.db", "policy/secrets/invites.sqlite3", "spool/history/history.sqlite3",
-                         "spool/send/index.sqlite3", "policy/secrets/mfa.sqlite3"):
+                         "spool/send/index.sqlite3", "spool/delivery/index.sqlite3", "policy/secrets/mfa.sqlite3"):
             path = self.root / location
             path.parent.mkdir(parents=True, exist_ok=True)
             with closing(sqlite3.connect(path)) as db:
@@ -41,8 +41,8 @@ class RehearsalTests(unittest.TestCase):
     def test_round_trip_without_docker(self):
         stats = self.write()
         with patch.object(backup, "docker", side_effect=AssertionError("unexpected Docker call")):
-            self.assertEqual(backup.rehearse(self.copy, self.target, stats[1]), (stats, 5))
-            self.assertEqual(backup.rehearse(self.copy, self.target), (stats, 5))
+            self.assertEqual(backup.rehearse(self.copy, self.target, stats[1]), (stats, 6))
+            self.assertEqual(backup.rehearse(self.copy, self.target), (stats, 6))
         self.assertEqual(list(self.target.iterdir()), [])
         self.assertEqual(stats, backup.read_archive(self.copy))
 

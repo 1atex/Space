@@ -1,6 +1,6 @@
 'use strict'
 const $=s=>document.querySelector(s), token=location.hash.slice(1)
-let busy=false, limit=0, queue=[], closed=false
+let busy=false, limit=0, queue=[], closed=false, batch=''
 function size(n){
  let i=0
  while(n>=1024&&i<4){i++;n/=1024}
@@ -33,6 +33,8 @@ async function inspect(){
  try{
   const data=await request('inspect')
   limit=data.quotaBytes
+  batch=data.batch||''
+  $('#senderField').hidden=!batch
   $('#recipient span').textContent=data.name
   $('#recipient').hidden=$('#files').hidden=$('#guard').hidden=false
   $('#heading').textContent=tr('Сдать файлы')
@@ -46,6 +48,7 @@ function refresh(){
  const left=queue.filter(x=>!x.done), sum=left.reduce((v,j)=>v+j.file.size,0)
  $('#action').hidden=!queue.length
  $('#send').disabled=busy
+ $('#sender').disabled=busy||queue.some(job=>job.id)
  $('#send').hidden=closed||!left.length
  $('#send').textContent=busy?tr('Отправка…'):left.some(j=>j.failed)?tr('Повторить'):tr('Отправить')
  $('#count').textContent=busy?tr('Отправлено')+' '+queue.filter(j=>j.done).length+' '+tr('из')+' '+queue.length:left.length?tr('Выбрано')+' '+left.length+' · '+size(sum):tr('Все файлы отправлены')
@@ -94,7 +97,7 @@ async function send(job){
  text.textContent=tr('Подготовка…')
  try{
   if(!job.id){
-   const data=await request('start',{name:file.name,size:file.size},job)
+   const data=await request('start',{name:file.name,size:file.size,...(batch?{sender:$('#sender').value.trim(),batch}:{})},job)
    job.id=data.upload
   }
   bar.hidden=false
@@ -128,6 +131,12 @@ async function send(job){
 }
 $('#send').onclick=async()=>{
  if(busy||closed)return
+ if(batch&&!$('#sender').value.trim()){
+  $('#issue').textContent=tr('Укажите имя отправителя.')
+  $('#sender').focus()
+  return
+ }
+ $('#issue').textContent=''
  busy=true;refresh()
  try{for(const job of [...queue])if(!closed&&!job.done&&!job.removed){await send(job);refresh()}}
  finally{busy=false;refresh()}

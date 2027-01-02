@@ -92,6 +92,8 @@ namespace SpaceDrive {
                 Check(Query(b,Verb.Watch,dir,true)==1&&Query(b,Verb.Watch,file,false)==1,"subscriptions");
                 Check(Query(b,Verb.NotifyFile,file,false)==1&&Query(b,Verb.NotifyFile,dir,true)==0,"notify writable files only");
                 Check(Query(b,Verb.NotifyFile,@"X:\Архив\Отчёт.docx",false)==0,"notify denies readers");
+                Check(Query(b,Verb.Delivery,dir,true)==1&&Query(b,Verb.Delivery,file,false)==0,"Delivery only on folders");
+                Check(Query(b,Verb.Delivery,@"X:\Архив",true)==0&&Query(b,Verb.Delivery,@"C:\local",true)==0,"Delivery respects grants");
                 Check(Query(b,Verb.NotifyReady,dir,true)==1&&Query(b,Verb.NotifyReady,file,false)==0,"ready folders only");
                 Check(Query(b,Verb.NotifyReady,@"X:\Архив",true)==0,"ready denies readers");
                 Check(Query(b,Verb.Versions,file,false)==1&&Query(b,Verb.History,file,false)==0,"editor");
@@ -101,6 +103,7 @@ namespace SpaceDrive {
                 storage.Offline=true;
                 Check(Query(b,Verb.Versions,file,false)==0,"offline");
                 Check(Query(b,Verb.NotifyFile,file,false)==0,"notify offline");
+                Check(Query(b,Verb.Delivery,dir,true)==0,"Delivery offline");
                 Check(Query(b,Verb.NotifyReady,dir,true)==0,"ready offline");
             }
         }

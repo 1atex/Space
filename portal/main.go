@@ -110,6 +110,9 @@ func housekeeping() {
 		authMu.Unlock()
 		dropCleanup(now)
 		sendCleanup(now)
+		if err := deliveries.cleanup(now); err != nil {
+			log.Print("Veldisk: Delivery cleanup unavailable")
+		}
 		noticeCleanup(now)
 		lan.expire(now)
 		devices.expire(now)
@@ -408,7 +411,8 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 	c, ok := sessions[sid(r)]
 	authMu.Unlock()
 	basic := false
-	collab := ready || method == "GET" && (op == "search" || op == "versions" || op == "notifications") || method == "POST" && (op == "recover-version" || op == "editing" || op == "notify-file" || op == "notifications")
+	delivery := op == "deliveries" || op == "delivery-create" || op == "delivery-confirm" || op == "delivery-revoke" || op == "delivery-download" || op == "delivery-manifest"
+	collab := delivery || ready || method == "GET" && (op == "search" || op == "versions" || op == "notifications") || method == "POST" && (op == "recover-version" || op == "editing" || op == "notify-file" || op == "notifications")
 	if collab || method == "GET" && (op == "profile" || op == "events") {
 		if u, p, yes := r.BasicAuth(); yes {
 			c = credentials{u: u, p: p}
@@ -433,6 +437,8 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 			return e
 		}
 		switch op {
+		case "deliveries", "delivery-create", "delivery-revoke", "delivery-download", "delivery-manifest", "delivery-confirm":
+			return deliveryAPI(w, r, c, op, d)
 		case "ready-people", "ready-folder":
 			return readyAPI(w, r, c, op)
 		case "notify-file":
@@ -521,7 +527,7 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 		respond(w, 200, healthSnapshot(a))
 		return nil
 	}
-	if op == "drops" || op == "drop-create" || op == "drop-revoke" {
+	if op == "drops" || op == "drop-create" || op == "drop-revoke" || op == "drop-report" {
 		return dropOwner(w, r, c, op, d)
 	}
 	if method == "POST" && op == "workspace-publish" {
@@ -712,7 +718,7 @@ func handler() http.Handler {
 	})
 }
 
-const serverVersion = "0.21.0"
+const serverVersion = "0.22.0"
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--health" {

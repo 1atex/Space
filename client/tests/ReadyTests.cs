@@ -129,7 +129,8 @@ namespace SpaceDrive
             Check(notices.Popup(9)==null&&notices.ActivityAlert(create,true)&&!notices.ActivityAlert(create,false),"Keep explicit file watches");
             notices.muted=255;
             Check(!notices.ActivityAlert(create,true)&&notices.Popup(9)==null,"Mute all suppresses local alerts");
-            Check(Storage.UploadBufferSize(65536) == 65536 && Storage.UploadBufferSize(65537) == 131072 &&
+            Check(Storage.UploadBufferSize(1) == 4096 && Storage.UploadBufferSize(4097) == 8192 &&
+                Storage.UploadBufferSize(65536) == 65536 && Storage.UploadBufferSize(65537) == 131072 &&
                 Storage.UploadBufferSize(1 << 21) == (1 << 21), "Chunk size classes");
             Console.WriteLine("OK Ready snapshot, DPAPI, closed writers, versions, empty directories, retry and restart");
         }

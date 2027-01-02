@@ -228,7 +228,7 @@ def check_snapshot(root):
 
     databases = [root / "state/sftpgo.db"]
     invitations = root / "policy/secrets/invites.sqlite3"
-    for location in ("policy/secrets", "spool/history", "spool/send"):
+    for location in ("policy/secrets", "spool/history", "spool/send", "spool/delivery"):
         folder = root / location
         databases.extend(folder.glob("*.sqlite3"))
         for sidecar in folder.glob("*.sqlite3-*"):

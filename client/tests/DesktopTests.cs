@@ -41,6 +41,14 @@ namespace SpaceDrive
             Check(!DesktopWindow.AllowedDownload(origin, "blob:https://other.example.org/abcd"));
             Check(!DesktopWindow.AllowedDownload(origin, "https://disk.example.org:3443/space/Space.exe"));
             const string page = "https://disk.example.org:3443/space/?lang=ru&desktop=1";
+            string delivery = "https://disk.example.org:3443/_space/api/delivery-download?id=" + new string('b', 64);
+            Check(DesktopWindow.AllowedDownload(origin, delivery) && DesktopWindow.Portal(origin, delivery, true));
+            Check(DesktopWindow.NetworkInterruption(Microsoft.Web.WebView2.Core.CoreWebView2DownloadInterruptReason.NetworkDisconnected));
+            Check(!DesktopWindow.NetworkInterruption(Microsoft.Web.WebView2.Core.CoreWebView2DownloadInterruptReason.UserCanceled));
+            foreach(string bad in new[]{delivery.Substring(0,delivery.Length-1), delivery+"&extra=1",
+                delivery.Replace("disk.example.org","other.example.org"),delivery.Replace("?id=","?id=z")})
+                Check(!DesktopWindow.AllowedDownload(origin,bad) && !DesktopWindow.Portal(origin,bad,true));
+            Check(DesktopWindow.ResumeAddress(origin,page+"#delivery/sent")==page+"&resume=1#delivery/sent");
             const string resumed = page + "&resume=1#files/Studio%20A";
             Check(DesktopWindow.ResumeAddress(origin, page + "#files/Studio%20A") == resumed);
             Check(DesktopWindow.ResumeAddress(origin, resumed) == resumed);

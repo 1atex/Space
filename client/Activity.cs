@@ -148,6 +148,7 @@ namespace SpaceDrive {
             }
             return down;
         }
+        const string DeliveryTarget = "#delivery";
         internal bool OpenActivity(){
             var dir=activityTarget;
             var file=noticeFile;
@@ -155,6 +156,7 @@ namespace SpaceDrive {
             if(host==null||storage==null||storage.Offline)return false;
             if(file!=null){Locate(new ActivityEntry{Path=file,Action="create"},true);return true;}
             if(dir==null)return false;
+            if(dir==DeliveryTarget){Go("delivery");return true;}
             if(!Directory.Exists(dir))return false;
             Program.Open(dir);return true;
         }

@@ -198,7 +198,9 @@ namespace SpaceDrive {
                 var f=Inspect(Owner,job.Path);
                 if(src.Length!=job.Size||f.LastWriteTimeUtc.Ticks!=job.Stamp||item.name!=f.Name)
                     throw new InvalidDataException();
-                var scratch=new byte[128*1024];
+                var scratch=new byte[64*1024];
+                var bytes=new byte[4097];
+                var json=new JavaScriptSerializer();
                 src.Position=item.offset;
                 while(item.offset<item.size){
                     if(stopped||job.Revoked)return;
@@ -226,10 +228,10 @@ namespace SpaceDrive {
                         }
                         using(var res=(HttpWebResponse)req.GetResponse()){
                             if(res.StatusCode!=HttpStatusCode.OK||res.ContentLength>4096)throw new IOException();
-                            var bytes=new byte[4097];int len=0,n;
+                            int len=0,n;
                             using(var body=res.GetResponseStream())while(len<bytes.Length&&(n=body.Read(bytes,len,bytes.Length-len))>0)len+=n;
                             if(len>=bytes.Length)throw new IOException();
-                            var next=new JavaScriptSerializer().Deserialize<SendItem>(Encoding.UTF8.GetString(bytes,0,len));
+                            var next=json.Deserialize<SendItem>(Encoding.UTF8.GetString(bytes,0,len));
                             if(next==null||!next.Valid()||next.id!=job.Id||next.offset!=item.offset+take||next.size!=job.Size)throw new IOException();
                             item=next;
                         }

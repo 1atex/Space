@@ -32,7 +32,7 @@ namespace SpaceDrive {
         readonly Storage storage;
         readonly SpaceFs volume;
         readonly string drive;
-        internal enum Verb { Root, Invite, Link, Access, Request, Pin, Auto, Cloud, Free, History, Create, Favorite, Watch, Versions, Send, Web, Share, Properties, Badge, NotifyReady, NotifyFile, OpenApp }
+        internal enum Verb { Root, Invite, Link, Access, Request, Pin, Auto, Cloud, Free, History, Create, Favorite, Watch, Versions, Send, Web, Share, Properties, Badge, NotifyReady, NotifyFile, OpenApp, Delivery }
         const string SendCommand=@"Software\Classes\*\shell\SpaceDrive.Send";
         readonly Func<string,string> editor;
         readonly Func<string,bool> favorite;
@@ -149,7 +149,7 @@ namespace SpaceDrive {
                 bool create=op==Verb.Create;
                 bool send=op==Verb.Send;
                 if(d.Bytes==IntPtr.Zero || d.Length<(create?6:folder||send?8:12) || d.Length>16384 || (d.Length&1)!=0)return;
-                if((int)op>(int)Verb.OpenApp||invoke&&(op==Verb.Root||op==Verb.Badge))return;
+                if((int)op>(int)Verb.Delivery||invoke&&(op==Verb.Root||op==Verb.Badge))return;
                 if(!folder&&op!=Verb.Root&&op!=Verb.Link&&op!=Verb.History&&op!=Verb.Watch&&op!=Verb.Versions&&!send&&op!=Verb.Properties&&op!=Verb.OpenApp&&op!=Verb.Web&&op!=Verb.Badge&&op!=Verb.Share&&op!=Verb.NotifyFile)return;
                 if(folder&&(op==Verb.Versions||send||op==Verb.Share||op==Verb.NotifyFile))return;
                 if(!owner&&(op==Verb.History||op==Verb.Request))return;
@@ -170,7 +170,7 @@ namespace SpaceDrive {
                     // subfolder selection to its parent for an invite or ACL.
                     if((op==Verb.Invite||op==Verb.Access)&&relative.LastIndexOf('/')>0)return;
                 }
-                if((op==Verb.Versions||op==Verb.NotifyReady||op==Verb.NotifyFile)&&(storage.Offline||!storage.CanWrite(relative)))return;
+                if((op==Verb.Delivery||op==Verb.Versions||op==Verb.NotifyReady||op==Verb.NotifyFile)&&(storage.Offline||!storage.CanWrite(relative)))return;
                 int state=op==Verb.Root||op==Verb.Badge?State(relative,folder):folder||send?1:storage.LinkState(relative);
                 if(op==Verb.Favorite&&favorite!=null&&favorite(relative))state=2;
                 if(invoke && state>0){

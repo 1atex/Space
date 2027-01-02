@@ -10,6 +10,7 @@ func english(r *http.Request) bool {
 }
 
 var englishMessages = map[string]string{
+	"В Veldisk Delivery недостаточно места.": "Not enough room in Veldisk Delivery.", "Отправка недоступна или срок её действия истёк.": "This delivery is unavailable or has expired.",
 	string(teamInvalid):               "Check the CSV or version 1 JSON format, folder names, roles and quotas.",
 	string(teamMapping):               "Match each person to a different active account or skip them.",
 	string(teamStale):                 "Team membership or permissions changed. Review the transfer again.",
@@ -70,6 +71,7 @@ var englishMessages = map[string]string{
 	"Пароль должен содержать 12–128 символов, без пробелов по краям и без $ или { в начале.":              "Use 12–128 characters. Avoid leading or trailing spaces and do not start with $ or {.",
 	"Пароль не подошёл.":                                                                                  "Incorrect password.",
 	"Переименуйте файл и повторите отправку.":                                                             "Rename the file and upload it again.",
+	"Проверьте имя отправителя.":                                                                          "Check the sender name.",
 	"Подключение истекло. Начните заново на ПК.":                                                          "Connection expired. Start again on your PC.",
 	"Позиция загрузки изменилась. Обновите состояние файла.":                                              "Upload position changed. Refresh the file status.",
 	"Поиск устарел. Запустите его ещё раз.":                                                               "Search expired. Run the search again.",

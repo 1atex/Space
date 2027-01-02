@@ -85,6 +85,10 @@ func (s *dropStore) open(create bool) (*sql.DB, error) {
  CREATE TABLE IF NOT EXISTS links(id TEXT PRIMARY KEY, workspace TEXT NOT NULL, folder TEXT NOT NULL, expires INTEGER NOT NULL, quota INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, link TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, updated INTEGER NOT NULL, state TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS job_link ON jobs(link,state);
+ CREATE TABLE IF NOT EXISTS collections(link TEXT PRIMARY KEY);
+ CREATE TABLE IF NOT EXISTS senders(job TEXT PRIMARY KEY, label TEXT NOT NULL);
+ CREATE TRIGGER IF NOT EXISTS remove_collection AFTER DELETE ON links BEGIN DELETE FROM collections WHERE link=OLD.id; END;
+ CREATE TRIGGER IF NOT EXISTS remove_sender AFTER DELETE ON jobs BEGIN DELETE FROM senders WHERE job=OLD.id; END;
  UPDATE jobs SET state='uncertain' WHERE state='publishing';`); e != nil {
 		db.Close()
 		return nil, e
@@ -98,6 +102,7 @@ func (s *dropStore) open(create bool) (*sql.DB, error) {
 type dropLink struct {
 	id, workspace, folder       string
 	expires, quota, used, count int64
+	grouped                     bool
 }
 
 func (v dropLink) item() map[string]any {
@@ -106,7 +111,7 @@ func (v dropLink) item() map[string]any {
 		p = w
 		w = ""
 	}
-	return map[string]any{"id": v.id, "workspaceId": w, "path": p, "folderId": v.folder, "url": "/space/drop.html#" + v.id, "expiresAt": v.expires, "quotaBytes": v.quota, "usedBytes": v.used, "files": v.count}
+	return map[string]any{"id": v.id, "workspaceId": w, "path": p, "folderId": v.folder, "url": "/space/drop.html#" + v.id, "expiresAt": v.expires, "quotaBytes": v.quota, "usedBytes": v.used, "files": v.count, "grouped": v.grouped}
 }
 
 // Workspace IDs never start with a slash. Ordinary links bind a canonical
@@ -135,7 +140,7 @@ func (s *dropStore) lookup(id string) (v dropLink, folder memberSpace, e error) 
 		return v, folder, dropGone
 	}
 	now := time.Now().UnixMilli()
-	e = s.db.QueryRow("SELECT id,workspace,folder,expires,quota FROM links WHERE id=? AND expires>?", id, now).Scan(&v.id, &v.workspace, &v.folder, &v.expires, &v.quota)
+	e = s.db.QueryRow("SELECT id,workspace,folder,expires,quota,EXISTS(SELECT 1 FROM collections WHERE link=links.id) FROM links WHERE id=? AND expires>?", id, now).Scan(&v.id, &v.workspace, &v.folder, &v.expires, &v.quota, &v.grouped)
 	if errors.Is(e, sql.ErrNoRows) {
 		return v, folder, dropGone
 	}
@@ -196,7 +201,7 @@ func (s *dropStore) manage(op, method string, d map[string]any) (any, error) {
 	switch {
 	case op == "drops" && method == "GET":
 		rows, e := db.Query(`SELECT l.id,l.workspace,l.folder,l.expires,l.quota,
- COALESCE(SUM(j.size),0),COUNT(CASE WHEN j.state='done' THEN 1 END)
+ COALESCE(SUM(j.size),0),COUNT(CASE WHEN j.state='done' THEN 1 END),EXISTS(SELECT 1 FROM collections WHERE link=l.id)
  FROM links l LEFT JOIN jobs j ON j.link=l.id AND j.state!='failed'
  WHERE l.expires>? GROUP BY l.id ORDER BY l.expires DESC`, now.UnixMilli())
 		if e != nil {
@@ -206,7 +211,7 @@ func (s *dropStore) manage(op, method string, d map[string]any) (any, error) {
 		items := []any{}
 		for rows.Next() {
 			var v dropLink
-			if e = rows.Scan(&v.id, &v.workspace, &v.folder, &v.expires, &v.quota, &v.used, &v.count); e != nil {
+			if e = rows.Scan(&v.id, &v.workspace, &v.folder, &v.expires, &v.quota, &v.used, &v.count, &v.grouped); e != nil {
 				return nil, e
 			}
 			items = append(items, v.item())
@@ -235,14 +240,30 @@ func (s *dropStore) manage(op, method string, d map[string]any) (any, error) {
 			return nil, problem{400, "Укажите срок от 1 до 30 дней и лимит в пределах квоты входящих."}
 		}
 		v := dropLink{id: token(), workspace: id, folder: f.ID, quota: int64(gib) << 30, expires: now.Add(time.Duration(days) * 24 * time.Hour).UnixMilli()}
-		res, e := db.Exec("INSERT INTO links SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM links WHERE expires>?)<500", v.id, id, f.ID, v.expires, v.quota, now.UnixMilli())
+		v.grouped, _ = d["grouped"].(bool)
+		tx, e := db.Begin()
+		if e != nil {
+			return nil, e
+		}
+		defer tx.Rollback()
+		res, e := tx.Exec("INSERT INTO links SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM links WHERE expires>?)<500", v.id, id, f.ID, v.expires, v.quota, now.UnixMilli())
 		if e != nil {
 			return nil, e
 		}
 		if n, e := res.RowsAffected(); e != nil || n != 1 {
 			return nil, problem{409, "Сначала закройте старые ссылки."}
 		}
+		if v.grouped {
+			if _, e = tx.Exec("INSERT INTO collections(link) VALUES (?)", v.id); e != nil {
+				return nil, e
+			}
+		}
+		if e = tx.Commit(); e != nil {
+			return nil, e
+		}
 		return v.item(), nil
+	case op == "drop-report" && method == "POST":
+		return s.report(field(d, "id"))
 	case op == "drop-revoke" && method == "POST":
 		s.commit.Lock()
 		defer s.commit.Unlock()
@@ -301,12 +322,18 @@ func (s *dropStore) handle(r *http.Request, op string) (any, int, error) {
 		return nil, 0, e
 	}
 	if op == "inspect" {
-		return map[string]any{"name": strings.TrimSuffix(folder.Name, " · Входящие"), "quotaBytes": link.quota, "expiresAt": link.expires}, 200, nil
+		summary := map[string]any{"name": strings.TrimSuffix(folder.Name, " · Входящие"), "quotaBytes": link.quota, "expiresAt": link.expires}
+		if link.grouped {
+			summary["batch"] = token()
+		}
+		return summary, 200, nil
 	}
 	if op == "start" {
 		var input struct {
-			Name string
-			Size int64
+			Name   string
+			Size   int64
+			Sender string
+			Batch  string
 		}
 		data, e := io.ReadAll(io.LimitReader(r.Body, 4097))
 		if e != nil || len(data) > 4096 || !utf8.Valid(data) || json.Unmarshal(data, &input) != nil {
@@ -320,13 +347,25 @@ func (s *dropStore) handle(r *http.Request, op string) (any, int, error) {
 		if input.Size < 0 || input.Size > link.quota || input.Size > s.capacity {
 			return nil, 0, dropFull
 		}
+		var label string
+		if link.grouped {
+			label = dropSender(link.id, input.Batch, input.Sender)
+			if label == "" {
+				return nil, 0, problem{400, "Проверьте имя отправителя."}
+			}
+		}
 		id := token()
 		if !enoughSpace(s.dir, input.Size*2) {
 			return nil, 0, dropFull
 		}
 		now := time.Now().UnixMilli()
 		// Reserve bytes and one of a bounded number of slots in a single SQLite write.
-		res, e := s.db.Exec(`INSERT INTO jobs SELECT ?,?,?,?,?,'pending'
+		tx, e := s.db.Begin()
+		if e != nil {
+			return nil, 0, e
+		}
+		defer tx.Rollback()
+		res, e := tx.Exec(`INSERT INTO jobs SELECT ?,?,?,?,?,'pending'
  WHERE EXISTS(SELECT 1 FROM links WHERE id=? AND expires>?)
  AND (SELECT COUNT(*) FROM jobs WHERE link=? AND state!='failed')<2000
  AND (SELECT COUNT(*) FROM jobs WHERE link=? AND state IN ('pending','publishing'))<48
@@ -339,6 +378,14 @@ func (s *dropStore) handle(r *http.Request, op string) (any, int, error) {
 		}
 		if n, e := res.RowsAffected(); e != nil || n != 1 {
 			return nil, 0, dropFull
+		}
+		if label != "" {
+			if _, e = tx.Exec("INSERT INTO senders(job,label) VALUES (?,?)", id, label); e != nil {
+				return nil, 0, e
+			}
+		}
+		if e = tx.Commit(); e != nil {
+			return nil, 0, e
 		}
 		return map[string]any{"upload": id, "offset": 0}, 200, nil
 	}

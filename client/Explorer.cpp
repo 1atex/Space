@@ -17,8 +17,8 @@ static const CLSID pinCls={0xd8f80ff4,0x1927,0x4750,{0x93,0xea,MENU_VERSION}};
 static const CLSID driveCls={0x2698b95c,0x9861,0x46aa,{0x90,0x75,MENU_VERSION}};
 static const CLSID sendCls={0xa6bfa1b0,0xe9d2,0x44c7,{0xb0,0x63,MENU_VERSION}};
 static const CLSID overlayBase={0xa6bfa1b0,0xe9d2,0x44c7,{0xb0,0x63,0x32,0x0b,0x94,0xe9,0x41,0x34}};
-enum Action : DWORD {Root=0, Invite, Link, Access, Request, Pin, Auto, Cloud, Free, History, Create, Favorite, Watch, Versions, Send, Web, Share, Properties, Badge, NotifyReady, NotifyFile, OpenApp};
-static constexpr Action folders[]={Favorite,Watch,NotifyReady,Invite,Link,Access,Request,OpenApp,Web,Pin,Auto,Cloud,Free,History,Properties};
+enum Action : DWORD {Root=0, Invite, Link, Access, Request, Pin, Auto, Cloud, Free, History, Create, Favorite, Watch, Versions, Send, Web, Share, Properties, Badge, NotifyReady, NotifyFile, OpenApp, Delivery};
+static constexpr Action folders[]={Delivery,Favorite,Watch,NotifyReady,Invite,Link,Access,Request,OpenApp,Web,Pin,Auto,Cloud,Free,History,Properties};
 static constexpr Action files[]={Link,NotifyFile,Share,OpenApp,Web,Versions,Watch,History,Properties};
 BOOL WINAPI DllMain(HMODULE h,DWORD reason,LPVOID) {
     if(reason==DLL_PROCESS_ATTACH)instance=h;
@@ -97,11 +97,11 @@ struct Command final : IExplorerCommand {
         static const PCWSTR ru[]={L"Veldisk",L"Пригласить людей",L"Скопировать ссылку",
             L"Управление доступом",L"Запросить файлы",L"Всегда на этом ПК",L"Автоматически",
             L"Только в облаке",L"Освободить место",L"История изменений",L"Создать общую папку",
-            L"В избранное",L"Уведомлять о файлах",L"Предыдущие версии",L"Отправить через Veldisk Drop",L"Открыть в браузере",L"Поделиться…",L"Свойства Veldisk",L"Veldisk",L"Сообщить о готовности",L"Уведомить о файле…",L"Открыть в Veldisk"};
+            L"В избранное",L"Уведомлять о файлах",L"Предыдущие версии",L"Отправить через Veldisk Drop",L"Открыть в браузере",L"Поделиться…",L"Свойства Veldisk",L"Veldisk",L"Сообщить о готовности",L"Уведомить о файле…",L"Открыть в Veldisk",L"Отправить сборку…"};
         static const PCWSTR eng[]={L"Veldisk",L"Invite people",L"Copy link",L"Manage access",L"Request files",
             L"Always on this PC",L"Automatic",L"Online only",L"Free up space",L"History",L"Create shared folder",
-            L"Add to favorites",L"Notify about files",L"Previous versions",L"Send via Veldisk Drop",L"Open in browser",L"Share…",L"Veldisk properties",L"Veldisk",L"Notify when ready",L"Notify someone…",L"Open in Veldisk"};
-        static_assert(ARRAYSIZE(eng)==OpenApp+1 && ARRAYSIZE(ru)==ARRAYSIZE(eng));
+            L"Add to favorites",L"Notify about files",L"Previous versions",L"Send via Veldisk Drop",L"Open in browser",L"Share…",L"Veldisk properties",L"Veldisk",L"Notify when ready",L"Notify someone…",L"Open in Veldisk",L"Send a snapshot…"};
+        static_assert(ARRAYSIZE(eng)==Delivery+1 && ARRAYSIZE(ru)==ARRAYSIZE(eng));
         return SHStrDupW((en?eng:ru)[op],text);
     }
     STDMETHODIMP GetIcon(IShellItemArray* items,PWSTR* out) override{
@@ -122,6 +122,7 @@ struct Command final : IExplorerCommand {
         if(op==Versions)return SHStrDupW(en?L"Restore a previous version as a separate copy":L"Восстановить предыдущую версию отдельной копией",text);
         if(op==Link&&!pin)return SHStrDupW(en?L"A 7-day link for people with folder access":L"Ссылка на 7 дней для участников с доступом к папке",text);
         if(op==NotifyFile)return SHStrDupW(en?L"Choose who to notify about this upload":L"Выберите, кому сообщить о загруженном файле",text);
+        if(op==Delivery)return SHStrDupW(en?L"Deliver a fixed copy of this folder and track receipts":L"Отправить зафиксированную версию папки и отслеживать получение",text);
         if(op==NotifyReady)return SHStrDupW(en?L"Notify people when files finish uploading":L"Уведомить участников, когда все файлы загрузятся",text);
         *text=nullptr;return E_NOTIMPL;
     }

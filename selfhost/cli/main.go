@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const version = "0.21.0"
+const version = "0.22.0"
 const layout = 1
 
 type options struct {
