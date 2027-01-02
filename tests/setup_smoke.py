@@ -69,7 +69,7 @@ if os.getenv('VELDISK_TEST_DELTA') == '1':
     assert request('profile')['displayName'] == auth['username'].title()
     assert fid in request('autoswarm', {'folderId': fid, 'enabled': True})['enabled']
     verify_delta('127.0.0.1', int(port), host, pre['username'], password, '/Team files', auto=True)
-    assert fid not in request('autoswarm', {'folderId': fid, 'enabled': False})['enabled']
+    assert not request('autoswarm', {'folderId': fid, 'enabled': False})['enabled']
     request('logout-all', {})
     request('profile', expected=401)
 request('logout', {})
