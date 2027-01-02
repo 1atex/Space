@@ -49,7 +49,7 @@ To recover yesterday’s project and keep today's edits, open **Time Machine** f
 
 1. Choose the day and snapshot time. Open a folder and select **Compare with drive**. Changes are relative to the snapshot. The comparison uses paths, types, sizes and modification times, so matching metadata cannot guarantee identical content.
 2. Check the file count, available space and destination. Choose **Restore folder → Create separate copy** to recover the entire selected folder, including empty directories.
-3. Open the new folder at the top level of the original share. Current files stay in place. **Everyone with access to that share can see each file as it arrives.** Pause and resume within the same session. If the job expires after two hours or the portal restarts, start again. Completed files remain available.
+3. Open the new folder at the top level of the original share. Current files stay in place. **Everyone with access to that share can see each file as it arrives.** Pause and resume within the same session. A pause waits for any in-flight temporary file write to finish. If the job expires after two hours or the portal restarts, start again. Completed files remain available.
 
 ![Comparing a sample project with a snapshot](assets/readme/time-machine-en.png)
 

@@ -192,7 +192,18 @@ func (j *backupJob) copyTreeEntry(r *http.Request, c credentials, f *os.File, v 
 	if !validPath(tmp, true) {
 		return treeInvalid
 	}
-	put := r.Clone(r.Context())
+	// Do not race a pause-triggered DELETE against an in-flight PUT.
+	// Keep the job deadline and observe a pause before verifying or moving.
+	if err := r.Context().Err(); err != nil {
+		return err
+	}
+	deadline, ok := r.Context().Deadline()
+	if !ok {
+		deadline = time.Now().Add(2 * time.Hour)
+	}
+	putCtx, cancel := context.WithDeadline(context.WithoutCancel(r.Context()), deadline)
+	defer cancel()
+	put := r.Clone(putCtx)
 	put.ContentLength = v.Size
 	body := io.NewSectionReader(f, v.Offset, v.Size)
 	res, e := davRequest(put, c, "PUT", tmp, body, map[string]string{"If-None-Match": "*", "Content-Type": "application/octet-stream"})
@@ -211,6 +222,9 @@ func (j *backupJob) copyTreeEntry(r *http.Request, c credentials, f *os.File, v 
 		return e
 	}
 	res.Body.Close()
+	if e = r.Context().Err(); e != nil {
+		return e
+	}
 	if e = verifyTreeTarget(r, c, tmp, v, buf); e != nil {
 		return e
 	}

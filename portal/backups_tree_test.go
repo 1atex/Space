@@ -298,3 +298,45 @@ func TestTimeMachineIdentityAndIntegrity(t *testing.T) {
 		t.Fatal("root replacement", e)
 	}
 }
+
+func TestTimeMachinePauseWhileStaging(t *testing.T) {
+	_, _, dir, c := backupSetup(t)
+	ctx, pause := context.WithCancel(context.Background())
+	defer pause()
+	var staged, removed atomic.Bool
+	done := make(chan struct{})
+	fileServer(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "PUT":
+			defer close(done)
+			pause()
+			select {
+			case <-r.Context().Done():
+			case <-time.After(100 * time.Millisecond):
+			}
+			staged.Store(true)
+			w.WriteHeader(201)
+		case "DELETE":
+			removed.Store(staged.Swap(false))
+			w.WriteHeader(204)
+		default:
+			t.Errorf("unexpected request during pause: %s", r.Method)
+			w.WriteHeader(400)
+		}
+	})
+	f, err := os.CreateTemp(dir, "payload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	j := new(backupJob)
+	r := httptest.NewRequest("GET", "/", nil).WithContext(ctx)
+	err = j.copyTreeEntry(r, c, f, treeEntry{}, "/Общая/item", false, make([]byte, 128))
+	if ctx.Err() == nil || err == nil {
+		t.Fatal("pause ignored", err)
+	}
+	<-done
+	if staged.Load() || !removed.Load() {
+		t.Fatal("staged file left after pause")
+	}
+}
