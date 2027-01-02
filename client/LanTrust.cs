@@ -27,6 +27,9 @@ namespace SpaceDrive
             try { File.Delete(cache + ".lan"); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
+            try { File.Delete(cache + ".lan.auto"); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         // Called with gate held. Neither account passwords nor the host private key

@@ -60,6 +60,7 @@ namespace SpaceDrive {
         bool history,paused;
         internal Action<string> NotifyReady;
         internal Action OpenMigration;
+        internal Action OpenSwarm;
         internal Func<string> MigrationStatus;
         internal bool PowerArmed {get{return plan.Armed;}}
 
@@ -70,8 +71,15 @@ namespace SpaceDrive {
             LabelAt(Lang.T("Передачи", "Transfers"),21,99,151,35,16,true);
             rates=LabelAt("",171,103,253,29,9,true);rates.ForeColor=accent;rates.TextAlign=ContentAlignment.MiddleRight;
             totals=LabelAt("",23,131,401,23,10);
-            delta=LabelAt("",23,154,401,21,9);
+            delta=LabelAt("",23,154,288,21,9);
             delta.ForeColor=accent;
+            var swarm=new LinkLabel{
+                Bounds=new Rectangle(315,154,109,21),Text="AutoSwarm  ›",Font=Type(9,true),
+                LinkBehavior=LinkBehavior.HoverUnderline,TextAlign=ContentAlignment.MiddleRight,LinkColor=accent
+            };
+            swarm.Click+=delegate{plan.Cancel();if(OpenSwarm!=null)OpenSwarm();};
+            Shown+=delegate{swarm.Visible=OpenSwarm!=null;};
+            Controls.Add(swarm);
             hint.SetToolTip(delta,Lang.T("Данные, которые сервер использовал повторно с момента подключения диска. Служебные запросы не учитываются.", "Data reused by the server since the drive connected. Request overhead is excluded."));
             toggle=Btn(Lang.T("История", "History"),24,178,98);
             all=Btn(Lang.T("Пауза всем", "Pause all"),130,178,131,true);

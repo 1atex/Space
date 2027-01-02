@@ -40,6 +40,13 @@ namespace SpaceDrive
                 }
             }
 
+            internal bool StillLocal(LanShare lan)
+            {
+                var local = ((IPEndPoint)client.Client.LocalEndPoint).Address;
+                var remote = ((IPEndPoint)client.Client.RemoteEndPoint).Address;
+                return local.Equals(lan.trustedAddress()) && lan.direct(local, remote);
+            }
+
             public void Dispose()
             {
                 session.Forget(client);
@@ -56,6 +63,12 @@ namespace SpaceDrive
             try
             {
                 if (!session.Track(tcp)) throw new IOException();
+                if (session.Auto)
+                {
+                    IPAddress local = trustedAddress();
+                    if (local == null || !direct(local, endpoint.Address)) throw new InvalidDataException();
+                    tcp.Client.Bind(new IPEndPoint(local, 0));
+                }
                 var pending = tcp.BeginConnect(endpoint.Address, endpoint.Port, null, null);
                 using (var ready = pending.AsyncWaitHandle)
                 {
@@ -88,7 +101,12 @@ namespace SpaceDrive
                     try
                     {
                         if (!direct(session.Address.Address, ((IPEndPoint)client.Client.RemoteEndPoint).Address)) return;
-                        using (var peer = new Peer(session, client, true)) Serve(session, peer.Stream);
+                        if (session.Auto && (!Serving(session) || !session.Address.Address.Equals(trustedAddress()))) return;
+                        using (var peer = new Peer(session, client, true))
+                        {
+                            if (session.Auto) ServeAuto(session, peer);
+                            else Serve(session, peer.Stream);
+                        }
                     }
                     catch (Exception) { } // Rejected or interrupted peers never affect the mount.
                     finally
@@ -97,6 +115,43 @@ namespace SpaceDrive
                         client.Close();
                     }
                 });
+            }
+        }
+
+        // Keep TLS during an active transfer, never the permission. Redeem
+        // a new single-use ticket and recheck the network for every block.
+        private void ServeAuto(Session session, Peer peer)
+        {
+            var stream = peer.Stream;
+            var reader = new BinaryReader(stream, Encoding.ASCII, true);
+            var lifetime = System.Diagnostics.Stopwatch.StartNew();
+            byte[] buffer = null;
+            while (!session.Closed)
+            {
+                byte[] handshake = reader.ReadBytes(65);
+                if (handshake.Length != 65 || handshake[64] != 1 || lifetime.ElapsedMilliseconds > 30000 ||
+                    !Serving(session) || !peer.StillLocal(this)) return;
+                string ticket = Encoding.ASCII.GetString(handshake, 0, 64);
+                if (!Hex(ticket)) return;
+                Reply info = post("redeem", new { ticket = ticket, fingerprint = session.Fingerprint });
+                if (session.Closed || info == null || info.size <= 0 || !StrongTag(info.etag) ||
+                    !Serving(session) || !InRoots(session.Folders, info.path)) return;
+                using (var file = open(info.path, info.etag, info.size))
+                {
+                    if (file == null || !file.CanSeek || file.Length != info.size)
+                    {
+                        stream.WriteByte(0);
+                        return;
+                    }
+                    stream.WriteByte(1);
+                    long offset = reader.ReadInt64();
+                    int count = reader.ReadInt32();
+                    if (offset < 0 || count <= 0 || count > RemoteBlock || offset > info.size - count ||
+                        lifetime.ElapsedMilliseconds > 30000) return;
+                    file.Position = offset;
+                    if (buffer == null) buffer = new byte[BufferSize];
+                    SendFile(session, file, stream, buffer, count);
+                }
             }
         }
 
@@ -152,14 +207,27 @@ namespace SpaceDrive
             }
         }
 
-        private static void SendFile(Session session, Stream file, Stream stream, byte[] buffer, long count)
+        private readonly TrafficBudget autoUpload = new TrafficBudget();
+        private long lanSent, lanPinned;
+        internal long LanSent { get { return Interlocked.Read(ref lanSent); } }
+        internal long LanPinned { get { return Interlocked.Read(ref lanPinned); } }
+
+        private void SendFile(Session session, Stream file, Stream stream, byte[] buffer, long count)
         {
             while (count > 0 && !session.Closed)
             {
                 int n = file.Read(buffer, 0, (int)Math.Min(count, buffer.Length));
                 if (n == 0) throw new EndOfStreamException();
+                if (session.Auto)
+                {
+                    int kib = AutoRate * 1024;
+                    if (autoUpload.KiB != kib) autoUpload.Set(kib);
+                    autoUpload.Charge(n);
+                    if (session.Closed || AutoPaused) throw new OperationCanceledException();
+                }
                 TransferLimits.Upload.Write(stream, buffer, n);
                 Interlocked.Add(ref session.Bytes, n);
+                Interlocked.Add(ref lanSent, n);
                 count -= n;
             }
         }
@@ -191,6 +259,23 @@ namespace SpaceDrive
             public void Dispose() { Peer.Dispose(); }
         }
 
+        private static bool SendTicket(Peer peer, string ticket)
+        {
+            byte[] handshake = new byte[65];
+            Encoding.ASCII.GetBytes(ticket, 0, 64, handshake, 0);
+            handshake[64] = 1;
+            peer.Stream.Write(handshake, 0, handshake.Length);
+            return peer.Stream.ReadByte() == 1;
+        }
+
+        private bool Renew(Session session, Entry entry, RemoteFile file)
+        {
+            if (!file.Peer.StillLocal(this) || !InRoots(session.Folders, entry.Path)) return false;
+            var info = post("ticket", new { pair = session.Pair, path = entry.Path });
+            return info != null && Hex(info.ticket) && info.etag == entry.ETag && info.size == entry.Size &&
+                SendTicket(file.Peer, info.ticket);
+        }
+
         private RemoteFile Request(Session session, Entry entry)
         {
             var info = post("ticket", new { pair = session.Pair, path = entry.Path });
@@ -200,11 +285,7 @@ namespace SpaceDrive
             bool keep = false;
             try
             {
-                byte[] handshake = new byte[65];
-                Encoding.ASCII.GetBytes(info.ticket, 0, 64, handshake, 0);
-                handshake[64] = 1;
-                peer.Stream.Write(handshake, 0, handshake.Length);
-                if (peer.Stream.ReadByte() != 1) return null;
+                if (!SendTicket(peer, info.ticket)) return null;
                 keep = true;
                 return new RemoteFile {
                     Peer = peer, Path = entry.Path, Size = entry.Size, ETag = entry.ETag,
@@ -289,7 +370,7 @@ namespace SpaceDrive
                         throw new InvalidDataException();
                 current.Idle = DateTime.UtcNow.AddSeconds(3);
                 Interlocked.Add(ref session.Bytes, count);
-                if (current.Remaining == 0 || session.Closed)
+                if (session.Auto || current.Remaining == 0 || session.Closed)
                 {
                     current.Dispose();
                     session.Current = null;

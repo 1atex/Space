@@ -32,7 +32,7 @@ namespace SpaceDrive
             }
         }
 
-        private void Charge(int bytes)
+        internal void Charge(int bytes)
         {
             if (rate == 0 || bytes == 0) return;
             lock (sync)

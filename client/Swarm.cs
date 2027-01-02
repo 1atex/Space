@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -9,6 +10,42 @@ namespace SpaceDrive
 {
     internal sealed partial class LanShare
     {
+        private static long LoadScore(Session source)
+        {
+            long speed = Interlocked.Read(ref source.Speed);
+            lock (source.Clients)
+                return (speed == 0 ? 1L << 20 : speed) / (source.Clients.Count + 1);
+        }
+
+        private static void Rank(Session[] sources)
+        {
+            // At most eight candidates. Snapshot the scores once and keep ties stable.
+            if (sources.Length < 2) return;
+            var weights = new long[sources.Length];
+            for (int i = 0; i < sources.Length; i++)
+            {
+                Session candidate = sources[i];
+                long score = LoadScore(candidate);
+                int j = i;
+                while (j > 0 && weights[j - 1] < score)
+                {
+                    sources[j] = sources[j - 1];
+                    weights[j] = weights[j - 1];
+                    j--;
+                }
+                sources[j] = candidate;
+                weights[j] = score;
+            }
+        }
+
+        private static void RecordRate(Session source, int bytes, long started)
+        {
+            long elapsed = Math.Max(1L, Stopwatch.GetTimestamp() - started);
+            long value = (long)((double)bytes * Stopwatch.Frequency / elapsed);
+            long old = Interlocked.Read(ref source.Speed);
+            Interlocked.Exchange(ref source.Speed, old == 0 ? value : (old * 3 + value) / 4);
+        }
+
         private sealed class Swarm
         {
             private const int MaxReaders = 4;
@@ -116,6 +153,7 @@ namespace SpaceDrive
                         while (index >= 0 && error == null)
                         {
                             int count = (int)Math.Min(PinBlocks.Block, entry.Size - index * PinBlocks.Block);
+                            long started = Stopwatch.GetTimestamp();
                             string digest;
                             var output = blocks.Begin(index);
                             try
@@ -130,6 +168,7 @@ namespace SpaceDrive
                                         file = lan.Request(source, entry);
                                         if (file == null) throw new InvalidDataException();
                                     }
+                                    else if (source.Auto && !lan.Renew(source, entry, file)) throw new InvalidDataException();
                                     digest = Receive(source, file, index, count, output, buffer, sha);
                                 }
                             }
@@ -164,6 +203,8 @@ namespace SpaceDrive
                                 blocks.Commit(index, digest);
                                 pending--;
                                 Interlocked.Add(ref source.Bytes, count);
+                                Interlocked.Add(ref lan.lanPinned, count);
+                                RecordRate(source, count, started);
                                 if (report != null) report(blocks.CompletedBytes, entry.Size);
                                 Monitor.PulseAll(sync);
                             }
@@ -218,7 +259,10 @@ namespace SpaceDrive
         internal bool TryDownload(Entry entry, string destination, Action<long,long> progress)
         {
             var sources = Receivers(entry);
+            if (sources.Length == 0 && entry != null && entry.Size > RemoteBlock && TryFreshDiscovery())
+                sources = Receivers(entry);
             if (sources.Length == 0) return false;
+            Rank(sources);
             using (var blocks = PinBlocks.Open(entry, destination))
             {
                 if (progress != null && blocks.CompletedBytes > 0)

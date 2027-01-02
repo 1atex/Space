@@ -6,7 +6,9 @@ param(
     [string]$Installer,
     [switch]$InitializeKey,
     [switch]$Official,
-    [switch]$KeyOnly
+    [switch]$KeyOnly,
+    [string]$SigningThumbprint,
+    [string]$TimestampServer
 )
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Security
@@ -46,7 +48,7 @@ try {
     $exe=Join-Path $dir 'Space.exe'
     $manifest=Join-Path $dir 'update.json'
     if ([IO.File]::Exists($exe) -or [IO.File]::Exists($manifest)) { throw 'Build each release into a new directory.' }
-    & (Join-Path $PSScriptRoot 'build.ps1') -DefaultServer $server -Installer $Installer -Output $exe -UpdatePublicKey $pub -Official:$Official |Out-Null
+    & (Join-Path $PSScriptRoot 'build.ps1') -DefaultServer $server -Installer $Installer -Output $exe -UpdatePublicKey $pub -Official:$Official -SigningThumbprint $SigningThumbprint -TimestampServer $TimestampServer |Out-Null
     $identity=[Reflection.AssemblyName]::GetAssemblyName($exe)
     if ($identity.Name -cne 'Space' -or $identity.Version.Revision -ne 0) {throw 'Expected Space major.minor.patch.0'}
     $version=$identity.Version.ToString(3)

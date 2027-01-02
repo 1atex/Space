@@ -202,7 +202,7 @@ func (s *deviceStore) run(op string, d map[string]any, c credentials) (any, erro
 			}
 			result = append(result, map[string]any{"id": name, "created": created})
 		}
-		return map[string]any{"username": c.u, "items": result}, rows.Err()
+		return map[string]any{"username": c.u, "displayName": displayName(c.u), "items": result}, rows.Err()
 	case "device-revoke":
 		if _, e := s.db.Exec("DELETE FROM devices WHERE id=? AND login=?", id, c.u); e != nil {
 			return nil, e

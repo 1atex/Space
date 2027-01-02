@@ -14,6 +14,12 @@
 .root-metrics dt{font-size:12px;color:var(--secondary)}
 .root-metrics dd{margin:3px 0 0;font-weight:600}
 #root-preview .pill{flex-shrink:0}
+.swarm-control{min-width:94px;font-size:13px}
+.swarm-control[aria-checked=true]{background:var(--tint);color:var(--accent)}
+.swarm-control:disabled{opacity:.6;cursor:progress}
+.swarm-row .icon{color:var(--secondary)}
+.swarm-row small{color:var(--secondary)}
+.swarm-row button .icon{color:inherit}
 @media(max-width:520px){
  .root-tools{gap:2px;margin-top:-8px;margin-bottom:8px}
  .root-tools .flat{padding:8px 6px;gap:5px;font-size:12px}

@@ -5,10 +5,17 @@ using System.Windows.Forms;
 
 namespace SpaceDrive {
     internal sealed partial class LanShare {
+        internal LanShare(OfflineStore local) {
+            offline=local;
+            available=Lang.English?new[]{"Studio","Raw footage","Renders"}:new[]{"Студия","Исходники","Рендеры"};
+            post=delegate{return new Reply{folders=available};};
+            lanSent=144L<<20;
+            lanPinned=72L<<20;
+        }
         internal void TestSources(int count) {
             peers.Clear();
             for(int i=1;i<=count;i++) peers.Add(new Session{
-                Name="192.168.1."+(20+i)+":40961", Bytes=i*12L*1024*1024
+                Name="192.168.1."+(20+i)+":40961", Bytes=i*12L*1024*1024, Speed=i*3145728L
             });
         }
     }
@@ -17,7 +24,7 @@ namespace SpaceDrive {
         internal static void TestSwarm(string[] args) {
             string root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
             using(var store=new OfflineStore(root,new Dav("example.invalid","test","test")))
-            using(var lan=new LanShare("example.invalid","test","test",store))
+            using(var lan=new LanShare(store))
             using(var f=new OfflinePanel("X",null,store,lan)){
                 f.Opacity=0;
                 f.Show();
@@ -42,6 +49,7 @@ namespace SpaceDrive {
                 if(f.peers.SelectedIndex!=1||f.code.Text!="1234")throw new Exception("refresh lost pairing state");
                 f.code.Clear();
                 Transfers.CaptureForm(f,args,Lang.English ? "swarm-en" : "swarm");
+                using(var dialog=new AutoSwarmPanel(lan, store)) dialog.Exercise(args);
                 lan.TestSources(8);
                 f.RefreshLan();
                 if(f.join.Enabled||!f.forgetPeer.Enabled)throw new Exception("source limit");
@@ -52,6 +60,24 @@ namespace SpaceDrive {
                 f.RefreshLan();
                 if(!f.noPeers.Visible||f.stop.Enabled||f.peers.Visible)throw new Exception("stop Swarm");
             }
+        }
+    }
+    internal sealed partial class AutoSwarmPanel {
+        internal void Exercise(string[] args) {
+            Opacity=0;
+            Show();
+            timer.Stop();
+            if(enabled.Checked||folders.Enabled||rate.Enabled||folders.Items.Count!=3)throw new Exception("Auto consent");
+            enabled.Checked=true;
+            if(!folders.Enabled||rate.Enabled||pause.Enabled)throw new Exception("receive only");
+            folders.SetSelected(0,true);
+            folders.SetSelected(1,true);
+            rate.Value=16;
+            if(!rate.Enabled||!pause.Enabled||!battery.Enabled||!apply.Enabled)throw new Exception("host settings");
+            RefreshState();
+            if(folders.SelectedItems.Count!=2||sources.Items.Count!=3)throw new Exception("persistence of choices");
+            if(summary.Text.Contains("выключен")||summary.Text.Contains("is off"))throw new Exception("conflicting discovery state");
+            Transfers.CaptureForm(this,args,Lang.English?"autoswarm-en":"autoswarm");
         }
     }
     internal sealed partial class Transfers {
@@ -108,6 +134,7 @@ namespace SpaceDrive {
                 }
                 Check(Eta(90,1)=="1 мин 30 с"&&Eta(200,0)=="","ETA");
                 using(var f=new Transfers(null,null,null,null,null,null,null)){
+                    f.OpenSwarm=delegate{};
                     const long m=1L<<20;
                     var items=new[]{
                         new TransferItem{Path="/Студия/Премьера/Монтаж.mov",Size=5120*m,Done=3180*m,Rate=16*m,Active=true,Priority=1},

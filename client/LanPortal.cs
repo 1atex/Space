@@ -26,6 +26,8 @@ namespace SpaceDrive
             public int block { get; set; }
             public string[] hashes { get; set; }
             public Reply[] peers { get; set; }
+            public string[] folders { get; set; }
+            public bool blocked { get; set; }
         }
 
         private static bool Hex(string value)
@@ -48,8 +50,8 @@ namespace SpaceDrive
         // credentials nor file paths are included in peer-to-peer messages.
         private static Reply Post(string server, string username, string password, string op, object body)
         {
-            int limit = op == "blocks" || op == "locate" ? 8192 : 32768;
-            var json = new JavaScriptSerializer { MaxJsonLength = limit, RecursionLimit = 5 };
+            int limit = op == "auto" ? 131072 : op == "blocks" || op == "locate" ? 8192 : 32768;
+            var json = new JavaScriptSerializer { MaxJsonLength = limit, RecursionLimit = 8 };
             byte[] data = Encoding.UTF8.GetBytes(json.Serialize(body));
             var uri = new Uri("https://" + server + "/_space/api/lan-" + op);
             var request = (HttpWebRequest)WebRequest.Create(uri);

@@ -35,7 +35,7 @@ x-sftpgo: &sftpgo
 
 services:
   admin:
-    image: "${SPACE_ADMIN_IMAGE:-ghcr.io/1atex/veldisk-admin:0.24.0}"
+    image: "${SPACE_ADMIN_IMAGE:-ghcr.io/1atex/veldisk-admin:0.25.0}"
     profiles: [maintenance]
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
@@ -110,7 +110,7 @@ services:
         ipv4_address: "${SPACE_SFTPGO_IP:-172.30.248.3}"
 
   portal:
-    image: "${SPACE_PORTAL_IMAGE:-ghcr.io/1atex/veldisk-portal:0.24.0}"
+    image: "${SPACE_PORTAL_IMAGE:-ghcr.io/1atex/veldisk-portal:0.25.0}"
     user: "65532:65532"
     working_dir: /policy
     restart: unless-stopped

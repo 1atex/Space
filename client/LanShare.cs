@@ -26,6 +26,9 @@ namespace SpaceDrive
             internal string Code, Fingerprint, Pair, Name;
             internal int Guests;
             internal bool Searching, Offline;
+            internal bool Auto;
+            internal string[] Folders;
+            internal long Speed;
             internal DateTime Until;
             internal IPEndPoint Address;
             internal DateTime CodeUntil;
@@ -83,6 +86,7 @@ namespace SpaceDrive
             open = offline.OpenPinned;
             post = (op, body) => Post(server, username, password, op, body);
             RestorePeers(trustRoot,server,username);
+            RestoreAuto();
             offline.TryDownload = TryDownload;
         }
 
@@ -91,7 +95,7 @@ namespace SpaceDrive
         private const int MaxPeers = 8;
         private const int LeaseHours = 8;
 
-        internal bool Active { get { lock (gate) return host != null || peers.Count > 0; } }
+        internal bool Active { get { lock (gate) return host != null || peers.Count > 0 || AutoEnabled; } }
         internal bool Hosting { get { lock (gate) return host != null; } }
         internal string HostAddress { get { lock (gate) return host == null ? "" : host.Address.Address.ToString(); } }
         internal int HostGuests { get { lock (gate) return host == null ? 0 : host.Guests; } }
@@ -105,6 +109,10 @@ namespace SpaceDrive
                 lock (gate)
                 {
                     if (host != null || pending) return true;
+                    if (autoHost != null)
+                        lock (autoHost.Clients) if (autoHost.Clients.Count > 0) return true;
+                    foreach (Session peer in autoPeers)
+                        lock (peer.Clients) if (peer.Clients.Count > 0) return true;
                     foreach (Session peer in peers)
                         lock (peer.Clients) if (peer.Clients.Count > 0) return true;
                     return false;
@@ -162,7 +170,7 @@ namespace SpaceDrive
             {
                 lock (gate)
                 {
-                    if (host == null && peers.Count == 0) return Lang.T("Локальный обмен выключен", "Local sharing off");
+                    if (host == null && peers.Count == 0) return AutoEnabled ? AutoStatus : Lang.T("Локальный обмен выключен", "Local sharing off");
                     string state = "";
                     if (host != null)
                     {
@@ -188,15 +196,18 @@ namespace SpaceDrive
                 return Array.Empty<Session>();
             lock (gate)
             {
-                if (peers.Count == 0) return Array.Empty<Session>();
+                int capacity = Math.Min(MaxPeers, peers.Count + autoPeers.Count);
+                if (capacity == 0) return Array.Empty<Session>();
                 var now = DateTime.UtcNow;
                 Session[] result = null;
                 int count = 0;
-                foreach (var peer in peers)
+                for (int i = 0; i < peers.Count + autoPeers.Count && count < capacity; i++)
                 {
+                    var peer = i < peers.Count ? peers[i] : autoPeers[i - peers.Count];
                     if (peer.Closed || peer.Until <= now || peer.Retry > now ||
-                        (peer.Miss == entry.Path && peer.MissUntil > now)) continue;
-                    if (result == null) result = new Session[peers.Count];
+                        (peer.Miss == entry.Path && peer.MissUntil > now) ||
+                        (peer.Auto && !InRoots(peer.Folders, entry.Path))) continue;
+                    if (result == null) result = new Session[capacity];
                     result[count++] = peer;
                 }
                 if (result == null) return Array.Empty<Session>();
@@ -227,6 +238,7 @@ namespace SpaceDrive
             {
                 if (disposed) return;
                 if (dispose) disposed = true;
+                StopAuto(dispose);
                 sharing = host;
                 host = null;
                 old = peers.ToArray();
@@ -286,7 +298,7 @@ namespace SpaceDrive
 
         private bool Serving(Session session)
         {
-            lock (gate) return host == session && session.Guests > 0;
+            lock (gate) return session.Auto ? autoHost == session && !AutoPaused : host == session && session.Guests > 0;
         }
 
         internal string Host(string ipv4)

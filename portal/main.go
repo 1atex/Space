@@ -135,25 +135,6 @@ func sid(r *http.Request) string {
 	}
 	return ""
 }
-func session(w http.ResponseWriter, r *http.Request, c credentials) {
-	authMu.Lock()
-	defer authMu.Unlock()
-	delete(sessions, sid(r))
-	ck := &http.Cookie{Name: cookieName, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1}
-	if c.u != "" {
-		if len(sessions) >= 2000 {
-			for k := range sessions {
-				delete(sessions, k)
-				break
-			}
-		}
-		ck.Value = token()
-		ck.MaxAge = 43200
-		c.until = time.Now().Add(12 * time.Hour)
-		sessions[ck.Value] = c
-	}
-	http.SetCookie(w, ck)
-}
 func clientIP(r *http.Request) string {
 	if ip := net.ParseIP(r.Header.Get("X-Real-IP")); ip != nil {
 		return ip.String()
@@ -199,6 +180,7 @@ func authenticate(r *http.Request, c credentials) error {
 }
 
 type folderInfo struct {
+	ID                    string `json:"id"`
 	Name                  string
 	WorkspaceID           string `json:"workspaceId"`
 	Kind                  string `json:"kind"`
@@ -352,6 +334,11 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 	if op == "setup-check" || op == "setup" || op == "brand" {
 		return setupAPI(w, r, op, d)
 	}
+	if op != "login" && op != "join" && op != "logout" {
+		if e := resumeBrowser(r); e != nil {
+			return e
+		}
+	}
 	if strings.HasPrefix(op, "mfa-") {
 		return mfaAPI(w, r, op, d)
 	}
@@ -365,7 +352,9 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 		return quickAPI(w, r, op, d)
 	}
 	if method == "POST" && op == "logout" {
-		session(w, r, credentials{})
+		if e := session(w, r, credentials{}, false); e != nil {
+			return e
+		}
 		respond(w, 200, map[string]bool{"ok": true})
 		return nil
 	}
@@ -384,6 +373,8 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 		if limited(op+ip, 90) {
 			return slow
 		}
+		label := strings.TrimSpace(field(d, "username"))
+		d["username"] = canonicalLogin(label)
 		c := credentials{u: field(d, "username"), p: field(d, "password")}
 		var res map[string]any
 		var e error
@@ -404,6 +395,10 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 		if e = mfaSession(w, r, c, d); e != nil {
 			return e
 		}
+		if e = initialSpelling(c.u, label); e != nil {
+			return e
+		}
+		res["displayName"] = displayName(c.u)
 		respond(w, 200, res)
 		return nil
 	}
@@ -483,7 +478,33 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 		if e != nil {
 			return problem{400, e.Error()}
 		}
+		if basic {
+			if e = initialSpelling(c.u, r.Header.Get("X-Space-Name-Case")); e != nil {
+				return e
+			}
+		}
+		res["displayName"] = displayName(c.u)
 		respond(w, 200, res)
+		return nil
+	}
+	if method == "POST" && (op == "name-case" || op == "logout-all") {
+		if e := authenticate(r, c); e != nil {
+			return e
+		}
+		if op == "logout-all" {
+			if e := forgetBrowsers(c.u); e != nil {
+				return e
+			}
+			if e := session(w, r, credentials{}, false); e != nil {
+				return e
+			}
+		} else {
+			if e := setDisplayName(c.u, field(d, "displayName")); e != nil {
+				return e
+			}
+			changed()
+		}
+		respond(w, 200, map[string]bool{"ok": true})
 		return nil
 	}
 	if method == "POST" && op == "workspace-accept" {
@@ -503,6 +524,9 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 	}
 	if op == "shared" || strings.HasPrefix(op, "shared-") {
 		return sharedAPI(w, r, c, op, d)
+	}
+	if op == "autoswarm" {
+		return lan.manageAuto(w, r, c, d)
 	}
 	if strings.HasPrefix(op, "team-") {
 		return teamAPI(w, r, c, op)
@@ -560,13 +584,9 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 			notifyChange()
 		}
 		if op == "member" || op == "workspace-member" {
-			authMu.Lock()
-			for k, v := range sessions {
-				if v.u == field(d, "username") {
-					delete(sessions, k)
-				}
+			if e := forgetBrowsers(field(d, "username")); e != nil {
+				return e
 			}
-			authMu.Unlock()
 			notifyChange()
 		}
 		respond(w, 200, res)
@@ -718,7 +738,7 @@ func handler() http.Handler {
 	})
 }
 
-const serverVersion = "0.24.0"
+const serverVersion = "0.25.0"
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--health" {

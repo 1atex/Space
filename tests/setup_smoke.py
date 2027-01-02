@@ -62,6 +62,15 @@ request('inspect', {'token': inv['token']})
 assert request('server-health')['quota'] == 10 << 30
 if os.getenv('VELDISK_TEST_DELTA') == '1':
     from delta_smoke import verify_delta
-    verify_delta('127.0.0.1', int(port), host, pre['username'], password, '/Team files')
+    profile = request('login', dict(auth, username=auth['username'].upper(), remember='yes'))
+    assert profile['displayName'] == auth['username'].upper()
+    assert request('profile')['username'] == auth['username']
+    request('name-case', {'displayName': auth['username'].title()})
+    assert request('profile')['displayName'] == auth['username'].title()
+    assert fid in request('autoswarm', {'folderId': fid, 'enabled': True})['enabled']
+    verify_delta('127.0.0.1', int(port), host, pre['username'], password, '/Team files', auto=True)
+    assert fid not in request('autoswarm', {'folderId': fid, 'enabled': False})['enabled']
+    request('logout-all', {})
+    request('profile', expected=401)
 request('logout', {})
 print('Owner setup, replay, login, quota, invite and health checks passed')

@@ -16,12 +16,13 @@ using Microsoft.Win32;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("Veldisk")]
 [assembly: AssemblyProduct("Veldisk Drive")]
-[assembly: AssemblyVersion("0.24.0.0")]
+[assembly: AssemblyVersion("0.25.0.0")]
 
 namespace SpaceDrive {
     internal class Profile {
         public string server { get; set; }
         public string username { get; set; }
+        [ScriptIgnore] public string DisplayName { get; private set; }
         public string drive { get; set; }
         public string secret { get; set; }
         public long capacityBytes { get; set; }
@@ -29,6 +30,7 @@ namespace SpaceDrive {
         [ScriptIgnore] public bool owner { get; set; }
         [ScriptIgnore] public FolderQuota[] folders { get; set; }
         public void Apply(AccountInfo info) {
+            DisplayName=String.Equals(info.displayName, username, StringComparison.OrdinalIgnoreCase) ? info.displayName : username;
             owner=info.owner;
             folders=info.folders;
             capacityBytes=info.capacityBytes;

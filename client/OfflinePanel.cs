@@ -133,11 +133,16 @@ namespace SpaceDrive
             });
             clear.TextAlign = ContentAlignment.MiddleRight;
 
-            Caption(network, "Swarm", 0, 0, 124, 31, 15, true);
-            lanStatus = Caption(network, "", 122, 1, 274, 30, 9, false);
+            var auto = ActionButton(network, "AutoSwarm", 0, 3, 135, true);
+            auto.Enabled = lan != null;
+            auto.Click += delegate {
+                using (var dialog = new AutoSwarmPanel(lan, store)) dialog.ShowDialog(this);
+                RefreshLan();
+            };
+            lanStatus = Caption(network, "", 139, 4, 257, 33, 9, false);
             lanStatus.TextAlign = ContentAlignment.MiddleRight;
             lanStatus.ForeColor = accent;
-            Caption(network, Lang.T("Добавьте доверенные ПК в вашей сети. До четырёх источников могут отдавать файл одновременно.", "Add trusted PCs on this network. Up to four sources can send parts of a file at the same time."), 0, 32, 396, 40, 9, false);
+            Caption(network, Lang.T("Поиск ПК, лимиты и статистика. Вручную — по коду ниже.", "Discovery, limits and traffic. Pair manually below."), 0, 44, 396, 25, 9, false);
             hostTitle = Caption(network, "", 0, 77, 396, 23, 10, true);
             addresses = new SpaceChoice {
                 AccessibleName = Lang.T("Локальный IP-адрес этого ПК", "Local IP address of this PC"), Bounds = new Rectangle(0, 109, 199, 30),
@@ -402,7 +407,7 @@ namespace SpaceDrive
                 peerStats = stats;
                 peers.Invalidate();
             }
-            peerCount.Text = Lang.T("Источники", "Sources") + "   " + names.Length + " / 8";
+            peerCount.Text = Lang.T("Источники по коду", "Paired by code") + "   " + names.Length + " / 8";
             noPeers.Visible = !any;
             peers.Visible = any;
             forgetPeer.Visible = any;
@@ -437,6 +442,7 @@ namespace SpaceDrive
             var names = lan == null ? Array.Empty<string>() : lan.PeerNames;
             RenderPeers(names, names.Select(name => lan.PeerStatus(name)).ToArray());
             lanStatus.Text = lan == null ? Lang.T("Сервер недоступен", "Server unavailable")
+                : lan.AutoEnabled ? lan.AutoStatus
                 : !active && addresses.Items.Count == 0 ? Lang.T("Нет локального адреса", "No local address") : lan.Status;
         }
     }

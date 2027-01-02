@@ -25,6 +25,7 @@ namespace SpaceDrive
     internal sealed class AccountInfo
     {
         public string username { get; set; }
+        public string displayName { get; set; }
         public long capacityBytes { get; set; }
         public bool owner { get; set; }
         public FolderQuota[] folders { get; set; }
@@ -71,7 +72,7 @@ namespace SpaceDrive
 
         // A missing API is tolerated only for an existing profile during a server upgrade.
         // The caller must still check DAV credentials before mounting. Never reuse owner status.
-        public static AccountInfo Fetch(string server, string username, string password, bool existing)
+        public static AccountInfo Fetch(string server, string username, string password, bool existing, string spelling = null)
         {
             Validate(server, username);
             if (String.IsNullOrEmpty(password)) throw new InvalidDataException(Lang.T("Введите пароль.", "Enter your password."));
@@ -81,6 +82,9 @@ namespace SpaceDrive
             req.Proxy = null;
             req.Method = "GET";
             Installation.Identify(req,username);
+            if (!String.IsNullOrEmpty(spelling) && spelling!=username && String.Equals(spelling,username,StringComparison.OrdinalIgnoreCase) &&
+                System.Text.RegularExpressions.Regex.IsMatch(spelling,@"\A[A-Za-z0-9][A-Za-z0-9_-]{0,62}\z"))
+                req.Headers["X-Space-Name-Case"]=spelling;
             req.Accept = "application/json";
             req.Timeout = 12000;
             req.ReadWriteTimeout = 12000;

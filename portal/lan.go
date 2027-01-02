@@ -23,6 +23,7 @@ import (
 type lanPair struct {
 	host, guest, addr, fingerprint string
 	until                          time.Time
+	auto                           *autoRoute
 }
 type lanGrant struct {
 	pair      lanPair
@@ -36,11 +37,13 @@ type lanRegistry struct {
 	grants       map[string]lanGrant
 	checks       chan struct{}
 	digests      map[lanRange]lanHashes
+	auto         autoRegistry
 }
 
 func newLAN() *lanRegistry {
 	return &lanRegistry{codes: make(map[string]lanPair), pairs: make(map[string]lanPair), grants: make(map[string]lanGrant),
-		checks: make(chan struct{}, 4), digests: make(map[lanRange]lanHashes)}
+		checks: make(chan struct{}, 4), digests: make(map[lanRange]lanHashes),
+		auto: autoRegistry{path: "secrets/autoswarm.json", devices: make(map[string]*autoDevice)}}
 }
 
 var lan = newLAN()
@@ -50,6 +53,7 @@ var lanCode = regexp.MustCompile("^[0-9]{10}$")
 func (l *lanRegistry) expire(now time.Time) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.expireAuto(now)
 	for k, v := range l.codes {
 		if !now.Before(v.until) {
 			delete(l.codes, k)
@@ -115,8 +119,8 @@ func (l *lanRegistry) join(c credentials, code string) (any, error) {
 
 // A pair is never an access grant. Check the same path under both policies
 // and check DAV under the calling user's credentials on each side.
-func lanVersion(r *http.Request, c credentials, v lanPair, p string) (string, int64, error) {
-	if !validPath(p, true) || strings.HasPrefix(path.Base(p), ".space-") || checkPolicy(v.guest, p, 0, false) != 200 || checkPolicy(v.host, p, 0, false) != 200 {
+func (l *lanRegistry) version(r *http.Request, c credentials, v lanPair, p string) (string, int64, error) {
+	if !validPath(p, true) || strings.HasPrefix(path.Base(p), ".space-") || !l.allowed(r, v, p) {
 		return "", 0, denied
 	}
 	tag, n, err := quickHead(r, c, p)
@@ -132,7 +136,7 @@ func (l *lanRegistry) issue(r *http.Request, c credentials, id, p string) (any, 
 	if !ok || v.guest != c.u || !time.Now().Before(v.until) {
 		return nil, denied
 	}
-	tag, n, e := lanVersion(r, c, v, p)
+	tag, n, e := l.version(r, c, v, p)
 	if e != nil {
 		return nil, e
 	}
@@ -159,8 +163,8 @@ func (l *lanRegistry) redeem(r *http.Request, c credentials, ticket, fp string) 
 	if !allowed || !time.Now().Before(g.until) || !time.Now().Before(g.pair.until) {
 		return nil, denied
 	}
-	tag, n, e := lanVersion(r, c, g.pair, g.path)
-	if e != nil || tag != g.tag || n != g.size || !time.Now().Before(g.until) || !time.Now().Before(g.pair.until) {
+	tag, n, e := l.version(r, c, g.pair, g.path)
+	if e != nil || tag != g.tag || n != g.size || !time.Now().Before(g.until) || !time.Now().Before(g.pair.until) || (g.pair.auto != nil && !l.allowed(r, g.pair, g.path)) {
 		return nil, denied
 	}
 	return map[string]any{"path": g.path, "size": n, "etag": tag}, nil
@@ -254,7 +258,7 @@ func (l *lanRegistry) blocks(r *http.Request, c credentials, d map[string]any) (
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
 	r = r.WithContext(ctx)
-	tag, size, e := lanVersion(r, c, v, p)
+	tag, size, e := l.version(r, c, v, p)
 	if e != nil || tag != field(d, "etag") || offset >= size || (count-1)*block >= size-offset {
 		return nil, denied
 	}
@@ -262,7 +266,7 @@ func (l *lanRegistry) blocks(r *http.Request, c credentials, d map[string]any) (
 	if e != nil {
 		return nil, e
 	}
-	if !time.Now().Before(v.until) || checkPolicy(v.guest, p, 0, false) != 200 || checkPolicy(v.host, p, 0, false) != 200 {
+	if !time.Now().Before(v.until) || !l.allowed(r, v, p) {
 		return nil, denied
 	}
 	return map[string]any{"etag": tag, "size": size, "offset": offset, "block": block, "hashes": values}, nil
@@ -287,7 +291,7 @@ func (l *lanRegistry) locate(c credentials, raw any) (any, error) {
 		}
 		seen[id] = true
 		pair, ok := l.pairs[id]
-		if ok && pair.guest == c.u && now.Before(pair.until) {
+		if ok && pair.auto == nil && pair.guest == c.u && now.Before(pair.until) {
 			peers = append(peers, map[string]string{"pair": id, "address": pair.addr, "fingerprint": pair.fingerprint})
 		}
 	}
@@ -295,19 +299,33 @@ func (l *lanRegistry) locate(c credentials, raw any) (any, error) {
 }
 
 func (l *lanRegistry) api(w http.ResponseWriter, r *http.Request, op string, d map[string]any) error {
-	if r.Method != "POST" || (op != "lan-open" && op != "lan-join" && op != "lan-ticket" && op != "lan-redeem" && op != "lan-blocks" && op != "lan-locate") {
+	if r.Method != "POST" || (op != "lan-open" && op != "lan-join" && op != "lan-ticket" && op != "lan-redeem" && op != "lan-blocks" && op != "lan-locate" && op != "lan-auto" && op != "lan-folders") {
 		return bad
 	}
 	user, pw, ok := r.BasicAuth()
 	if !ok || len(r.Header.Values("Authorization")) != 1 {
 		return unauth
 	}
-	if limited("lan:"+clientIP(r), 2400) {
+	budget := "lan:" + clientIP(r)
+	if limited(budget, 2400) {
 		return slow
 	}
 	c := credentials{u: user, p: pw}
 	if err := authenticate(r, c); err != nil {
 		return err
+	}
+	// A shared NAT should not impose a single block budget on an entire
+	// office. Keep failed logins and rendezvous requests on the IP budget.
+	if op == "lan-ticket" || op == "lan-blocks" || op == "lan-redeem" {
+		authMu.Lock()
+		if v, ok := attempts[budget]; ok && v.n > 0 {
+			v.n--
+			attempts[budget] = v
+		}
+		authMu.Unlock()
+		if limited("lan-transfer:"+user, 24000) {
+			return slow
+		}
 	}
 	if (op == "lan-open" || op == "lan-join") && (limited(op+":"+user, 12) || limited(op+":ip:"+clientIP(r), 150)) {
 		return slow
@@ -315,6 +333,8 @@ func (l *lanRegistry) api(w http.ResponseWriter, r *http.Request, op string, d m
 	var out any
 	var e error
 	switch op {
+	case "lan-auto", "lan-folders":
+		out, e = l.announce(r, c, op, d)
 	case "lan-locate":
 		out, e = l.locate(c, d["pairs"])
 	case "lan-open":

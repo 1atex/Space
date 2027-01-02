@@ -192,6 +192,9 @@ func people() (map[string]any, error) {
 		if err != nil {
 			return nil, err
 		}
+		for _, m := range members {
+			m["displayName"] = displayName(field(m, "username"))
+		}
 		if err = s.addSharedPermits(members); err != nil {
 			return nil, err
 		}

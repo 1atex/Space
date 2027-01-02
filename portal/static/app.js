@@ -73,11 +73,11 @@ function auth(inv,error,existing=false){
  const join=!!inv&&!existing&&!known
  document.title=(inv?tr('Приглашение'):tr('Вход'))+' · Veldisk'
  const loginFields='<label>'+tr('Логин')+'<input name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="63" placeholder="'+(join?tr('Латинские буквы и цифры'):tr('Ваш логин'))+'" required></label>'+
- '<label>'+tr('Пароль')+'<span class="password"><input type="password" name="password" autocomplete="'+(join?'new':'current')+'-password" '+(join?'minlength="12" maxlength="128"':'')+' placeholder="'+(join?tr('От 12 символов'):tr('Введите пароль'))+'" required>'+act('reveal','eye',tr('Показать пароль'))+'</span></label>'
+ '<label>'+tr('Пароль')+'<span class="password"><input type="password" name="password" autocomplete="'+(join?'new':'current')+'-password" '+(join?'minlength="12" maxlength="128"':'')+' placeholder="'+(join?tr('От 12 символов'):tr('Введите пароль'))+'" required>'+act('reveal','eye',tr('Показать пароль'))+'</span></label><label class="remember"><input type="checkbox" name="remember" value="yes"'+(SpaceLang.desktop?' checked':'')+'>'+tr('Запомнить меня на 30 дней')+'</label>'
  const invitation=inv?'<p class="muted">'+(workspace?tr('Пространство'):tr('Приглашение'))+' «'+esc(inv.workspaceName||inv.label)+'»</p><div class="invited">'+(inv.folders||[]).map(f=>'<div>'+icon('folder')+esc(f.name)+'<small>'+role(f.role)+'</small></div>').join('')+'</div>'+(workspace?notice(tr('Личная папка будет доступна только вам и владельцу диска.')):''):notice(SpaceLang.desktop?tr('Войдите, чтобы управлять файлами и доступом в приложении.'):tr('Файлы и общие папки на любом устройстве.'))
  const extra=SpaceLang.desktop?'':mobileDevice?(!location.hash.includes('=')?shortcutButton():''):'<div class="divider">'+tr('или')+'</div>'+windows
  const switchMode=inv?'<button type="button" class="back" id="switchLogin">'+(known?tr('Использовать другой аккаунт'):existing?tr('Создать новый аккаунт'):tr('У меня уже есть аккаунт'))+'</button>':extra
- const label=known?(me.owner?tr('Открыть на диске'):tr('Присоединиться как')+' '+esc(me.username)):existing?tr('Войти и присоединиться'):join?tr('Присоединиться'):tr('Войти')
+ const label=known?(me.owner?tr('Открыть на диске'):tr('Присоединиться как')+' '+esc(me.displayName||me.username)):existing?tr('Войти и присоединиться'):join?tr('Присоединиться'):tr('Войти')
  root.innerHTML='<div class="auth"><header>'+logo+SpaceLang.button+'</header><article>'+
  '<div class="auth-mark">'+icon(inv?'users-round':'hard-drive')+'</div>'+
  (error?'<h1>'+tr('Приглашение недоступно')+'</h1>'+notice(error)+'<a href="#files" class="primary">'+tr('Ко входу')+'</a>':
@@ -87,7 +87,7 @@ function auth(inv,error,existing=false){
  if($('#switchLogin'))$('#switchLogin').onclick=()=>auth(inv,null,!existing)
  if(!error)bind($('form'),async d=>{
   if(!known){
-   d.username=d.username.trim().toLowerCase()
+   d.username=d.username.trim()
    if(join)d.token=token
    me=await api(join?'join':'login',d)
   }
@@ -113,7 +113,7 @@ function shell(){
  const hint=mode==='delivery'?tr('Папка или участник'):mode==='backups'?tr('Поиск в папке снимка'):inLog()?tr('Поиск по пути или автору'):mode==='spaces'?SpaceUI.hint():mode==='files'?tr('Поиск по всему диску'):tr('Поиск')
  const search='<label class="find">'+icon('search')+'<input type="search" aria-label="'+tr('Поиск')+'" placeholder="'+hint+'">'+
   (mode==='files'?'<kbd>Ctrl K</kbd>':'')+'</label>'
- const profile='<button class="account" data-do="account" aria-label="'+esc(me.username)+'"><b>'+esc(me.username[0].toUpperCase())+'</b><span>'+esc(me.username)+'</span>'+icon('chevron-down')+'</button>'
+ const profile='<button class="account" data-do="account" aria-label="'+esc(me.displayName||me.username)+'"><b>'+esc(me.username[0].toUpperCase())+'</b><span>'+esc(me.displayName||me.username)+'</span>'+icon('chevron-down')+'</button>'
  root.innerHTML='<div class="desk"><header class="top">'+logo+
   search+act('refresh','refresh-cw',tr('Обновить'))+act('notifications','bell',tr('Уведомления'))+SpaceLang.button+profile+
   '</header><aside class="rail"><nav>'+menu+'</nav>'+storagePanel()+'</aside><section class="pane"><div id="view"></div></section></div>'
@@ -240,7 +240,7 @@ function devices(clients){
 }
 function memberRow(m,i){
  const update=hasUpdate(m)?'<span class="outdated">'+tr('Есть обновление')+'</span>':''
- return '<div class="row member" data-member="'+esc(m.username)+'"><b>'+esc(m.username[0].toUpperCase())+'</b><div class="grow"><div class="member-title"><strong>'+esc(m.username)+'</strong>'+update+'</div>'+devices(m.clients)+'</div><div class="tags">'+(m.owner?tr('Владелец'):memberPills(m.folders))+'</div>'+(m.owner?'':act('access:'+i,'settings',tr('Настроить доступ')))+'</div>'
+ return '<div class="row member" data-member="'+esc(m.username)+'"><b>'+esc(m.username[0].toUpperCase())+'</b><div class="grow"><div class="member-title"><strong>'+esc(m.displayName||m.username)+'</strong>'+update+'</div>'+devices(m.clients)+'</div><div class="tags">'+(m.owner?tr('Владелец'):memberPills(m.folders))+'</div>'+(m.owner?'':act('access:'+i,'settings',tr('Настроить доступ')))+'</div>'
 }
 const actions={snapshot:tr('Резервная копия'),delete:tr('Удаление'),replace:tr('Изменение'),create:tr('Загрузка'),mkdir:tr('Новая папка'),move:tr('Перемещение'),copy:tr('Копирование'),restore:tr('Восстановление')}
 const filename=p=>p.split('/').pop()
@@ -519,12 +519,12 @@ async function action(command){
  case 'notice-file':return Inbox.send(p)
  case 'mobile-help':shortcutHelp();break
  case 'account':
-  modal(me.username,notice((me.owner?tr('Владелец'):tr('Участник'))+' · '+location.hostname)+
-   Inbox.button()+shortcutButton()+SharedUI.connect()+act('mfa','lock-keyhole',tr('Двухфакторная защита'),'flat')+
+  modal(me.displayName||me.username,notice((me.owner?tr('Владелец'):tr('Участник'))+' · '+location.hostname)+
+   act('name-case','settings',tr('Регистр логина'),'flat')+Inbox.button()+shortcutButton()+SharedUI.connect()+act('mfa','lock-keyhole',tr('Двухфакторная защита'),'flat')+
    (me.owner?'<a class="flat" href="#backups">'+icon('shield-check')+screens.backups+'</a>'+HealthUI.button():'')+windows+
    '<a class="flat" href="'+SpaceLang.route('connect.html')+'">'+icon('monitor')+tr('Устройства')+'</a>'+updateHelp()+
    (SpaceLang.desktop?notice(tr('Диск в Проводнике останется подключён.')):'')+
-   act('logout','log-out',logoutLabel,'flat'))
+   act('logout','log-out',logoutLabel,'flat')+act('logout-all','log-out',tr('Завершить все сеансы'),'flat'))
   break
  case 'attention':
  case 'updates':{
@@ -541,6 +541,22 @@ async function action(command){
    (document.body.classList.contains('noexe')?notice(tr('Скачать Space.exe с этого сервера пока нельзя. Попросите файл у владельца диска.')):'')+
    notice(tr('Старые клиенты не передают номер версии. Если вы пользуетесь только браузером, обновлять ничего не нужно.')));break
  }
+ case 'name-case':
+  modal(tr('Регистр логина'),notice(tr('Можно изменить только регистр букв. Файлы и права останутся прежними.'))+
+   '<label>'+tr('Логин')+'<input autocomplete="off" name="displayName" maxlength="63" spellcheck="false" required value="'+esc(me.displayName||me.username)+'"></label>',tr('Сохранить'),async d=>{
+    if(d.displayName.toLowerCase()!==me.username)throw Error(tr('Можно изменить только регистр букв.'))
+    await api('name-case',d)
+    me.displayName=d.displayName
+    dlg.close()
+    await render()
+   })
+  break
+ case 'logout-all':
+  if(uploading)return toast(tr('Дождитесь завершения загрузки.'))
+  if(restoring||BackupUI.restoring())return toast(tr('Дождитесь окончания восстановления.'))
+  modal(tr('Завершить все сеансы'),notice(tr('Придётся войти заново в приложении и браузерах на всех устройствах. Диски в Проводнике останутся подключёнными.')),
+   tr('Завершить все сеансы'),()=>action('logout-all-confirmed'))
+  break
  case 'logout':
   if(uploading)return toast(tr('Дождитесь завершения загрузки.'))
   if(restoring)return toast(tr('Дождитесь окончания восстановления.'))
@@ -551,19 +567,20 @@ async function action(command){
    break
   }
   return action('logout-confirmed')
- case 'logout-confirmed':await api('logout',{});focusFolder='';sharedBudget=null;seq++;SpaceUI.reset();Inbox.reset();BackupUI.reset();me=null;info=null;links=null;logbook=null;items=[];$('#working').hidden=true;dlg.close();history.replaceState(null,'',SpaceLang.route());auth();break
+ case 'logout-all-confirmed':
+ case 'logout-confirmed':await api(op==='logout-all-confirmed'?'logout-all':'logout',{});focusFolder='';sharedBudget=null;seq++;SpaceUI.reset();Inbox.reset();BackupUI.reset();me=null;info=null;links=null;logbook=null;items=[];$('#working').hidden=true;dlg.close();history.replaceState(null,'',SpaceLang.route());auth();break
  case 'invite':invite();break
  case 'access':{
   const m=info.members[n]
   const joined=m.folders.filter(f=>f.workspaceId)
-  modal(tr('Доступ ·')+' '+m.username,GroupsUI.personal(m)+SpaceUI.memberships(joined)+act('sh-permit:'+n,'folder-plus',tr('Создание общих папок ·')+' '+(m.sharedGiB?m.sharedGiB+' '+tr('ГиБ'):tr('выключено')),'flat')+act('remove:'+n,'user-round',tr('Отключить участника'),'flat red'),tr('Сохранить'),d=>{
+  modal(tr('Доступ ·')+' '+(m.displayName||m.username),GroupsUI.personal(m)+SpaceUI.memberships(joined)+act('sh-permit:'+n,'folder-plus',tr('Создание общих папок ·')+' '+(m.sharedGiB?m.sharedGiB+' '+tr('ГиБ'):tr('выключено')),'flat')+act('remove:'+n,'user-round',tr('Отключить участника'),'flat red'),tr('Сохранить'),d=>{
    const g=choices(d)
    if(!Object.keys(g).length&&!joined.length&&!m.groups?.length)throw Error(tr('Выберите папку или отключите участника.'))
    return done('member',{username:m.username,grants:g,groupRev:m.groupRev||''})
   })
   AccessPreview.attach(m);break
  }
- case 'remove':confirmAct(tr('Отключить участника?'),info.members[n].username+' '+tr('потеряет доступ ко всем папкам. Этот логин останется занят.')+' '+tr('Скачанные ранее копии останутся у участника.'),tr('Отключить'),'member',{username:info.members[n].username,grants:{},disable:true});break
+ case 'remove':confirmAct(tr('Отключить участника?'),(info.members[n].displayName||info.members[n].username)+' '+tr('потеряет доступ ко всем папкам. Этот логин останется занят.')+' '+tr('Скачанные ранее копии останутся у участника.'),tr('Отключить'),'member',{username:info.members[n].username,grants:{},disable:true});break
  case 'revoke':confirmAct(tr('Закрыть приглашение?'),info.invites[n].label+' '+tr('· Уже подключённые участники сохранят доступ.'),tr('Закрыть приглашение'),'revoke',{id:info.invites[n].id});break
  case 'upload':$('#pick').click();break
  case 'mkdir':nameModal();break

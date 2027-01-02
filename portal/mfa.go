@@ -122,6 +122,9 @@ func initMFA(file string) error {
 	if _, e = aead.Open(nil, nil, proof, []byte("space-mfa-v1")); e != nil {
 		return errors.New("mfa.key does not match database")
 	}
+	if _, e = db.Exec(browserSchema); e != nil {
+		return e
+	}
 	rows, e := db.Query("SELECT login FROM factors")
 	if e != nil {
 		return e
@@ -266,8 +269,7 @@ func (s *mfaStore) cleanup(now time.Time) {
 func mfaSession(w http.ResponseWriter, r *http.Request, c credentials, d map[string]any) error {
 	s := mfa
 	if s == nil {
-		session(w, r, c)
-		return nil
+		return session(w, r, c, false)
 	}
 	s.Lock()
 	defer s.Unlock()
@@ -295,7 +297,9 @@ func mfaSession(w http.ResponseWriter, r *http.Request, c credentials, d map[str
 			return e
 		}
 	}
-	session(w, r, c)
+	if e := session(w, r, c, !recovered && field(d, "remember") == "yes"); e != nil {
+		return e
+	}
 	if recovered {
 		// A user with only one recovery code left can still rotate credentials.
 		for _, ck := range (&http.Response{Header: w.Header()}).Cookies() {
@@ -466,6 +470,9 @@ func (s *mfaStore) change(w http.ResponseWriter, r *http.Request, id string, c c
 			codes = append(codes, v[:4]+"-"+v[4:8]+"-"+v[8:12]+"-"+v[12:])
 		}
 	}
+	if _, e = tx.Exec("DELETE FROM browser_sessions WHERE login=?", c.u); e != nil {
+		return nil, e
+	}
 	if e = tx.Commit(); e != nil {
 		return nil, e
 	}
@@ -483,6 +490,8 @@ func (s *mfaStore) change(w http.ResponseWriter, r *http.Request, id string, c c
 		}
 	}
 	authMu.Unlock()
-	session(w, r, c)
+	if e := session(w, r, c, false); e != nil {
+		return nil, e
+	}
 	return map[string]any{"enabled": op != "mfa-disable", "codes": codes}, nil
 }

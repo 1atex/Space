@@ -1,6 +1,24 @@
-param([string]$DefaultServer,[string]$Output='Space.exe',[string]$Installer,[string]$UpdatePublicKey,[switch]$AppOnly,[switch]$Official)
+param([string]$DefaultServer,[string]$Output='Space.exe',[string]$Installer,[string]$UpdatePublicKey,[switch]$AppOnly,[switch]$Official,
+    [string]$SigningThumbprint,[string]$TimestampServer)
 if($Official -and (!$DefaultServer -or !$UpdatePublicKey -or $AppOnly)){throw 'An official drive build requires a publisher and its update key.'}
 $ErrorActionPreference='Stop'
+if ($SigningThumbprint -or $TimestampServer) {
+    if ($SigningThumbprint -notmatch '^[A-Fa-f0-9]{40}$' -or $TimestampServer -notmatch '^https?://\S+$') {
+        throw 'Specify a certificate thumbprint and the timestamp server URL together.'
+    }
+    $cert=Get-Item -LiteralPath "Cert:\CurrentUser\My\$SigningThumbprint"
+    if (!$cert.HasPrivateKey -or $cert.Subject -eq $cert.Issuer -or !$cert.Verify()) {
+        throw 'Expected a trusted publisher certificate with a private key.'
+    }
+}
+function Set-VeldiskSignature([string]$File) {
+    if (!$SigningThumbprint) {return}
+    $null=Set-AuthenticodeSignature -LiteralPath $File -Certificate $cert -TimestampServer $TimestampServer -HashAlgorithm SHA256
+    $check=Get-AuthenticodeSignature -LiteralPath $File
+    if ($check.Status -ne 'Valid' -or !$check.TimeStamperCertificate -or $check.SignerCertificate.Thumbprint -ne $SigningThumbprint) {
+        throw "Signature or timestamp verification failed for $File."
+    }
+}
 $Output=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
 $ref=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'WinFsp\bin\winfsp-msil.dll'
 $compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
@@ -25,6 +43,7 @@ try {
     & (Join-Path $PSScriptRoot 'desktop\sdk.ps1') -Destination $sdk
     & $compiler /nologo /target:library /platform:x86 /optimize+ /codepage:65001 "/out:$sdk\Veldisk.Desktop.dll" /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$sdk\Microsoft.Web.WebView2.Core.dll" "/r:$sdk\Microsoft.Web.WebView2.WinForms.dll" "$PSScriptRoot\desktop\Window.cs"
     if($LASTEXITCODE){throw 'Desktop build failed.'}
+    Set-VeldiskSignature "$sdk\Veldisk.Desktop.dll"
     $build+='/define:DESKTOP_HOST'
     foreach($part in 'Veldisk.Desktop.dll','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','LICENSE.txt','NOTICE.txt'){
         $build+="/resource:$sdk\$part,desktop.$part"
@@ -33,6 +52,7 @@ try {
         $build+='/define:APP_ONLY'
     }else{
         & (Join-Path $PSScriptRoot 'explorer.ps1') -Destination $native
+        Set-VeldiskSignature $native
         $build+="/resource:$native,explorer-x64.dll"
         $build+="/resource:$Installer,winfsp.msi"
     }
@@ -66,4 +86,5 @@ try {
     if(Test-Path -LiteralPath $native){Remove-Item -LiteralPath $native}
     if($file -and (Test-Path -LiteralPath $file)){Remove-Item -LiteralPath $file}
 }
+Set-VeldiskSignature $Output
 Get-FileHash -LiteralPath $Output

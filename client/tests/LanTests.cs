@@ -209,6 +209,7 @@ namespace SpaceDrive
                     }), "concurrent download failed");
                     Assert(race.IsSet && a.FirstRead == 0 && b.FirstRead == RemoteBlock, "overlapping leases");
                     Assert(progress == a.File.Size && guest.peers.All(p => p.Bytes > 0), "idle second source");
+                    Assert(guest.LanPinned == a.File.Size && guest.peers.All(p => p.Speed > 0), "verified Swarm accounting");
                     Assert(a.Batches + b.Batches == 1, "duplicate manifest requests");
                     Assert(File.ReadAllBytes(path).SequenceEqual(a.Data), "concurrent download corrupt");
                     File.Delete(path);
@@ -221,6 +222,7 @@ namespace SpaceDrive
                     long before = guest.peers[1].Bytes;
                     Assert(guest.TryDownload(a.File, path, null), "source loss aborted download");
                     Assert(race.IsSet && guest.peers[1].Bytes - before == a.File.Size, "missing block not reassigned");
+                    Assert(guest.LanPinned == 2 * a.File.Size, "partial data counted twice");
                     Assert(File.ReadAllBytes(path).SequenceEqual(a.Data), "reassigned block corrupt");
                     File.Delete(path);
                 }
@@ -244,6 +246,7 @@ namespace SpaceDrive
 
         private static void Run()
         {
+            AutoSwarmTests.Run();
             foreach (string value in new[] {"127.0.0.1:1024", "example.org:3333", "172.32.0.1:1024", "169.254.1.1:7777",
                                             "192.168.3.4:80", "10.1:1111", "10.1.1.1:65536", "8.8.8.8:7777", "[::1]:1234"})
                 try { ParseAddress(value); throw new Exception("bad address accepted: " + value); }
@@ -329,6 +332,7 @@ namespace SpaceDrive
                 Console.WriteLine("OK cancel cleanup, denied ticket, changed metadata, missing pin, immediate stop");
             }
             RunSwarm(path);
+            CheckSwarmControls();
             CheckRecovery();
         }
 

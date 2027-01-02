@@ -35,6 +35,8 @@ namespace SpaceDrive
         private string current, progress = "", warning = "";
 
         internal volatile Func<Entry,string,Action<long,long>,bool> TryDownload = null;
+        private long serverPinned;
+        internal long ServerPinned { get { return Interlocked.Read(ref serverPinned); } }
 
         private sealed class State
         {
@@ -590,6 +592,9 @@ namespace SpaceDrive
                 }
                 progress = label;
             }
+            bool fromServer = false;
+            // DownloadPin reports the restored prefix first. Exclude all reused blocks.
+            long serverDone = key == null ? 0 : -1;
             Action<long,long> report = delegate(long done, long total)
             {
                 YieldToReader();
@@ -597,6 +602,11 @@ namespace SpaceDrive
                 {
                     Check(pin, cycle);
                     if (done < 0 || done > e.Size || (total >= 0 && total != e.Size)) throw Changed();
+                    if (fromServer)
+                    {
+                        if (serverDone >= 0 && done > serverDone) Interlocked.Add(ref serverPinned, done - serverDone);
+                        serverDone = done;
+                    }
                     received = done;
                     if (done >= nextCheck)
                     {
@@ -633,6 +643,7 @@ namespace SpaceDrive
                 if (!local)
                 {
                     lock (gate) Check(pin, cycle);
+                    fromServer = true;
                     if (key == null) dav.Download(e.Path, target, report);
                     else dav.DownloadPin(e, target, report);
                 }

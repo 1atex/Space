@@ -52,7 +52,7 @@ namespace SpaceDrive {
             FormBorderStyle=FormBorderStyle.None;ClientSize=new Size(W,Body);
             heading=Caption("Veldisk",64,9,156,26,15,ink,true);
             identity=Caption("",76,34,149,21,9,muted);
-            hints.SetToolTip(identity,p.username+"  ·  "+p.server);
+            hints.SetToolTip(identity,(p.DisplayName??p.username)+"  ·  "+p.server);
             Search=Symbol(Lang.T("Поиск по диску  ·  Ctrl+Shift+F","Search drive  ·  Ctrl+Shift+F"),"search",232);
             Alerts=Symbol(Lang.T("Центр уведомлений","Notification center"),"bell",271);
             ((ActionButton)Alerts).Decoration=DrawBadge;
@@ -191,7 +191,7 @@ namespace SpaceDrive {
             if(mounted!=connected||readonlyMode!=disconnected)Invalidate();
             mounted=connected;readonlyMode=disconnected;
             identity.Text=connected?(disconnected?Lang.T("Без сети · только чтение","Offline · read-only"):
-                Lang.T("Подключено · ","Connected · ")+profile.username):
+                Lang.T("Подключено · ","Connected · ")+(profile.DisplayName??profile.username)):
                 starting?Lang.T("Подключение…","Connecting…"):Lang.T("Нет подключения","Disconnected");
             drive.Text=Lang.T("Диск ","Drive ")+profile.drive+":";
             long total=profile.capacityBytes;

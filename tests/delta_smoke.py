@@ -8,7 +8,7 @@ import time
 from urllib.parse import quote
 
 
-def verify_delta(ip, port, host, user, password, folder):
+def verify_delta(ip, port, host, user, password, folder, auto=False):
     def b64(data):
         return base64.b64encode(data).decode('ascii')
 
@@ -95,3 +95,16 @@ def verify_delta(ip, port, host, user, password, folder):
     found = lan('locate', pairs=pairs)['peers']
     assert len(found) == 2 and {p['pair'] for p in found} == set(pairs)
     print('Swarm paired lookup and range digests verified')
+
+    if auto:
+        source = secrets.token_hex(32)
+        target = secrets.token_hex(32)
+        lan('auto', device=source, folders=[folder[1:]], address='192.168.10.3:18720',
+            fingerprint=secrets.token_hex(32))
+        result = lan('auto', device=target)
+        assert len(result['peers']) == 1 and result['peers'][0]['folders'] == [folder[1:]]
+        pair = result['peers'][0]['pair']
+        assert lan('ticket', pair=pair, path=path)['etag'] == ticket['etag']
+        lan('auto', device=source, disabled=True)
+        assert lan('auto', device=target)['peers'] == []
+        print('AutoSwarm discovery, ticket and withdrawal verified')

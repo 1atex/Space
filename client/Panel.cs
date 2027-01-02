@@ -302,7 +302,8 @@ namespace SpaceDrive {
                 try{address=change?p.server:AccountApi.Address(server.Text);}
                 catch(InvalidDataException e){info.ForeColor=error;info.Text=e.Message;server.Focus();return;}
                 server.Text=address;
-                string name=change?p.username:login.Text.Trim();
+                string spelling=login.Text.Trim();
+                string name=change?p.username:spelling.ToLowerInvariant();
                 string pw=field.Text;
                 if(String.IsNullOrWhiteSpace(address)){server.Focus();return;}
                 if(password&&String.IsNullOrWhiteSpace(name)){login.Focus();return;}
@@ -314,7 +315,7 @@ namespace SpaceDrive {
                     AccountInfo account;
                     if(password){
                         account=await Task.Run(delegate{
-                            var result=AccountApi.Fetch(address,name,pw,change && p.capacityBytes>0);
+                            var result=AccountApi.Fetch(address,name,pw,change && p.capacityBytes>0,spelling);
                             new Dav(address,name,pw).List("/");
                             return result;
                         });
@@ -405,6 +406,12 @@ namespace SpaceDrive {
                     ()=>!MovingFiles&&readyJobs.Count==0&&checking==null&&!Updater.RollbackRequested&&!SendingBusy&&!editing&&!starting&&!exiting&&host!=null&&!storage.Offline&&(offline==null||!offline.Busy)&&(lan==null||!lan.Busy),
                     ()=>ShowSend(null),()=>SendQueue.Display);
                 window.NotifyReady=QueueReadyFolder;
+                if(lan!=null&&offline!=null)window.OpenSwarm=delegate{
+                    if(editing||exiting||lan==null||offline==null)return;
+                    editing=true;
+                    try{using(var dialog=new AutoSwarmPanel(lan,offline))dialog.ShowDialog(window);}
+                    finally{editing=false;}
+                };
                 window.OpenMigration=ShowMigration;
                 window.MigrationStatus=MigrationSummary;
                 window.FormClosed+=delegate{if(transfers==window)transfers=null;};

@@ -18,6 +18,7 @@ const RootUI=(()=>{
   const count=hiddenFolders().length
   const body=(me.owner?
    command('preview','eye',tr('Проверить доступ'))+
+   command('autoswarm','share-2','AutoSwarm')+
    command('templates','layout-grid',tr('Шаблоны'))+
    command('archived','inbox',tr('Архив')):'')+
    (count?command('hidden','eye-off',tr('Скрытые')+' · '+count):'')+Explorer.shortcuts()
@@ -28,6 +29,7 @@ const RootUI=(()=>{
    metric(tr('Лимит'),bytes(f.quotaBytes))+
    metric(tr('Ваш доступ'),me.owner?tr('Владелец'):role(f.role)))
   const manage=me.owner?
+   command('autoswarm:'+n,'share-2','AutoSwarm')+
    command('rename:'+n,'pencil',tr('Переименовать'))+
    command('quota:'+n,'hard-drive',tr('Изменить лимит'))+
    command('save-template:'+n,'layout-grid',tr('Сохранить как шаблон')):''
@@ -233,6 +235,7 @@ const RootUI=(()=>{
   case 'sh-save-template':return saveTemplate(f)
   case 'sh-templates':return templates()
   case 'sh-preview':return preview()
+  case 'sh-autoswarm':return AutoSwarmUI(f?.id)
   case 'sh-archive':return archive(f)
   case 'sh-archived':return archived()
   }

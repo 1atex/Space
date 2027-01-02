@@ -17,7 +17,7 @@ const DesktopSession=(()=>{
  }
  function blankLogin(){
   const form=$('.auth form')
-  if(route()!=='#files'||!form||form.querySelectorAll('input').length!==2)return false
+  if(route()!=='#files'||!form||form.querySelectorAll('input:not([name=remember])').length!==2||form.elements.remember?.checked===false)return false
   return form.querySelector('input[name=username]')?.value===''&&
    form.querySelector('input[name=password][type=password]')?.value===''&&
    form.querySelector('[role=alert]')?.textContent===''&&form.querySelector('[type=submit]')?.disabled===false

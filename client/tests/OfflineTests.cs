@@ -114,6 +114,7 @@ namespace SpaceDrive
                             Check(server.Gets == before + 1, "unexpected requests for holes");
                             Check(server.LastOffset == (scenario == "resume" ? block : 0), "resume offset");
                             Check(server.LastLength == (scenario == "resume" ? block : scenario == "corrupt" ? 2 * block : 3 * block), "resume length");
+                            Check(cache.ServerPinned == server.LastLength, "restored bytes counted as server traffic");
                             var bytes = new byte[1];
                             Check(cache.Read(FilePath, 0, bytes, 1) == 1 && bytes[0] == (scenario == "resume" ? 'x' : 'a'), "first block");
                             Check(cache.Read(FilePath, block, bytes, 1) == 1 && bytes[0] == (scenario == "resume" ? 'e' : 'a'), "gap");
