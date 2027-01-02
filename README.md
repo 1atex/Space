@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.18.0 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
+  <strong>English</strong> · <a href="README.ru.md">Русский</a> &nbsp; · &nbsp; Windows 10/11 x64 &nbsp; · &nbsp; v0.19.0 &nbsp; · &nbsp; <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
@@ -18,6 +18,7 @@
   <a href="#team">Share a folder</a> &nbsp; · &nbsp;
   <a href="#drop">Veldisk Drop</a> &nbsp; · &nbsp;
   <a href="#transfers">Transfers</a> &nbsp; · &nbsp;
+  <a href="#updates">Updates</a> &nbsp; · &nbsp;
   <a href="#server">Self-host</a> &nbsp; · &nbsp;
   <a href="#build">Build</a> &nbsp; · &nbsp;
   <a href="#tests">Benchmarks</a>
@@ -32,19 +33,21 @@
 
 <sub>Veldisk with demo data.</sub>
 
-## Windows app in 0.18.0
+## Windows app in 0.19.0
 
 Choose **Open app** in the tray panel to upload files and folders, invite members, manage workspaces and links, or browse history, trash and backups. Available actions depend on your permissions. **Open drive** still opens File Explorer. To jump to a specific file, right-click it and choose **Veldisk → Open in Veldisk**.
 
 | What you need | What to open |
 | --- | --- |
 | Explorer drive and app window | **Space.exe** from your server’s `/space/` page. The drive requires WinFsp. Builds with the publisher key receive signed updates. |
-| App window only, without installing a driver | **Veldisk.exe** from the [GitHub release](https://github.com/1atex/Space/releases/tag/v0.18.0). Enter your server domain. Update this file manually. You can also run `Space.exe --app drive.example.org`. |
+| App window only, without installing a driver | **Veldisk.exe** from the [GitHub release](https://github.com/1atex/Space/releases/tag/v0.19.0). Enter your server domain. Update this file manually. You can also run `Space.exe --app drive.example.org`. |
 | Phone or browser access | Open `/space/` on your server. The English and Russian setup guide is at `/space/landing.html`. |
 
 The app window requires Microsoft Edge WebView2 Runtime. Sign in the first time you open it and complete two-factor authentication if enabled. Each drive profile has its own session. Window-only mode keeps a separate session on this PC. On a shared computer, sign out before closing the window.
 
-Closing the window releases WebView2. A mounted drive and its tray icon stay available. If an update is waiting, let transfers finish and close the app window and any open files on the drive.
+**After five minutes with the window minimized**, Veldisk checks whether it can release WebView2. It keeps the interface loaded during a transfer, backup or restore, while a form has unsaved changes or a dialog is open, when files are selected or when the search box contains text. If the portal cannot confirm that it is safe to unload, Veldisk leaves the interface running and checks again after 30 seconds.
+
+Restore the window to return to the same section and folder. Veldisk rechecks access, loads the current data and restores the view, sort order and scroll position where possible. If 12 hours have passed since unloading or you switched accounts, the window opens **My drive**. If your session has expired, sign in again. Closing the window releases WebView2 immediately. The mounted drive and tray icon keep working.
 
 ## Server backups in 0.17.0
 
@@ -83,7 +86,7 @@ Only active ordinary shared folders with matching IDs are eligible. Limits are 6
 | Move to another PC | Use **Transfer settings** to export server addresses, usernames, active profile preferences, favorites and offline paths. Choose **Import settings** on the new PC's sign-in screen. Sign in again and confirm. Keep the file private as it contains readable paths and usernames. Passwords, keys and cache data stay on the original PC. |
 | Move a team | As the owner, open **People → Transfer team** in the browser. Import CSV or JSON up to 1 MiB, match existing accounts and review the permission changes. Import adds groups, shared folders and access. Move files, workspaces and user accounts separately. |
 
-In **Members**, search by name or username, see who accepted new invitations and check when a Windows client last confirmed mounting the drive. Mount confirmations require client 0.16.0. Upgrade the portal to 0.18.0 before distributing the new client.
+In **Members**, search by name or username, see who accepted new invitations and check when a Windows client last confirmed mounting the drive. Mount confirmations require client 0.16.0. Upgrade the portal to 0.19.0 before distributing the new client.
 
 ## Manage folders
 
@@ -128,7 +131,7 @@ Resumable uploads from the 0.14 client include a SHA-256 checksum per chunk. A 0
 
 ## Appearance and language
 
-The Windows tray panel opens in the center of the work area on the monitor under the pointer. It stays centered as transfers and recent activity change its height. Click **Open drive** for File Explorer. The drive card shows the percentage used and the free space remaining. To check for updates, right-click the Veldisk tray icon or open the settings menu. Folder management requires server 0.15.0.
+The Windows tray panel opens in the center of the work area on the monitor under the pointer. It stays centered as transfers and recent activity change its height. Click **Open drive** for File Explorer. The drive card shows the percentage used and the free space remaining. See [Updates](#updates) to check your version or resolve a delay. Folder management requires server 0.15.0.
 
 The Windows app and web portal use a dark Fluent 2 theme. On Windows 11 22H2 or later, Veldisk requests Mica for the native window frame. The tray panel stays opaque. The blue button highlights the primary action. After copying files, open **Transfers** in the tray panel to check what has reached the server.
 
@@ -136,13 +139,29 @@ The Windows app and website support English and Russian. On first use, Russian s
 
 ## Eco mode
 
-After a minute without drive or window activity, Veldisk releases read buffers, thumbnails and in-memory directory indexes. The drive stays mounted. Open a folder or file from Explorer or any other app to resume. Checking volume properties alone leaves the drive idle.
+The drive cache and the app window have independent timers. The five-minute timer works in both Windows builds, even with Eco mode off. Restoring the window resets its timer.
+
+After a minute without drive or tray panel activity, Veldisk releases read buffers, thumbnails and in-memory directory indexes. The drive stays mounted. Open a folder or file from Explorer or any other app to resume. Checking volume properties alone leaves the drive idle.
 
 Transfers and client updates postpone idle mode. The client still receives file and permission changes. With a 0.13 server it skips intermediate progress reports for other people's uploads. After clearing its caches, Veldisk asks Windows once to trim its working set. The first access may take a little longer. Memory usage depends on the workload and has no hard cap.
 
 Eco mode is on by default. For faster first access, right-click the Veldisk tray icon and clear **Eco mode**. The setting persists on this PC. Offline files and the upload queue stay on disk.
 
+<a id="updates"></a>
+
 ## Updates and access
+
+**Check your version.** Click the Veldisk tray icon. The bottom of the panel shows the installed version and the time of the last successful check, or explains a delay or error. Choose **Check now** to contact the server immediately.
+
+With a publisher key, the 0.19.0 drive client checks at startup and then hourly. Opening the tray panel triggers another check if at least five minutes have passed since the previous attempt. If a check fails, Veldisk tries again after five minutes.
+
+| What you see | What to do |
+| --- | --- |
+| The server offers 0.19.0 but the PC still runs 0.18.0 | Version 0.18.0 checks every six hours. Right-click the tray icon and choose **Check for updates**. |
+| The update downloaded but the version is unchanged | Wait for transfers to finish. Close files on the drive and close the app window, even if it has been minimized for a while. Dismiss the tray menu. The drive reconnects briefly. |
+| Server unavailable | Check that your server’s `/space/` page opens. Choose **Retry** when the connection returns. |
+| Build verification failed | Ask the publisher to check the release files and signing key before retrying. |
+| Manual updates | Both GitHub downloads require manual updates. For automatic updates, use **Space.exe** from your publisher’s server and connect to that same server. |
 
 The server owner can open **Members** to check which installations are up to date. **Update available** filters by available version. **Needs attention** shows failed updates and outdated installations that require a manual update. A person with multiple PCs appears once, with the most urgent issue first. Counts refer to installations per account seen in the last 30 days.
 
@@ -178,7 +197,7 @@ For the standard Linux Docker Compose installation, run `sudo python3 backup.py 
 ## Connect a Windows PC
 
 1. Open the invitation from your host. Sign up or choose **I already have an account** to add the folder to an existing account.
-2. Download **Space.exe** from that host's `/space/` page for signed automatic updates. Everyone on the same server uses the same build. The [generic GitHub build](https://github.com/1atex/Space/releases/tag/v0.18.0) lets you enter a server address and requires manual updates. Windows may ask to install the bundled WinFsp driver on first use.
+2. Download **Space.exe** from that host's `/space/` page for signed automatic updates. Everyone on the same server uses the same build. The [generic GitHub build](https://github.com/1atex/Space/releases/tag/v0.19.0) lets you enter a server address and requires manual updates. Windows may ask to install the bundled WinFsp driver on first use.
 3. Enter the six digits shown by Veldisk on **your own PC** in the browser. Confirm the account name and server. You can revoke a browser-paired device at `/space/connect.html`.
 4. Open **This PC → Veldisk**. Windows assigns the first available letter starting at D. Copy a file into a shared folder. Other members see it after the server finishes publishing it.
 
@@ -286,7 +305,7 @@ Veldisk Drop stores outgoing files in `$SPACE_SPOOL/send`. The defaults are 128 
 
 In a private terminal, read the initial owner's entry in `selfhost/secrets/users.json`. Sign in at `https://drive.example.org/space/`. To upgrade an existing host, preserve the current configuration, volumes, policy, secrets and spool. Back them up together. Deploy the portal **before** updating clients and drain active transfers before a rollback. See [server operations in Russian](selfhost/README.md).
 
-For 0.18.0, update the browser redirect in [Caddyfile](selfhost/Caddyfile) to `redir @browser /space/landing.html 302`. Keep the HTML request filter so WebDAV still reaches the drive. Apply the updated Caddy configuration and check both the landing page and the mounted drive before publishing the Windows update.
+When [upgrading to 0.19.0](selfhost/README.md#upgrade-019), rebuild the portal first so it can confirm when the app can unload WebView2. If you already use the 0.18.0 [Caddyfile](selfhost/Caddyfile), keep the browser-only redirect to `/space/landing.html` and the existing WebDAV routes.
 
 <a id="build"></a>
 
@@ -295,7 +314,7 @@ For 0.18.0, update the browser redirect in [Caddyfile](selfhost/Caddyfile) to `r
 Use Windows x64, .NET Framework 4.8, [WinFsp 2.2](https://winfsp.dev/rel/) and Visual Studio Build Tools with MSVC x64 and the Windows SDK. The first release creates the publisher key on the build PC.
 
 ~~~powershell
-.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.18.0 -InitializeKey
+.\client\release.ps1 -DefaultServer drive.example.org -OutputDirectory .\release\0.19.0 -InitializeKey
 ~~~
 
 For future releases, omit `-InitializeKey`, keep the same publisher profile and choose a fresh output directory. Copy **Space.exe** and **update.json** from one build into `selfhost/downloads/` on the server. Publish the executable first and the manifest last. Never upload the signing key. The update signature verifies the release for installed clients. Windows Authenticode signing is separate.
@@ -306,7 +325,7 @@ The build script downloads a pinned WebView2 SDK from NuGet and verifies its SHA
 
 ## Benchmarks and checks
 
-Close Veldisk windows and let transfers finish. After two minutes without drive activity, run `.\client\tests\MeasureIdle.ps1` in PowerShell. It takes 15 samples four seconds apart. Compare total working set, private working set and private committed bytes separately.
+Close the app window and tray panel, keep the mounted drive running and let transfers finish. After two minutes without drive activity, run `.\client\tests\MeasureIdle.ps1` in PowerShell. It takes 15 samples four seconds apart. Compare total working set, private working set and private committed bytes separately.
 
 | Test | Result | Scope |
 | --- | --- | --- |

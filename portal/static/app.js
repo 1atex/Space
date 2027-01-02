@@ -18,7 +18,13 @@ const url=(op,p)=>base+op+'?path='+encodeURIComponent(p)
 const folderLink=p=>'#files'+p.split('/').map(encodeURIComponent).join('/')
 if(!SpaceLang.desktop)fetch('/space/Space.exe',{method:'HEAD'}).then(r=>document.body.classList.toggle('noexe',!r.ok)).catch(()=>{})
 function toast(text){const el=$('#toast');el.hidden=false;el.textContent=text;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,3400)}
+let writes=0,dropping=0
 async function api(name,payload,signal){
+ if(!payload)return request(name,payload,signal)
+ writes++
+ try{return await request(name,payload,signal)}finally{writes--}
+}
+async function request(name,payload,signal){
  const r=await fetch(base+name,payload?{method:'POST',headers:{'X-Space-Language':SpaceLang.locale,'X-Space':'1','Content-Type':'application/json'},body:JSON.stringify(payload)}:{signal,headers:{'X-Space-Language':SpaceLang.locale}})
  const data=await r.json().catch(()=>({error:tr('Нет ответа от сервера')}))
  if(r.status===428&&name==='login')SpaceMFA.prompt($('.auth form'))
@@ -60,6 +66,7 @@ function shortcutHelp(){
   act('close','check',tr('Готово'),'primary'))
 }
 function auth(inv,error,existing=false){
+ DesktopSession?.clear()
  DiskSearch.reset()
  const workspace=!!inv?.workspaceId,token=location.hash.slice(6)
  const known=!!inv&&!!me&&!existing
@@ -276,6 +283,7 @@ async function earlier(){
  try{
   const data=await api(mode+'?before='+encodeURIComponent(logbook.next))
   if(version!==seq||!me)return
+  logbook.expanded=true
   logbook.items.push(...(data.items||[]));logbook.next=data.next;rows()
  }finally{book.loading=false;button.disabled=false}
 }
@@ -336,7 +344,7 @@ function rows(opened=openDevices()){
  if(mode==='files'&&path)Explorer.sync()
  if(opened.size)document.querySelectorAll('details.devices').forEach(el=>{el.open=opened.has(el.closest('.member').dataset.member)})
 }
-async function render(){
+async function render(snapshot=null){
  DiskSearch.reset()
  const id=++seq
  let hash=location.hash.slice(1)
@@ -362,14 +370,20 @@ async function render(){
   history.replaceState(null,'',SpaceLang.route()+'#'+hash)
  }
  const reloading=mode===hash&&inLog()
- const versions=reloading&&$('[data-do=versions]')?.getAttribute('aria-pressed')==='true'
+ const versions=snapshot?.versions===true||reloading&&$('[data-do=versions]')?.getAttribute('aria-pressed')==='true'
  const query=shortcut?.action==='file-history'?shortcut.path:reloading?$('.find input')?.value:''
  mode=SpaceUI.route(hash)?'spaces':hash==='links'||me.owner&&['people','history','trash','backups'].includes(hash)?hash:'files'
  try{path=hash.startsWith('files/')?decodeURIComponent(hash.slice(5)):''}catch{path=''}
  const f=me.folders.find(f=>f.name===path.split('/')[1])
  writable=f?.role==='write'
  document.title=(path.split('/').pop()||screens[mode])+' · Veldisk'
- const filtered=updateFilter()
+ if(snapshot){
+  Explorer.applyPreferences(snapshot.files)
+  order=snapshot.order==='size'?'size':'name'
+  focusFolder=Number.isInteger(snapshot.focus)?me.folders[snapshot.focus]?.id||'':''
+  SpaceUI.restoreTab(snapshot.workspace)
+ }
+ const filtered=snapshot?.filter||updateFilter()
  const expanded=openDevices()
  shell()
  const v=$('#view')
@@ -378,6 +392,7 @@ async function render(){
   if(mode==='backups'){
    Inbox.refresh()
    await BackupUI.mount(v,id)
+   DesktopSession?.ready(id,snapshot)
    return
   }else if(mode==='files'){
    const data=path?await api('files?path='+encodeURIComponent(path)):{items:[]}
@@ -419,6 +434,7 @@ async function render(){
     if(target){target.scrollIntoView({block:'center'});target.style.background='rgba(75,132,244,.16)';target.querySelector('.entry')?.focus()}
    }
   }else if(shortcut&&hash==='files')await SharedUI.dispatch(shortcut)
+  DesktopSession?.ready(id,snapshot)
  }catch(e){if(id===seq)v.innerHTML=empty('circle-alert',e.message,'')+act('refresh','refresh-cw',tr('Повторить'),'outline')}
 }
 function grants(defaults,title=tr('Доступ к папкам'),emptyLabel=tr('Нет доступа')){
@@ -504,7 +520,7 @@ async function action(command){
   rows(openDevices());break
  }
  case 'updateHelp':{
-  const steps=notice(tr('В меню Veldisk рядом с часами выберите «Проверить обновления». Для установки закройте файлы на диске и дождитесь завершения передач.'))+
+  const steps=notice(tr('В меню Veldisk рядом с часами выберите «Проверить обновления». Дождитесь завершения передач и закройте файлы на диске. Для установки закройте окно приложения кнопкой ×, даже если оно свёрнуто.'))+
    notice(tr('При сбое Veldisk повторит проверку через 30 минут. Причина ожидания видна для клиентов с версии 0.12.0, которые выходили на связь в последние 10 минут.'))
   modal(tr('Как обновить Veldisk'),SpaceLang.desktop?steps:steps+
    notice(tr('Для версий до 0.5.0 и клиентов без автообновления установите новую версию вручную.'))+
@@ -611,17 +627,22 @@ document.addEventListener('click',e=>{
 })
 document.ondragover=e=>{e.preventDefault();$('.drop')?.classList.add('over')}
 document.ondragleave=e=>{if(!e.relatedTarget)$('.drop')?.classList.remove('over')}
-document.ondrop=e=>{e.preventDefault();$('.drop')?.classList.remove('over');if(me&&!dlg.open&&!DiskSearch.active())Explorer.drop(e.dataTransfer).catch(showError)}
+document.ondrop=async e=>{
+ e.preventDefault();$('.drop')?.classList.remove('over')
+ if(!me||dlg.open||DiskSearch.active())return
+ dropping++
+ try{await Explorer.drop(e.dataTransfer)}catch(error){showError(error)}finally{dropping--}
+}
 dlg.addEventListener('click',e=>{if(e.target.closest('a[href="#backups"]'))dlg.close()})
 window.onhashchange=()=>{dlg.close();render()}
-if(SpaceLang.desktop)window.veldiskBusy=()=>uploading||restoring||BackupUI.restoring()
+if(SpaceLang.desktop)window.veldiskBusy=()=>uploading||dropping>0||restoring||BackupUI.restoring()
 window.onbeforeunload=e=>{if(uploading||restoring){e.preventDefault();e.returnValue=''}}
 window.addEventListener('space-language-change',e=>{
- if(uploading||restoring){e.preventDefault();toast(uploading?tr('Дождитесь завершения загрузки.'):tr('Дождитесь окончания восстановления.'))}
+ if(uploading||dropping||restoring||BackupUI.restoring()){e.preventDefault();toast(uploading||dropping?tr('Дождитесь завершения загрузки.'):tr('Дождитесь окончания восстановления.'))}
 })
 async function start(){
  if(!location.hash.startsWith('#join='))try{me=await api('profile')}catch{}
- await render()
+ await render(await DesktopSession?.resume())
 }
 start()
 

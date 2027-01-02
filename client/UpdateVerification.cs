@@ -206,7 +206,6 @@ namespace SpaceDrive
             {
                 using (var response = e.Response as HttpWebResponse)
                 {
-                    if (length == 0 && response != null && response.StatusCode == HttpStatusCode.NotFound) return null;
                     throw new IOException(Lang.T("Служба обновлений недоступна.", "Update service unavailable."), e);
                 }
             }
@@ -236,11 +235,25 @@ namespace SpaceDrive
             return release == null ? null : release.Version;
         }
 
+        internal static string CheckAndDownload(string server, Action<string> downloading)
+        {
+            var offer = Offer(server);
+            if (offer == null) return null;
+            downloading(offer.Version);
+            DownloadOffer(server, offer);
+            return offer.Version;
+        }
+
         public static void Download(string server, string version)
         {
             var offer = Offer(server);
             if (offer == null || offer.Version != version)
                 throw new InvalidOperationException(Lang.T("Версия изменилась. Проверьте обновления ещё раз.", "Version changed. Check for updates again."));
+            DownloadOffer(server, offer);
+        }
+
+        private static void DownloadOffer(string server, Release offer)
+        {
             byte[] bytes = Get(server, "/space/Space.exe?sha256=" + offer.Hash, offer.Size);
             SaveCandidate(offer, bytes);
         }

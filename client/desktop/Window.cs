@@ -14,6 +14,9 @@ namespace Veldisk
         [DllImport("dwmapi.dll")]
         static extern int DwmSetWindowAttribute(IntPtr window, int key, ref int enabled, int size);
 
+        [DllImport("user32.dll")]
+        static extern bool IsWindowEnabled(IntPtr window);
+
         readonly Uri origin;
         readonly string profile;
         readonly bool english;
@@ -26,7 +29,19 @@ namespace Veldisk
         bool checkingClose;
         bool confirmed;
         int downloads;
+        int pendingDownloads;
+        readonly Timer sleep = new Timer();
+        bool minimized;
+        bool sleeping;
+        int visibilityGeneration;
+        int activityGeneration;
+        ulong? navigation;
 
+#if DESKTOP_SMOKE
+        const int SleepDelay = 900, RetryDelay = 400;
+#else
+        const int SleepDelay = 5 * 60 * 1000, RetryDelay = 30 * 1000;
+#endif
 
         public static void Run(string url, string profile, string loader, bool english, Action<Action<string>> onReady)
         {
@@ -72,6 +87,19 @@ namespace Veldisk
             return blob || uri.AbsolutePath == "/_space/api/download" || uri.AbsolutePath == "/_space/api/zip";
         }
 
+        internal static string ResumeAddress(Uri origin, string address)
+        {
+            Uri uri;
+            if (String.IsNullOrEmpty(address) || address.Length > 16384 ||
+                !Uri.TryCreate(address, UriKind.Absolute, out uri) ||
+                !SameSite(origin, uri) || uri.AbsolutePath != "/space/") return null;
+            string query = uri.Query;
+            if (query.EndsWith("&resume=1", StringComparison.Ordinal))
+                query = query.Substring(0, query.Length - "&resume=1".Length);
+            if (query != "?lang=en&desktop=1" && query != "?lang=ru&desktop=1") return null;
+            return uri.GetLeftPart(UriPartial.Path) + query + "&resume=1" + uri.Fragment;
+        }
+
         DesktopWindow(Uri origin, string profile, bool english, Action<Action<string>> onReady)
         {
             this.origin = origin;
@@ -107,7 +135,9 @@ namespace Veldisk
                 retry.Location = new Point((ClientSize.Width - retry.Width) / 2, ClientSize.Height / 2 + (int)(20 * dpi));
             };
             Resize += layout;
-            Resize += delegate { SetMemoryTarget(); };
+            sleep.Tick += PrepareSleep;
+            Disposed += delegate { sleep.Dispose(); };
+            Resize += WindowResized;
             layout(this, EventArgs.Empty);
 #if DESKTOP_SMOKE
             ShowInTaskbar = false;
@@ -141,10 +171,12 @@ namespace Veldisk
                 {
                     if (IsDisposed || Disposing) return;
                     if (url == null) { Close(); return; }
+                    activityGeneration++;
                     target = url;
+                    bool navigate = available;
                     if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
                     Activate();
-                    if (available)
+                    if (navigate && available)
                     {
                         view.CoreWebView2.Navigate(target);
                         view.Focus();
@@ -152,6 +184,74 @@ namespace Veldisk
                 }));
             }
             catch (InvalidOperationException) { }
+        }
+
+        async void WindowResized(object sender, EventArgs args)
+        {
+            if (IsDisposed || Disposing) return;
+            bool next = WindowState == FormWindowState.Minimized;
+            if (minimized == next) return;
+            minimized = next;
+            visibilityGeneration++;
+            sleep.Stop();
+            SetMemoryTarget();
+            if (minimized)
+            {
+                sleep.Interval = SleepDelay;
+                sleep.Start();
+            }
+            else if (sleeping)
+            {
+                sleeping = false;
+                await Connect();
+            }
+        }
+
+        bool CanSleep(WebView2 browser)
+        {
+            return minimized && WindowState == FormWindowState.Minimized && !checkingClose &&
+                !IsDisposed && !Disposing && IsHandleCreated && IsWindowEnabled(Handle) &&
+                available && browser != null && browser == view && !browser.IsDisposed &&
+                downloads == 0 && pendingDownloads == 0 && !navigation.HasValue;
+        }
+
+        async void PrepareSleep(object sender, EventArgs args)
+        {
+            sleep.Stop();
+            int generation = visibilityGeneration;
+            int activity = activityGeneration;
+            var browser = view;
+            try
+            {
+                if (!CanSleep(browser)) return;
+                var core = browser.CoreWebView2;
+                string source = core.Source;
+                string resume = ResumeAddress(origin, source);
+                if (resume == null) return;
+
+                // Only an explicit acknowledgement from this exact page permits disposal.
+                string allowed = await core.ExecuteScriptAsync("window.veldiskPrepareSleep?.()");
+                await Task.Yield();
+                if (allowed != "true" || generation != visibilityGeneration || activity != activityGeneration ||
+                    !CanSleep(browser) || core.Source != source) return;
+                target = resume;
+                available = false;
+                sleeping = true;
+                view = null;
+                browser.Dispose();
+            }
+            catch (InvalidOperationException) { }
+            catch (OperationCanceledException) { }
+            catch (COMException) { }
+            catch (NotImplementedException) { }
+            finally
+            {
+                if (!IsDisposed && !Disposing && minimized && !sleeping && generation == visibilityGeneration)
+                {
+                    sleep.Interval = RetryDelay;
+                    sleep.Start();
+                }
+            }
         }
 
         CoreWebView2MemoryUsageTargetLevel memoryTarget;
@@ -176,6 +276,8 @@ namespace Veldisk
         async Task Connect()
         {
             retry.Visible = false;
+            navigation = null;
+            message.Visible = true;
             message.Text = L("Открываем Veldisk…", "Opening Veldisk…");
             available = false;
             if (view != null) view.Dispose();
@@ -208,7 +310,9 @@ namespace Veldisk
                 core.NewWindowRequested += (s, e) => e.Handled = true;
                 core.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e)
                 {
-                    if (!Portal(origin, e.Uri, true)) e.Cancel = true;
+                    if (browser != view || !Portal(origin, e.Uri, true)) { e.Cancel = true; return; }
+                    activityGeneration++;
+                    navigation = e.NavigationId;
                 };
                 core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All,
                     CoreWebView2WebResourceRequestSourceKinds.All);
@@ -217,7 +321,7 @@ namespace Veldisk
                     if (!Portal(origin, e.Request.Uri, false) && !AllowedDownload(origin, e.Request.Uri))
                         e.Response = env.CreateWebResourceResponse(null, 403, "Blocked", "");
                 };
-                core.DownloadStarting += SaveDownload;
+                core.DownloadStarting += (s, e) => SaveDownload(browser, e);
                 core.ProcessFailed += delegate(object s, CoreWebView2ProcessFailedEventArgs e)
                 {
                     if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited ||
@@ -227,6 +331,7 @@ namespace Veldisk
                 core.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs e)
                 {
                     if (browser != view || browser.IsDisposed || !available) return;
+                    if (navigation == e.NavigationId) navigation = null;
                     if (e.IsSuccess)
                     {
                         message.Visible = false;
@@ -294,9 +399,15 @@ namespace Veldisk
             Close();
         }
 
-        void SaveDownload(object sender, CoreWebView2DownloadStartingEventArgs e)
+        void SaveDownload(WebView2 browser, CoreWebView2DownloadStartingEventArgs e)
         {
-            if (!AllowedDownload(origin, e.DownloadOperation.Uri)) { e.Cancel = true; return; }
+            if (!available || browser != view || !AllowedDownload(origin, e.DownloadOperation.Uri))
+            {
+                e.Cancel = true;
+                return;
+            }
+            activityGeneration++;
+            pendingDownloads++;
             var deferral = e.GetDeferral();
             var file = e.ResultFilePath;
             BeginInvoke(new Action(delegate
@@ -326,6 +437,7 @@ namespace Veldisk
                         }
                     }
                     catch (Exception) { e.Cancel = true; }
+                    finally { pendingDownloads--; }
                 }
             }));
         }

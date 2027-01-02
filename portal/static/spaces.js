@@ -247,5 +247,8 @@ const SpaceUI=(()=>{
   case 'ws-dropclose':return confirmAct(tr('Закрыть сбор файлов?'),tr('Эта ссылка перестанет принимать новые файлы. Полученные материалы останутся во «Входящих».'),tr('Закрыть ссылку'),'drop-revoke',{id:drops[n].id})
   }
  }
- return {reset,route,link,hint,pills,memberships,trail,folderName,rootCards,load,rows:renderRows,publishButton,action}
+ function restoreTab(value){
+  if(id&&me.owner&&['members','invites','drops'].includes(value))tab=value
+ }
+ return {currentTab:()=>tab,restoreTab,reset,route,link,hint,pills,memberships,trail,folderName,rootCards,load,rows:renderRows,publishButton,action}
 })()

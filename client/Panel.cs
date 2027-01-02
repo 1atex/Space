@@ -540,6 +540,8 @@ namespace SpaceDrive {
         void ShowPanel(){
             WakeEco();
             if(editing||exiting)return;
+            if(!starting && checking==null && readyVersion==null && updates.Due(DateTime.UtcNow,true))
+                StartCheck(false);
             if(panel==null||panel.IsDisposed){
                 var window=panel=new DrivePanel(p);
                 window.Search.Click+=delegate{SearchDisk();};
@@ -577,7 +579,9 @@ namespace SpaceDrive {
             panel.Render(connected,starting,connected&&storage.Offline,connected?storage.Used:0,
                 message,showMove?migration.Progress:connected&&storage.Busy?storage.Percent:-1,warning.Length>0,
                 connected?DownloadRate():"",connected?Activity():null,connected?Online():null,
-                fs==null?null:fs.View,update=="idle"||update=="manual"||update=="trial"?null:updateStatus);
+                fs==null?null:fs.View,update=="manual"
+                    ?Installation.Version+Lang.T(" · Обновления вручную"," · Manual updates")
+                    :update=="trial"?Lang.T("Проверяем подключение…","Testing connection…"):updateStatus);
         }
         internal static string PortalUrl(Profile profile,string anchor,string path=null){
             if(path!=null)anchor+="/"+Uri.EscapeDataString(path.TrimStart('/'));

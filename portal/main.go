@@ -700,7 +700,7 @@ func handler() http.Handler {
 	})
 }
 
-const serverVersion = "0.18.0"
+const serverVersion = "0.19.0"
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--health" {

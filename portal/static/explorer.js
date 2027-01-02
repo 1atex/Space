@@ -244,5 +244,13 @@ const Explorer=(()=>{
   else return
   e.preventDefault()
  })
- return {bind,action,toolbar,rows,sync,options,selecting,drop,shortcuts}
+ const pending=()=>selecting()||!!(clipboard&&clipboard.user===me?.username)
+ const preferences=()=>({view,sort,descending})
+ function applyPreferences(data){
+  if(!data)return
+  if(['list','grid'].includes(data.view))view=data.view
+  if(['name','size','modified'].includes(data.sort))sort=data.sort
+  descending=data.descending===true
+ }
+ return {bind,action,toolbar,rows,sync,options,selecting,drop,shortcuts,pending,preferences,applyPreferences}
 })()

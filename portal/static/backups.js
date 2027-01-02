@@ -9,7 +9,7 @@ const BackupUI=(()=>{
  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
  const validJob=id=>/^[a-f0-9]{32}$/.test(id)
  const key=user=>'space.backup-job.'+user
- let current=null,result=null
+ let current=null,result=null,canSleep=()=>true
  const active=()=>me?.owner&&mode==='backups'&&$('#backup-job')
  const restoring=()=>current?.action==='restore'
  const owner=task=>current===task&&task.user===me?.username&&me?.owner
@@ -107,6 +107,7 @@ const BackupUI=(()=>{
  }
 
  async function mount(view,id){
+  canSleep=()=>true
   const alive=()=>id===seq&&me?.owner&&mode==='backups'
   const data=await api('backups')
   if(typeof data.enabled!=='boolean')throw Error(tr('Нет ответа от сервера'))
@@ -270,7 +271,8 @@ const BackupUI=(()=>{
     notice(tr('Копию увидят все, у кого сейчас есть доступ к папке. Это окно можно закрыть. Не выходите из аккаунта до завершения восстановления.')),
     tr('Восстановить копию'),()=>submitTask(payload))
   }
+  canSleep=()=>chosen===snapshots[0]&&monthIndex===0&&folder==='/'&&limit===100
   choose(chosen)
  }
- return {mount,resume,reset,restoring}
+ return {mount,resume,reset,restoring,busy:()=>!!current,canSleep:()=>canSleep()}
 })()

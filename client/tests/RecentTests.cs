@@ -107,6 +107,11 @@ namespace SpaceDrive {
             Check(Height<activeHeight && !UpdateLink.Visible && !queue.Expanded,"idle panel");
             Check(ClientSize.Height==(int)Math.Round(Body*PanelScale),"unexpected space below empty feed");
             Check(!queue.AccessibleDescription.Contains("↓"),"zero speed shown");
+            var schedule=new UpdateSchedule();
+            schedule.Complete(DateTime.UtcNow,true);
+            Render(true,false,false,0,Lang.T("Подключено","Connected"),-1,false,"",null,new[]{"ivan"},view,schedule.IdleLabel());
+            Check(UpdateLink.Visible&&UpdateLink.Text.Contains(Installation.Version),"idle update control");
+            Check(TextRenderer.MeasureText(UpdateLink.Text,UpdateLink.Font).Width<=UpdateLink.Width,"update status fits");
             Snapshot(output,"empty");
             ShowRecent();Check(noMatch.Visible,"no activity");HideRecent();
             Render(true,false,false,0,"Upload failed",-1,true,"",null,new[]{"ivan"},view,"Update failed");

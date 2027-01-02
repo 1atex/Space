@@ -4,12 +4,32 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace SpaceDrive {
+    internal sealed class UpdateSchedule {
+        DateTime lastAttempt, lastSuccess;
+        bool failed;
+        internal bool Due(DateTime now, bool opening) {
+            if(lastAttempt==DateTime.MinValue || now<lastAttempt)return true;
+            return now-lastAttempt >= (opening||failed ? TimeSpan.FromMinutes(5) : TimeSpan.FromHours(1));
+        }
+        internal void Complete(DateTime now,bool success) {
+            lastAttempt=now;
+            failed=!success;
+            if(success)lastSuccess=now;
+        }
+        internal string IdleLabel(){
+            string time=lastSuccess==DateTime.MinValue?"":Lang.T("Проверено в ","Checked at ")+
+                lastSuccess.ToLocalTime().ToString("HH:mm")+" · ";
+            return Installation.Version+" · "+time+Lang.T("Проверить","Check now");
+        }
+    }
+
     internal sealed partial class Dashboard {
-        DateTime nextCheck=DateTime.MinValue,readyAfter;
+        UpdateSchedule updates=new UpdateSchedule();
+        DateTime readyAfter;
         Task<string> checking;
         string readyVersion;
         bool requested;
-        volatile string updateStatus=Lang.T("Автообновление включено", "Auto-update on");
+        volatile string updateStatus=Installation.Version+Lang.T(" · Проверить"," · Check now");
 
         void StartCheck(bool manual){
             if(!Updater.ForServer(p.server)){
@@ -29,20 +49,23 @@ namespace SpaceDrive {
             Installation.UpdateState="checking";
             updateStatus=Lang.T("Проверяем обновления…", "Checking for updates…");
             checking=Task.Run(delegate{
-                string version=Updater.Check(server);
-                if(version!=null){
-                    Installation.UpdateState="downloading";
+                return Updater.CheckAndDownload(server,delegate(string version){
                     updateStatus=Lang.T("Скачиваем Veldisk ", "Downloading Veldisk ")+version+"…";
-                    Updater.Download(server,version);
-                }
-                return version;
+                    Installation.UpdateState="downloading";
+                });
             });
         }
         void FailedCheck(Exception ex){
             readyVersion=null;
             Installation.UpdateState="failed";
-            updateStatus=Lang.T("Не удалось обновить · Повторить", "Update failed · Retry");
-            nextCheck=DateTime.UtcNow.AddMinutes(30);
+            updates.Complete(DateTime.UtcNow,false);
+            string reason=ex is InvalidDataException || ex is FormatException || ex is System.Security.Cryptography.CryptographicException
+                ? Lang.T("Проверка сборки не пройдена","Build verification failed")
+                : ex.InnerException is System.Net.WebException || ex is System.Net.WebException
+                ? Lang.T("Сервер недоступен","Server unavailable")
+                : ex is UnauthorizedAccessException ? Lang.T("Нет доступа к файлу","File access denied")
+                : Lang.T("Ошибка обновления","Update failed");
+            updateStatus=reason+Lang.T(" · Повторить"," · Retry");
             if(requested)MessageBox.Show(ex is InvalidOperationException?ex.Message:
                 Lang.T("Обновление не установлено. Проверьте соединение и подпись выпуска на сервере. Текущая версия продолжает работать.", "Could not install this update. Check your connection and the server's release signature. The current version will keep running."),
                 Lang.T("Veldisk · Обновления", "Veldisk · Updates"),MessageBoxButtons.OK,MessageBoxIcon.Information);
@@ -66,11 +89,11 @@ namespace SpaceDrive {
                 var task=checking;checking=null;
                 if(task.IsFaulted){FailedCheck(task.Exception.GetBaseException());return;}
                 if(task.IsCanceled){Installation.UpdateState="idle";return;}
-                nextCheck=now.AddHours(6);
+                updates.Complete(now,true);
                 readyVersion=task.Result;
                 if(readyVersion==null){
                     Installation.UpdateState="idle";
-                    updateStatus=Lang.T("Обновлений нет · Проверить", "Up to date · Check again");
+                    updateStatus=updates.IdleLabel();
                     if(requested)Note("Veldisk "+Installation.Version,Lang.T("Установлена актуальная версия.", "You're up to date."));
                 }else{
                     Installation.UpdateState="ready";
@@ -82,11 +105,16 @@ namespace SpaceDrive {
             }
             if(blocked)return;
             if(readyVersion==null){
-                if(now>=nextCheck)StartCheck(false);
+                if(updates.Due(now,false))StartCheck(false);
                 return;
             }
-            if(host==null||storage==null||fs==null||storage.Busy||(offline!=null&&offline.Busy)||(lan!=null&&lan.Active)){
-                Installation.UpdateState=host==null||storage==null||fs==null?"deferred":"transfer";
+            if(host==null||storage==null||fs==null){
+                Installation.UpdateState="deferred";
+                updateStatus=Lang.T("Ждём подключения диска","Waiting for the drive to connect");
+                return;
+            }
+            if(storage.Busy||(offline!=null&&offline.Busy)||(lan!=null&&lan.Active)){
+                Installation.UpdateState="transfer";
                 updateStatus=lan!=null&&lan.Active?Lang.T("Обновим после сеанса локальной сети", "Will update after local sharing"):Lang.T("Обновим после передачи файлов", "Will update after transfers");
                 readyAfter=now.AddSeconds(8);
                 return;

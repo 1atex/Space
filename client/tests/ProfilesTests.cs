@@ -154,10 +154,24 @@ namespace SpaceDrive {
             Check(quiet<normal,"idle parsing");
             Console.WriteLine("OK 30 identical replies of 40 events each, cumulative managed allocations in decoder only: "+normal+" bytes with 200, "+quiet+" with 204");
         }
+        static void UpdateTiming(){
+            var now=new DateTime(2027,1,1,13,22,0,DateTimeKind.Utc);
+            var schedule=new UpdateSchedule();
+            Check(schedule.Due(now,false),"check on startup");
+            schedule.Complete(now,true);
+            Check(schedule.IdleLabel().Contains(Installation.Version) &&
+                  schedule.IdleLabel().Contains(now.ToLocalTime().ToString("HH:mm")),"visible update time");
+            Check(!schedule.Due(now.AddMinutes(59),false)&&schedule.Due(now.AddHours(1),false),"hourly check");
+            Check(!schedule.Due(now.AddSeconds(299),true)&&schedule.Due(now.AddMinutes(5),true),"panel cooldown");
+            Check(schedule.Due(now.AddMinutes(-3),false),"backward clock adjustment");
+            schedule.Complete(now,false);
+            Check(!schedule.Due(now.AddMinutes(4),false)&&schedule.Due(now.AddMinutes(5),false),"retry timing");
+            Console.WriteLine("OK startup, hourly, panel, clock adjustment and retry checks");
+        }
         [STAThread] static void Main(string[] args){
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Origin();IdleAllocations();Archive(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profiles.bin"),args.Length==0?null:args[0]);Feed();
+            UpdateTiming();Origin();IdleAllocations();Archive(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profiles.bin"),args.Length==0?null:args[0]);Feed();
         }
     }
 }

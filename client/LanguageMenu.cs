@@ -40,8 +40,8 @@ namespace SpaceDrive
             catch (UnauthorizedAccessException) { ExplorerLanguagePending(); }
             catch (System.Security.SecurityException) { ExplorerLanguagePending(); }
             if (panel != null && !panel.IsDisposed) panel.Close();
-            if (checking == null && readyVersion == null)
-                updateStatus = Lang.T("Проверить обновления", "Check for updates");
+            if (checking == null && readyVersion == null && Installation.UpdateState == "idle")
+                updateStatus = updates.IdleLabel();
             Note("Veldisk", Lang.T("Откройте окна заново. Имена разделов сменятся при следующем подключении.",
                 "Reopen windows to see changes. Workspace paths change on the next connection."));
         }

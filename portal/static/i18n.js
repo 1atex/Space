@@ -190,7 +190,7 @@ const SpaceLang=(()=>{
   "Двухфакторная защита": "Two-factor authentication",
   "Устройства": "Devices",
   "Выйти из аккаунта": "Sign out",
-  "В меню Veldisk рядом с часами выберите «Проверить обновления». Для установки закройте файлы на диске и дождитесь завершения передач.": "Choose “Check for updates” from the Veldisk tray menu. Close open files on the drive and wait for transfers to finish before installing.",
+  "В меню Veldisk рядом с часами выберите «Проверить обновления». Дождитесь завершения передач и закройте файлы на диске. Для установки закройте окно приложения кнопкой ×, даже если оно свёрнуто.": "Choose “Check for updates” from the Veldisk tray menu. Wait for transfers to finish and close open files on the drive. Use × to close the app window before installing, even if it is minimized.",
   "При сбое Veldisk повторит проверку через 30 минут. Причина ожидания видна для клиентов с версии 0.12.0, которые выходили на связь в последние 10 минут.": "If an update fails, Veldisk retries in 30 minutes. Clients running 0.12.0 or later show the reason for the delay if they checked in within the last 10 minutes.",
   "Для версий до 0.5.0 и клиентов без автообновления установите новую версию вручную.": "Install the update manually for versions before 0.5.0 and clients without automatic updates.",
   "Закройте открытые файлы и дождитесь, пока Veldisk отправит все изменения.": "Close open files and wait for Veldisk to upload all changes.",
@@ -835,6 +835,7 @@ const SpaceLang=(()=>{
    return location.reload()
   }catch{}
   const url=new URL(location.href)
+  if(desktop&&window.veldiskPrepareSleep?.()===true)url.searchParams.set('resume','1')
   url.searchParams.set('lang',next)
   location.replace(url)
  })

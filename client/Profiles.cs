@@ -140,9 +140,9 @@ namespace SpaceDrive {
                 Unmount();
                 p=next;warning="";wasBusy=false;
                 readyVersion=null;requested=false;
-                nextCheck=retry=DateTime.MinValue;
+                updates=new UpdateSchedule();retry=DateTime.MinValue;
                 Installation.UpdateState=Updater.ForServer(p.server)?"idle":"manual";
-                updateStatus=Lang.T("Автообновление включено", "Auto-update on");
+                updateStatus=updates.IdleLabel();
                 firstOpen=true;
                 Mount();
             }catch(Exception e){
