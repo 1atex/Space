@@ -14,3 +14,32 @@ button.grp-line:hover,.grp-member:hover{background:var(--hover)}
 .grp-inherited{display:grid;gap:6px;border-radius:8px;font-size:14px;padding:12px;background:var(--panel);overflow-wrap:anywhere}
 #grp-count{color:var(--secondary)}
 .grp-line[hidden],.grp-member[hidden]{display:none}
+dialog:has(.fleet){width:min(720px,94vw)}
+dialog:has(.fleet) header{margin-bottom:4px}
+.fleet-heading,.fleet-row,.fleet-facts,.fleet-title,.fleet-filters,.fleet-revoke{display:flex;align-items:center;gap:8px}
+.fleet{font-size:13px;font-variant-numeric:tabular-nums}
+.fleet-heading{justify-content:space-between;color:var(--secondary);margin-bottom:12px}
+.fleet-filters,.fleet-title,.fleet-facts{flex-wrap:wrap}
+.fleet-filters{margin:12px 0;gap:5px}
+.fleet-filters button{border-radius:5px;padding:7px 10px;background:var(--card);border:1px solid var(--line);font-size:12px}
+.fleet-filters button:hover{background:var(--hover)}
+.fleet-filters button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+.fleet-filters button span{margin-left:4px}
+.fleet .grp-machines{max-height:min(48dvh,460px)}
+.fleet-row{padding:14px 6px;align-items:flex-start;gap:13px;overflow-wrap:anywhere}
+.fleet-row+.fleet-row{border-top:1px solid var(--line)}
+.fleet-row>div{flex:1;min-width:0}
+.fleet-row>.icon{margin-top:2px;color:var(--secondary)}
+.fleet-title{gap:4px 10px;font-size:14px}
+.fleet-title code,.fleet-facts{font-size:12px;color:var(--secondary)}
+.fleet-title span{margin-left:auto;font-size:12px;color:var(--secondary);font-weight:600}
+[data-kind=current] .fleet-title span{color:#7ed8a1}
+[data-kind=attention] .fleet-title span{color:#ffb882}
+[data-kind=waiting] .fleet-title span{color:var(--accent)}
+.fleet-facts{margin-top:5px;line-height:1.45;gap:2px 16px}
+.fleet-hint{margin-top:7px;line-height:1.45}
+.fleet-revoke{margin-top:7px;color:var(--accent);font-weight:600;font-size:12px;min-height:26px}
+.fleet-revoke:hover{text-decoration:underline}
+.fleet-revoke .icon{width:14px;height:14px}
+dialog .fleet>.muted{margin:15px 0 0}
+@media(max-width:520px){.fleet-title span{width:100%}.fleet-row>.icon{display:none}.fleet-row{padding-inline:1px}.fleet-filters{overflow:auto;flex-wrap:nowrap;padding-bottom:5px}.fleet-filters button{white-space:nowrap;min-height:36px}.fleet input{font-size:13px}.fleet-facts{gap:3px 14px}}

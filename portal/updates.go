@@ -101,7 +101,9 @@ func serveUpdate(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	respond(w, http.StatusOK, snapshot.manifest)
+	if rolloutResponse(w, r, snapshot.manifest) {
+		respond(w, http.StatusOK, snapshot.manifest)
+	}
 }
 
 func serveInstaller(w http.ResponseWriter, r *http.Request) {

@@ -22,7 +22,7 @@ jobs:
           set -euo pipefail
           umask 077
           dir="$RUNNER_TEMP/drive"
-          base=https://github.com/1atex/Space/releases/download/v0.20.0
+          base=https://github.com/1atex/Space/releases/download/v0.21.0
           curl -fsSL "$base/install.sh" | sh -s -- --domain drive.example.org --dir "$dir" --proxy external > "$RUNNER_TEMP/first"
           awk '/^Private setup code/{print $NF}' "$RUNNER_TEMP/first" | python3 tests/setup_smoke.py drive.example.org 19843
           curl -fsS -H 'Host: drive.example.org' http://127.0.0.1:19843/space/Space.exe -o Space.exe
@@ -33,3 +33,28 @@ jobs:
           curl -fsS -H 'Host: drive.example.org' http://127.0.0.1:19843/_space/api/brand | grep -q 'Self-host test'
           "$dir/veldisk" backup --archive example.tar
           test -s "$dir/data/backups/example.tar"
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check upgrade, backup and rollback from 0.20.0
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$RUNNER_TEMP/drive"
+          base=https://github.com/1atex/Space/releases/download
+          curl -fsSL "$base/v0.20.0/install.sh" | sh -s -- --domain drive.example.org --dir "$dir" --proxy external > "$RUNNER_TEMP/first"
+          awk '/^Private setup code/{print $NF}' "$RUNNER_TEMP/first" | python3 tests/setup_smoke.py drive.example.org 19843
+          before=$(sha256sum "$dir/state.json")
+          curl -fsSL "$base/v0.21.0/install.sh" | sh -s -- update --dir "$dir" --plan --local-probe
+          test "$before" = "$(sha256sum "$dir/state.json")"
+          curl -fsSL "$base/v0.21.0/install.sh" | sh -s -- update --dir "$dir" --local-probe
+          "$dir/veldisk" status | grep 'Veldisk 0.21.0'
+          curl -fsS -H 'Host: drive.example.org' http://127.0.0.1:19843/_space/api/brand | grep 'Self-host test'
+          test "$(find "$dir/data/backups" -name '*.tar' -size +0c | wc -l)" -ge 1
+          "$dir/veldisk" rollback --local-probe
+          "$dir/veldisk" status | grep 'Veldisk 0.20.0'
+          curl -fsS -H 'Host: drive.example.org' http://127.0.0.1:19843/_space/api/brand | grep 'Self-host test'

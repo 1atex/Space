@@ -45,7 +45,7 @@ namespace SpaceDrive
 
         internal bool TrySleep(int now, Func<bool> release)
         {
-            if (!Enabled || Sleeping || unchecked((uint)(now - lastUse)) < 60000) return false;
+            if (!Enabled || Sleeping || unchecked((uint)(now - lastUse)) < SpaceFs.IdleDelay) return false;
             Sleeping = release();
             if (Sleeping) {
                 lastProbe = lastRelease = now;
@@ -93,7 +93,7 @@ namespace SpaceDrive
         {
             var option = new ToolStripMenuItem(Lang.T("Экономичный режим", "Eco mode")) {
                 Checked = eco.Enabled,
-                ToolTipText = Lang.T("Через минуту простоя Veldisk освобождает память. Диск остаётся подключённым.", "Veldisk releases memory after a minute of inactivity. The drive stays connected.")
+                ToolTipText = Lang.T("Через 45 секунд простоя Veldisk освобождает память. Диск остаётся подключённым.", "Veldisk releases memory after 45 seconds of inactivity. The drive stays connected.")
             };
             option.Click += delegate {
                 WakeEco();
@@ -138,6 +138,10 @@ namespace SpaceDrive
             }
             if (!eco.TrySleep(Environment.TickCount, ReleaseIdleCaches)) return;
             SetFeedEco(true);
+            // Large transfer pages live on the LOH. Collect once after a burst,
+            // outside the storage lock, never on a recurring idle timer.
+            if (!fs.RecentAccess && GC.GetTotalMemory(false) > 12L * 1024 * 1024)
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true);
             // Once per idle transition. Windows can immediately page the client back in.
             if (!fs.RecentAccess) EmptyWorkingSet(GetCurrentProcess());
         }

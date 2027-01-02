@@ -37,6 +37,7 @@ namespace SpaceDrive {
         public void TrimIdle()
         {
             if (Local != null) Local.CheckVolume(eco);
+            if (eco) return;
             if (!Monitor.TryEnter(gate)) return;
             try
             {

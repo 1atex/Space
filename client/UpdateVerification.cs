@@ -14,6 +14,31 @@ namespace SpaceDrive
 {
     internal static partial class Updater
     {
+        internal static volatile string LastVerifiedVersion;
+        internal static volatile bool WaitingForWave;
+        internal static readonly string PilotFile = Path.Combine(Program.Root, "early-updates");
+        internal static bool Pilot { get { return File.Exists(PilotFile); } }
+        internal static string Channel(string host) {
+            return ForServer(host) ? (Official ? "official" : "custom") : "manual";
+        }
+        internal static string Group(string identity, bool pilot) {
+            if (pilot) return "pilot";
+            Guid id;
+            if (!Guid.TryParseExact(identity, "N", out id)) return "99";
+            return (BitConverter.ToUInt32(id.ToByteArray(),0) % 100).ToString(CultureInfo.InvariantCulture);
+        }
+        static string UpdateGroup() {
+            try { return Group(File.ReadAllText(Path.Combine(Program.Root,"installation.id")).Trim(), Pilot); }
+            catch (IOException) { return "99"; }
+            catch (UnauthorizedAccessException) { return "99"; }
+        }
+        internal static readonly Lazy<string> RolledBack = new Lazy<string>(delegate {
+            try {
+                string v = ReadText(Rejected);
+                return ParseVersion(v) > Own.GetName().Version ? v : null;
+            } catch (Exception) { return null; }
+        });
+
         private const int ManifestLimit = 16384;
         private const int ImageLimit = 32 * 1024 * 1024;
         private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
@@ -164,14 +189,16 @@ namespace SpaceDrive
             }
         }
 
-        private static byte[] Get(string server, string route, int length)
+        private static byte[] Get(string server, string route, int length, out bool held)
         {
             if (!ForServer(server)) throw new InvalidOperationException(Lang.T("Сервер не совпадает с издателем этой сборки.", "The server does not match this build's publisher."));
+            held = false;
             server = Publisher;
             AccountApi.Validate(server, "update");
             var url = new Uri("https://" + server + route);
             var request = (HttpWebRequest)WebRequest.Create(url);
             request.Method = "GET";
+            if (length == 0) request.Headers["X-Space-Update-Group"] = UpdateGroup();
             request.Proxy = null;
             request.AllowAutoRedirect = false;
             request.UseDefaultCredentials = false;
@@ -185,6 +212,7 @@ namespace SpaceDrive
                 {
                     if (response.StatusCode != HttpStatusCode.OK || response.ResponseUri != url)
                         throw new InvalidDataException(Lang.T("Неожиданный адрес ответа службы обновлений.", "Unexpected update response address."));
+                    held = response.Headers["X-Space-Rollout"] == "wait";
                     using (var body = response.GetResponseStream())
                     {
                         if (length > 0)
@@ -217,10 +245,13 @@ namespace SpaceDrive
         private static Release Offer(string server)
         {
             if (!ForServer(server) || Trial || File.Exists(Journal)) return null;
-            byte[] data = Get(server, "/_space/api/update", 0);
+            bool held;
+            byte[] data = Get(server, "/_space/api/update", 0, out held);
             if (data == null) return null;
             var release = VerifyOffer(Utf8.GetString(data));
-            return Eligible(release) ? release : null;
+            LastVerifiedVersion = release.Version;
+            WaitingForWave = held && release.Number > Own.GetName().Version;
+            return !WaitingForWave && Eligible(release) ? release : null;
         }
 
         private static bool Eligible(Release release)
@@ -257,7 +288,8 @@ namespace SpaceDrive
 
         private static void DownloadOffer(string server, Release offer)
         {
-            byte[] bytes = Get(server, "/space/Space.exe?sha256=" + offer.Hash, offer.Size);
+            bool ignored;
+            byte[] bytes = Get(server, "/space/Space.exe?sha256=" + offer.Hash, offer.Size, out ignored);
             SaveCandidate(offer, bytes);
         }
 

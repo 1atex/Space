@@ -253,6 +253,10 @@ func (c *memberConfig) live(name string, u *memberUser) ([]map[string]any, error
 	if !u.same(memberExpected(c, name, roles, nil)) {
 		return nil, memberMismatch
 	}
+	return c.visibleFolders(roles), nil
+}
+
+func (c *memberConfig) visibleFolders(roles memberGrants) []map[string]any {
 	folders := []map[string]any{}
 	for _, s := range c.Spaces {
 		if role := roles[s.ID]; role != "" {
@@ -261,7 +265,7 @@ func (c *memberConfig) live(name string, u *memberUser) ([]map[string]any, error
 			folders = append(folders, info)
 		}
 	}
-	return folders, nil
+	return folders
 }
 func (a *memberAdmin) details(c *memberConfig, name string) (map[string]any, error) {
 	u, err := a.user(name)

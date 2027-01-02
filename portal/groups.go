@@ -150,26 +150,14 @@ func (s *memberStore) describeGroups(members []map[string]any) error {
 	}
 	return nil
 }
-func (s *memberStore) setIndividual(name string, direct memberGrants, u *memberUser, disable bool, rev string) error {
-	gs, e := s.groups()
-	if e != nil {
-		return e
+func (s *memberStore) setMember(name string, input any, disable bool, revision string) error {
+	plan, err := s.planMember(name, input, disable, revision)
+	if err != nil {
+		return err
 	}
-	inherited, _, revision := gs.inherited(name)
-	if !disable && revision != rev {
-		return groupConflict
-	}
-	if !disable {
-		if _, e = s.individual(name, u.ID, inherited); e != nil {
-			return e
-		}
-	} else {
-		inherited = memberGrants{}
-	}
-	effective := combine(direct, inherited)
-	return s.stageWithGroups(name, effective, u, nil, func(tx *sql.Tx) error {
+	return s.stageWithGroups(name, plan.effective, plan.user, nil, func(tx *sql.Tx) error {
 		if disable {
-			for _, g := range gs {
+			for _, g := range plan.groups {
 				if i, found := slices.BinarySearch(g.Members, name); found {
 					g.Members = slices.Delete(g.Members, i, i+1)
 					g.Rev = memberRandomHex(12)
@@ -179,7 +167,7 @@ func (s *memberStore) setIndividual(name string, direct memberGrants, u *memberU
 				}
 			}
 		}
-		return writeSources(tx, name, u.ID, direct, inherited)
+		return writeSources(tx, name, plan.user.ID, plan.direct, plan.inherited)
 	})
 }
 
@@ -380,7 +368,11 @@ func groupAction(actor, op string, d map[string]any) (map[string]any, error) {
 		case "group-save", "group-delete":
 			return s.editGroup(d, op == "group-delete")
 		case "group-devices", "group-revoke":
-			return devices.administer(op, d)
+			result, err := devices.administer(op, d)
+			if err == nil && op == "group-devices" {
+				attachDeviceReports(result, s.config.users)
+			}
+			return result, err
 		}
 		return nil, memberDenied
 	}))

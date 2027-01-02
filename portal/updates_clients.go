@@ -3,9 +3,11 @@ package main
 import (
 	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"net/http"
 	"os"
 	"regexp"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -21,6 +23,11 @@ const maxInstallations = 8192
 const maxPerMember = 32
 
 type clientVersion struct {
+	Channel     string `json:"channel,omitempty"`
+	Available   string `json:"available,omitempty"`
+	NextCheck   int64  `json:"nextCheck,omitempty"`
+	Code        string `json:"code,omitempty"`
+	credential  string
 	MountedAt   int64  `json:"mountedAt,omitempty"`
 	Version     string `json:"version"`
 	LastSeen    int64  `json:"lastSeen"`
@@ -34,10 +41,38 @@ func updateState(h http.Header) string {
 		return ""
 	}
 	switch v := h.Get("X-Space-Update-State"); v {
-	case "idle", "manual", "checking", "downloading", "ready", "transfer", "files", "deferred", "failed", "trial":
+	case "idle", "manual", "checking", "downloading", "ready", "transfer", "files", "deferred", "failed", "trial", "wave":
 		return v
 	}
 	return ""
+}
+
+func updateChannel(h http.Header, state string) string {
+	if len(h.Values("X-Space-Update-Channel")) == 1 {
+		switch v := h.Get("X-Space-Update-Channel"); v {
+		case "official", "custom", "manual":
+			return v
+		}
+	}
+	if state == "manual" {
+		return state
+	}
+	return ""
+}
+
+func updateTarget(h http.Header, channel string, now time.Time) (string, int64) {
+	if channel != "custom" && channel != "official" {
+		return "", 0
+	}
+	v := h.Get("X-Space-Update-Version")
+	if len(h.Values("X-Space-Update-Version")) != 1 || !versionPattern.MatchString(v) {
+		v = ""
+	}
+	next, err := strconv.ParseInt(h.Get("X-Space-Update-Next"), 10, 64)
+	if err != nil || len(h.Values("X-Space-Update-Next")) != 1 || next <= now.UnixMilli() || next > now.Add(24*time.Hour).UnixMilli() {
+		next = 0
+	}
+	return v, next
 }
 
 type clientRegistry struct {
@@ -70,20 +105,23 @@ func (s *clientRegistry) open(now time.Time) error {
 			db.Close()
 			return e
 		}
-		var columns int
-		e = db.QueryRow("SELECT count(*) FROM pragma_table_info('clients') WHERE name='update_state'").Scan(&columns)
-		if e == nil && columns == 0 {
-			_, e = db.Exec("ALTER TABLE clients ADD COLUMN update_state TEXT NOT NULL DEFAULT ''")
-		}
-		if e == nil {
-			e = db.QueryRow("SELECT count(*) FROM pragma_table_info('clients') WHERE name='mounted_at'").Scan(&columns)
+		for _, column := range []struct{ name, decl string }{
+			{"update_state", "TEXT NOT NULL DEFAULT ''"},
+			{"mounted_at", "INTEGER NOT NULL DEFAULT 0"},
+			{"channel", "TEXT NOT NULL DEFAULT ''"},
+			{"available", "TEXT NOT NULL DEFAULT ''"},
+			{"next_check", "INTEGER NOT NULL DEFAULT 0"},
+			{"credential", "TEXT NOT NULL DEFAULT ''"},
+		} {
+			var columns int
+			e = db.QueryRow("SELECT count(*) FROM pragma_table_info('clients') WHERE name=?", column.name).Scan(&columns)
 			if e == nil && columns == 0 {
-				_, e = db.Exec("ALTER TABLE clients ADD COLUMN mounted_at INTEGER NOT NULL DEFAULT 0")
+				_, e = db.Exec("ALTER TABLE clients ADD COLUMN " + column.name + " " + column.decl)
 			}
-		}
-		if e != nil {
-			db.Close()
-			return e
+			if e != nil {
+				db.Close()
+				return e
+			}
 		}
 		s.db = db
 	}
@@ -108,6 +146,10 @@ func (s *clientRegistry) expire(now time.Time) error {
 }
 
 func (s *clientRegistry) observe(user string, h http.Header, now time.Time) bool {
+	return s.record(user, h, now, "")
+}
+
+func (s *clientRegistry) record(user string, h http.Header, now time.Time, credential string) bool {
 	version, device := h.Get("X-Space-Version"), h.Get("X-Space-Device")
 	if !versionPattern.MatchString(version) || !devicePattern.MatchString(device) || !loginRE.MatchString(user) ||
 		len(h.Values("X-Space-Version")) != 1 || len(h.Values("X-Space-Device")) != 1 {
@@ -123,7 +165,9 @@ func (s *clientRegistry) observe(user string, h http.Header, now time.Time) bool
 	}
 	var old clientVersion
 	state := updateState(h)
-	err := s.db.QueryRow("SELECT version,last_seen,update_state,mounted_at FROM clients WHERE username=? AND device=?", user, digest[:]).Scan(&old.Version, &old.LastSeen, &old.UpdateState, &old.MountedAt)
+	channel := updateChannel(h, state)
+	available, next := updateTarget(h, channel, now)
+	err := s.db.QueryRow("SELECT version,last_seen,update_state,mounted_at,channel,available,next_check,credential FROM clients WHERE username=? AND device=?", user, digest[:]).Scan(&old.Version, &old.LastSeen, &old.UpdateState, &old.MountedAt, &old.Channel, &old.Available, &old.NextCheck, &old.credential)
 	fresh := err == sql.ErrNoRows
 	if !fresh && err != nil {
 		return false
@@ -132,7 +176,9 @@ func (s *clientRegistry) observe(user string, h http.Header, now time.Time) bool
 	if len(h.Values("X-Space-Mounted")) == 1 && h.Get("X-Space-Mounted") == "1" {
 		mounted = now.UnixMilli()
 	}
-	if mounted-old.MountedAt < heartbeat.Milliseconds() && !fresh && old.Version == version && old.UpdateState == state && now.UnixMilli()-old.LastSeen < heartbeat.Milliseconds() {
+	if mounted-old.MountedAt < heartbeat.Milliseconds() && !fresh && old.Version == version && old.UpdateState == state &&
+		old.Channel == channel && old.Available == available && old.credential == credential &&
+		old.NextCheck == next && now.UnixMilli()-old.LastSeen < heartbeat.Milliseconds() {
 		return false
 	}
 	// Bound new IDs, spoofed version churn, and aggregate writes per minute.
@@ -157,9 +203,10 @@ func (s *clientRegistry) observe(user string, h http.Header, now time.Time) bool
 			return false
 		}
 	}
-	_, err = tx.Exec("INSERT INTO clients(username,device,version,last_seen,update_state,mounted_at) VALUES (?,?,?,?,?,?) "+
-		"ON CONFLICT(username,device) DO UPDATE SET version=excluded.version,last_seen=excluded.last_seen,update_state=excluded.update_state,mounted_at=excluded.mounted_at",
-		user, digest[:], version, now.UnixMilli(), state, mounted)
+	_, err = tx.Exec("INSERT INTO clients(username,device,version,last_seen,update_state,mounted_at,channel,available,next_check,credential) VALUES (?,?,?,?,?,?,?,?,?,?) "+
+		"ON CONFLICT(username,device) DO UPDATE SET version=excluded.version,last_seen=excluded.last_seen,update_state=excluded.update_state,mounted_at=excluded.mounted_at,"+
+		"channel=excluded.channel,available=excluded.available,next_check=excluded.next_check,credential=excluded.credential",
+		user, digest[:], version, now.UnixMilli(), state, mounted, channel, available, next, credential)
 	// Do not wake every connected drive for a private state transition.
 	return err == nil && tx.Commit() == nil && (fresh || old.Version != version)
 }
@@ -175,7 +222,7 @@ func (s *clientRegistry) versions(now time.Time) map[string][]clientVersion {
 	if s.open(now) != nil {
 		return nil
 	}
-	rows, e := s.db.Query("SELECT username,version,last_seen,update_state,mounted_at FROM clients WHERE last_seen>? ORDER BY last_seen DESC,version,device LIMIT ?", now.Add(-retention).UnixMilli(), maxInstallations)
+	rows, e := s.db.Query("SELECT username,version,last_seen,update_state,mounted_at,channel,available,next_check,credential,device FROM clients WHERE last_seen>? ORDER BY last_seen DESC,version,device LIMIT ?", now.Add(-retention).UnixMilli(), maxInstallations)
 	if e != nil {
 		return nil
 	}
@@ -184,11 +231,19 @@ func (s *clientRegistry) versions(now time.Time) map[string][]clientVersion {
 	for rows.Next() {
 		var username string
 		var c clientVersion
-		if rows.Scan(&username, &c.Version, &c.LastSeen, &c.UpdateState, &c.MountedAt) != nil {
+		var digest []byte
+		if rows.Scan(&username, &c.Version, &c.LastSeen, &c.UpdateState, &c.MountedAt, &c.Channel, &c.Available, &c.NextCheck, &c.credential, &digest) != nil {
 			return nil
+		}
+		if len(digest) >= 4 {
+			c.Code = hex.EncodeToString(digest[:4])
+		}
+		if c.NextCheck <= now.UnixMilli() {
+			c.NextCheck = 0
 		}
 		if now.UnixMilli()-c.LastSeen > (2 * heartbeat).Milliseconds() {
 			c.UpdateState = ""
+			c.NextCheck = 0
 		}
 		result[username] = append(result[username], c)
 	}

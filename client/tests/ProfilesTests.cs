@@ -27,6 +27,9 @@ namespace SpaceDrive {
             }
             Check(Updater.ForServer("ONE.example.test")&&!Updater.ForServer("two.example.test")&&!Updater.ForServer("one.example.test:9443"),"publisher isolation");
             Check(Updater.Check("two.example.test")==null,"off-publisher request");
+            Check(Updater.Group("00000019000000000000000000000000",false)=="25"&&
+                Updater.Group("bad",false)=="99"&&Updater.Group("bad",true)=="pilot","rollout cohorts");
+            Check(Updater.Channel("one.example.test")=="custom"&&Updater.Channel("other.test")=="manual","channel isolation");
             var first=Installation.Device("demo","one.example.test","jo");
             Check(first==Installation.Device("demo","ONE.example.test","jo")&&first!=Installation.Device("demo","one.example.test","li")&&
                 first!=Installation.Device("demo","two.example.test","jo")&&first==Installation.Device("demo","one.example.test","jo"),"origin-based identity");
@@ -159,12 +162,14 @@ namespace SpaceDrive {
             var schedule=new UpdateSchedule();
             Check(schedule.Due(now,false),"check on startup");
             schedule.Complete(now,true);
+            Check(Installation.NextCheck==new DateTimeOffset(now.AddHours(1)).ToUnixTimeMilliseconds().ToString(),"hourly diagnostic");
             Check(schedule.IdleLabel().Contains(Installation.Version) &&
                   schedule.IdleLabel().Contains(now.ToLocalTime().ToString("HH:mm")),"visible update time");
             Check(!schedule.Due(now.AddMinutes(59),false)&&schedule.Due(now.AddHours(1),false),"hourly check");
             Check(!schedule.Due(now.AddSeconds(299),true)&&schedule.Due(now.AddMinutes(5),true),"panel cooldown");
             Check(schedule.Due(now.AddMinutes(-3),false),"backward clock adjustment");
             schedule.Complete(now,false);
+            Check(Installation.NextCheck==new DateTimeOffset(now.AddMinutes(5)).ToUnixTimeMilliseconds().ToString(),"retry diagnostic");
             Check(!schedule.Due(now.AddMinutes(4),false)&&schedule.Due(now.AddMinutes(5),false),"retry timing");
             Console.WriteLine("OK startup, hourly, panel, clock adjustment and retry checks");
         }

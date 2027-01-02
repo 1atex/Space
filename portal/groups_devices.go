@@ -1,6 +1,62 @@
 package main
 
-import "time"
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"time"
+)
+
+// Only a credential verified by resolve can associate a report with a
+// revocable grant. Client-supplied installation IDs are for display only.
+type deviceContextKey struct{}
+
+func deviceReference(user, id string) string {
+	digest := sha256.Sum256([]byte(user + "\x00" + id))
+	return hex.EncodeToString(digest[:])
+}
+
+func (s *clientRegistry) forget(user, id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.open(time.Now()) == nil {
+		_, _ = s.db.Exec("DELETE FROM clients WHERE username=? AND credential=?", user, deviceReference(user, id))
+	}
+}
+
+type deviceReport struct {
+	clientVersion
+	Username string `json:"username"`
+	ID       string `json:"id,omitempty"`
+	Created  int64  `json:"created,omitempty"`
+}
+
+func attachDeviceReports(data map[string]any, members map[string]memberGrants) {
+	devices, _ := data["items"].([]map[string]any)
+	grants := make(map[string]map[string]any, len(devices))
+	for _, item := range devices {
+		grants[deviceReference(field(item, "username"), field(item, "id"))] = item
+	}
+	reports := []deviceReport{}
+	for name, versions := range installations.versions(time.Now()) {
+		if members[name] == nil {
+			continue
+		}
+		for _, client := range versions {
+			entry := deviceReport{Username: name, clientVersion: client}
+			if client.credential != "" {
+				item, ok := grants[client.credential]
+				if !ok {
+					continue
+				}
+				entry.ID = field(item, "id")
+				entry.Created, _ = item["created"].(int64)
+				delete(grants, client.credential)
+			}
+			reports = append(reports, entry)
+		}
+	}
+	data["reports"] = reports
+}
 
 const groupDeviceSchema = `
 CREATE TABLE IF NOT EXISTS device_activity(id TEXT PRIMARY KEY, seen INTEGER NOT NULL, version TEXT NOT NULL);
@@ -45,6 +101,7 @@ func (s *deviceStore) administer(op string, d map[string]any) (map[string]any, e
 		if n, e := result.RowsAffected(); e != nil || n != 1 {
 			return nil, memberError("Устройство уже отключено или не найдено.")
 		}
+		installations.forget(name, id)
 		if s.requests[id].login == name {
 			delete(s.requests, id)
 		}

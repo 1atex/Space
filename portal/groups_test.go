@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestGroupACL(t *testing.T) {
@@ -122,6 +123,7 @@ func TestGroupValidation(t *testing.T) {
 
 func TestGroupDeviceAdmin(t *testing.T) {
 	memberFixtureStart(t)
+	updateFixture(t)
 	old := devices
 	defer func() {
 		if devices.db != nil {
@@ -146,10 +148,17 @@ func TestGroupDeviceAdmin(t *testing.T) {
 	secret := x.(map[string]string)["credential"]
 	check := func(want bool) {
 		r := httptest.NewRequest("GET", apiPrefix+"events", nil)
+		r.Header = clientHeaders("0.12.0", 42)
 		r.SetBasicAuth("user1", secret)
-		r.Header.Set("X-Space-Version", "0.12.0")
 		if ok, _ := devices.resolve(r); ok != want {
 			t.Fatal("authorization", ok)
+		}
+		if want {
+			ref, _ := r.Context().Value(deviceContextKey{}).(string)
+			if ref == "" {
+				t.Fatal("missing verified credential reference")
+			}
+			installations.record("user1", r.Header, time.Now(), ref)
 		}
 	}
 	check(true)
@@ -159,6 +168,10 @@ func TestGroupDeviceAdmin(t *testing.T) {
 	items, e := groupAction("owner", "group-devices", nil)
 	if e != nil {
 		t.Fatal(e)
+	}
+	reports := items["reports"].([]deviceReport)
+	if len(reports) != 1 || reports[0].ID != q["id"] || reports[0].Username != "user1" || reports[0].Version != "0.12.0" {
+		t.Fatal("incorrect device report")
 	}
 	buf, _ := json.Marshal(items)
 	if strings.Contains(string(buf), secret) || strings.Contains(string(buf), "fixture-private") || !strings.Contains(string(buf), "0.12.0") {
@@ -174,4 +187,7 @@ func TestGroupDeviceAdmin(t *testing.T) {
 		t.Fatal(e)
 	}
 	check(false)
+	if len(installations.versions(time.Now())["user1"]) != 0 {
+		t.Fatal("retained revoked device report")
+	}
 }

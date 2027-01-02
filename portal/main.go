@@ -457,7 +457,11 @@ func handleAPI(w http.ResponseWriter, r *http.Request) error {
 				return slow
 			}
 		}
-		if basic && installations.observe(c.u, r.Header, time.Now()) {
+		credential, _ := r.Context().Value(deviceContextKey{}).(string)
+		if basic && r.Header.Get("X-Space-Update-Rejected") != "" {
+			recordRollback(r.Header)
+		}
+		if basic && installations.record(c.u, r.Header, time.Now(), credential) {
 			// Events carry only the opaque revision. A regular heartbeat
 			// must never wake all clients and trigger another event loop.
 			changed()
@@ -635,6 +639,11 @@ func handler() http.Handler {
 		p.Out.Header.Set("X-Real-IP", clientIP(p.In))
 		p.Out.Header.Del("Cookie")
 		p.Out.Header.Del("X-Space-Update-State")
+		p.Out.Header.Del("X-Space-Update-Rejected")
+		p.Out.Header.Del("X-Space-Update-Group")
+		p.Out.Header.Del("X-Space-Update-Channel")
+		p.Out.Header.Del("X-Space-Update-Version")
+		p.Out.Header.Del("X-Space-Update-Next")
 		p.Out.Header.Del("X-Space-Device")
 		p.Out.Header.Del("X-Space-Mounted")
 		if dst := p.In.Header.Get("Destination"); dst != "" {
@@ -703,7 +712,7 @@ func handler() http.Handler {
 	})
 }
 
-const serverVersion = "0.20.0"
+const serverVersion = "0.21.0"
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--health" {

@@ -74,6 +74,12 @@ func fixture(t *testing.T, extra string, kind byte) []byte {
 			t.Fatal(err)
 		}
 	}
+	if err := tw.WriteHeader(&tar.Header{Name: "VERSION", Size: int64(len(version)), Typeflag: tar.TypeReg}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tw.Write([]byte(version)); err != nil {
+		t.Fatal(err)
+	}
 	if extra != "" {
 		if err := tw.WriteHeader(&tar.Header{Name: extra, Typeflag: kind}); err != nil {
 			t.Fatal(err)
@@ -109,5 +115,22 @@ func TestBundle(t *testing.T) {
 	bad := fixture(t, "", 0)
 	if unpack(bytes.NewReader(bad[:len(bad)-1]), t.TempDir()) == nil {
 		t.Fatal("truncated archive accepted")
+	}
+}
+
+func TestReleaseOrder(t *testing.T) {
+	for _, input := range []string{"0.2.3-beta", "0.01.3", "v1.0.0", "0.21", "3.4.5.bad", "1.0.0/../x"} {
+		if _, err := compareVersions(input, version); err == nil {
+			t.Errorf("accepted %q", input)
+		}
+	}
+	if n, err := compareVersions("0.100.0", "0.21.0"); err != nil || n <= 0 {
+		t.Fatal(n, err)
+	}
+	if n, err := compareVersions("0.21.0", "1.0.0"); err != nil || n >= 0 {
+		t.Fatal(n, err)
+	}
+	if n, err := compareVersions(version, version); err != nil || n != 0 {
+		t.Fatal(n, err)
 	}
 }

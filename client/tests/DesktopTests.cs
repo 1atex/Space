@@ -126,6 +126,8 @@ namespace SpaceDrive
                 if (elapsed.ElapsedMilliseconds > 12000) throw new Exception("Renderer remained after sleep.");
                 Thread.Sleep(125);
             }
+            Thread.Sleep(1800);
+            Console.WriteLine("Sleeping smoke host working set {0:F1} MiB", Environment.WorkingSet / 1048576.0);
             Console.WriteLine("OK minimized window released all WebView2 processes after {0} ms including test delay", elapsed.ElapsedMilliseconds);
         }
 

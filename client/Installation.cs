@@ -7,7 +7,7 @@ using System.Text;
 namespace SpaceDrive {
     internal static class Installation {
         // A short code only. Never send local status text, paths or exceptions.
-        internal static volatile string UpdateState="idle";
+        internal static volatile string UpdateState="idle", NextCheck;
         internal static readonly string Version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
         static readonly Lazy<string> salt=new Lazy<string>(delegate{
             Directory.CreateDirectory(Program.Root);
@@ -44,7 +44,17 @@ namespace SpaceDrive {
             req.Headers["X-Space-Version"]=Version;
             req.Headers["X-Space-Language"]=Lang.English?"en":"ru";
             // A login probe may run while the old drive is still mounted.
-            req.Headers["X-Space-Update-State"]=Updater.ForServer(req.RequestUri.Authority)?UpdateState:"manual";
+            string host=req.RequestUri.Authority, channel=Updater.Channel(host);
+            req.Headers["X-Space-Update-Channel"]=channel;
+            string state=channel=="manual"?"manual":UpdateState;
+            req.Headers["X-Space-Update-State"]=state;
+            if(channel!="manual"){
+                string latest=Updater.LastVerifiedVersion, next=NextCheck;
+                if(latest!=null)req.Headers["X-Space-Update-Version"]=latest;
+                if(next!=null&&(state=="idle"||state=="wave"||state=="failed"))req.Headers["X-Space-Update-Next"]=next;
+                if(String.Equals(host,Updater.Publisher,StringComparison.OrdinalIgnoreCase)&&Updater.RolledBack.Value!=null)
+                    req.Headers["X-Space-Update-Rejected"]=Updater.RolledBack.Value;
+            }
             try{
                 // Separate opaque IDs per site and login. No Windows account or hardware identifiers.
                 req.Headers["X-Space-Device"]=Device(salt.Value,req.RequestUri.Authority,username);

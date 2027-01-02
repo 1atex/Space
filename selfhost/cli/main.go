@@ -14,17 +14,18 @@ import (
 	"time"
 )
 
-const version = "0.20.0"
+const version = "0.21.0"
 const layout = 1
 
 type options struct {
 	dir, domain, data, proxy, archive, bundle, sha string
 	port                                           int
-	unattended, follow                             bool
+	wait                                           time.Duration
+	plan, localProbe, unattended, follow           bool
 }
 
 func usage() {
-	fmt.Println("Veldisk " + version + "\n  veldisk install [--domain drive.example.org] [--data /srv/veldisk] [--proxy caddy|nginx|traefik|external] [--http-port 19843]\n  veldisk status | doctor | setup-code | logs [--follow]\n  veldisk backup [--archive name.tar]\n  veldisk restore --archive name.tar --domain drive.example.org --data /srv/new-volume\n  veldisk update [--bundle local.tar.gz] | rollback\nAll commands accept --dir PATH. Run COMMAND --help for details.")
+	fmt.Println("Veldisk " + version + "\n  veldisk install [--domain drive.example.org] [--data /srv/veldisk] [--proxy caddy|nginx|traefik|external] [--http-port 19843]\n  veldisk status | doctor | setup-code | logs [--follow]\n  veldisk backup [--archive name.tar]\n  veldisk restore --archive name.tar --domain drive.example.org --data /srv/new-volume\n  veldisk update [--plan] [--wait 5m] [--bundle local.tar.gz] | rollback\nAll commands accept --dir PATH. Run COMMAND --help for details.")
 }
 
 func parse(cmd string, args []string) (o options, err error) {
@@ -48,11 +49,19 @@ func parse(cmd string, args []string) (o options, err error) {
 	if cmd == "backup" || cmd == "restore" {
 		fs.StringVar(&o.archive, "archive", "", "file name inside DATA/backups, ending in .tar")
 	}
+	if cmd == "update" || cmd == "rollback" {
+		fs.BoolVar(&o.plan, "plan", false, "check readiness without changing the stack")
+		fs.DurationVar(&o.wait, "wait", 5*time.Minute, "maximum time to wait for active transfers (0 to fail immediately)")
+		fs.BoolVar(&o.localProbe, "local-probe", false, "test a loopback proxy without checking public DNS or TLS")
+	}
 	if cmd == "logs" {
 		fs.BoolVar(&o.follow, "follow", false, "follow new log entries")
 	}
 	if err = fs.Parse(args); err != nil {
 		return
+	}
+	if o.wait < 0 {
+		return o, errors.New("negative wait time")
 	}
 	if fs.NArg() > 0 {
 		return o, fmt.Errorf("unexpected argument %q", fs.Arg(0))
@@ -129,6 +138,22 @@ func run(cmd string, args []string) error {
 	}
 	if err := checkDir(o.dir); err != nil {
 		return err
+	}
+	if cmd == "update" && o.bundle == "" {
+		if o.sha != "" {
+			return errors.New("--sha256 requires --bundle")
+		}
+		s, err := load(o.dir)
+		if err != nil {
+			return fmt.Errorf("no readable package installation in %s, check --dir: %w", o.dir, err)
+		}
+		if err = s.check(o); err != nil {
+			return err
+		}
+		if err = s.dockerCheck(); err != nil {
+			return err
+		}
+		return s.latest(o)
 	}
 	if cmd != "logs" && cmd != "status" && cmd != "doctor" {
 		unlock, err := lock(o.dir)

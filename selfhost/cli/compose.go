@@ -104,10 +104,14 @@ func (s state) start() error {
 			return err
 		}
 	}
-	if err = s.compose("up", "-d", "--wait", "sftpgo"); err != nil {
+	return s.startServices()
+}
+
+func (s state) startServices() error {
+	if err := s.compose("up", "-d", "--wait", "sftpgo"); err != nil {
 		return err
 	}
-	if err = s.compose("run", "--rm", "-T", "--no-deps", "admin", "verify"); err != nil {
+	if err := s.compose("run", "--rm", "-T", "--no-deps", "admin", "verify"); err != nil {
 		return err
 	}
 	return s.compose("up", "-d", "--wait", "portal", "caddy")
@@ -129,44 +133,6 @@ func (s state) backup(name string) (err error) {
 		return err
 	}
 	fmt.Printf("Keep this backup private and copy it off the host: %s\n", path)
-	return nil
-}
-
-func (s state) change(cmd string, o options) error {
-	next := s
-	if cmd == "rollback" {
-		if s.Previous.ID == "" {
-			return errors.New("no previous release recorded")
-		}
-		next.Current = s.Previous
-		if err := next.check(o); err != nil {
-			return err
-		}
-	} else {
-		if o.bundle != "" && o.sha == "" {
-			return errors.New("update requires --sha256 for a local bundle")
-		}
-		rel, err := stage(o)
-		if err != nil {
-			return err
-		}
-		next.Current = rel
-		if err := next.config(); err != nil {
-			return err
-		}
-	}
-	next.Previous = s.Current
-	// Keep old release paths active in state.json until the new stack is healthy.
-	if err := next.start(); err != nil {
-		fmt.Fprintln(os.Stderr, "Could not activate candidate, restarting previous release")
-		return errors.Join(err, s.start())
-	}
-	if err := next.save(); err != nil {
-		return errors.Join(err, s.start())
-	}
-	if cmd == "update" {
-		return next.persistCLI()
-	}
 	return nil
 }
 

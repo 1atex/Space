@@ -31,20 +31,21 @@ func checksum(list, name string) (string, error) {
 	return "", fmt.Errorf("no valid SHA-256 for %s", name)
 }
 
-func download(name string) (io.ReadCloser, error) {
+func download(name string) (io.ReadCloser, error) { return fetch(assets + name) }
+func fetch(url string) (io.ReadCloser, error) {
 	c := &http.Client{Timeout: 10 * time.Minute, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if req.URL.Scheme != "https" || len(via) > 6 {
 			return errors.New("unexpected release redirect")
 		}
 		return nil
 	}}
-	res, err := c.Get(assets + name)
+	res, err := c.Get(url)
 	if err != nil {
 		return nil, err
 	}
 	if res.StatusCode != http.StatusOK {
 		res.Body.Close()
-		return nil, fmt.Errorf("%s returned %s", name, res.Status)
+		return nil, fmt.Errorf("%s returned %s", url, res.Status)
 	}
 	return res.Body, nil
 }
@@ -128,7 +129,7 @@ func stage(o options) (rel release, err error) {
 
 func unpack(src io.Reader, dir string) error {
 	allowed := map[string]bool{"compose.yaml": true, "external.yaml": true, "Caddyfile": true, "Caddyfile.external": true,
-		"downloads/Space.exe": true, "README.md": false, "LICENSE": false, "VERSION": false, "nginx.conf": false, "traefik.yaml": false}
+		"downloads/Space.exe": true, "README.md": false, "LICENSE": false, "VERSION": true, "nginx.conf": false, "traefik.yaml": false}
 	gz, err := gzip.NewReader(src)
 	if err != nil {
 		return err

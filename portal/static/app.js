@@ -190,21 +190,25 @@ const pic=s=>/\.(jpe?g|png|webp|gif)$/i.test(s)
 function fileicon(f){return icon(f.dir?'folder':pic(f.name)?'image':/\.(zip|7z|rar)$/i.test(f.name)?'file-archive':/\.(mp4|mov|avi)$/i.test(f.name)?'film':/\.(wav|mp3)$/i.test(f.name)?'music':'file-text')}
 function memberPills(fs){return SpaceUI.pills(fs).map(f=>'<span class="pill">'+esc(f.name)+(f.workspace?icon('layout-grid'):f.role==='read'?icon('eye'):'')+'</span>').join('')}
 const seenAt=new Intl.DateTimeFormat(SpaceLang.locale,{dateStyle:'short',timeStyle:'short'})
-function needsUpdate(client){
+const clientTarget=c=>c.channel?c.available:info?.currentVersion
+function compareVersion(a,b){
  const valid=v=>/^\d+\.\d+\.\d+$/.test(v)
- if(!valid(info.currentVersion)||!valid(client.version))return false
- const current=info.currentVersion.split('.').map(Number),installed=client.version.split('.').map(Number)
- for(let i=0;i<3;i++)if(current[i]!==installed[i])return current[i]>installed[i]
- return false
+ if(!valid(a)||!valid(b))return null
+ const left=a.split('.').map(Number),right=b.split('.').map(Number)
+ for(let i=0;i<3;i++)if(left[i]!==right[i])return left[i]-right[i]
+ return 0
 }
+const needsUpdate=c=>compareVersion(clientTarget(c),c.version)>0
 const hasUpdate=m=>m.clients?.some(needsUpdate)
-const pendingDrive=c=>!c.mountedAt&&/^0\.(1[6-9]|[2-9]\d)\./.test(c.version)&&c.lastSeen>0
-const needsHelp=c=>pendingDrive(c)||c.updateState==='failed'||(c.updateState==='manual'&&needsUpdate(c))
+const pendingDrive=c=>!c.mountedAt&&c.lastSeen>0&&(compareVersion(c.version,'0.16.0')??-1)>=0
+const staleClient=c=>!c.lastSeen||Date.now()-c.lastSeen>600000
+const needsHelp=c=>!staleClient(c)&&(pendingDrive(c)||c.updateState==='failed'||(c.updateState==='manual'&&needsUpdate(c)))
 const updateFilter=()=>document.querySelector('.client-bar .update-filter[aria-pressed=true]')?.dataset.do||''
 function updateLabel(c){
  const states={manual:tr('Обновление вручную'),checking:tr('Идёт проверка'),downloading:tr('Скачивается обновление'),
   ready:tr('Готово к установке'),transfer:tr('Ждёт окончания передачи'),files:tr('Ждёт закрытия файлов'),
-  deferred:tr('Установка отложена'),failed:tr('Сбой обновления · повтор через 30 минут'),trial:tr('Проверяется запуск')}
+  deferred:tr('Установка отложена'),failed:tr('Сбой обновления'),wave:tr('Ожидает своей очереди'),trial:tr('Проверяется запуск')}
+ if(staleClient(c))return tr('Давно нет связи')
  if(c.updateState==='idle'&&needsUpdate(c))return tr('Ожидает проверки')
  return Object.hasOwn(states,c.updateState)?states[c.updateState]:''
 }
@@ -212,10 +216,10 @@ const logoutLabel=SpaceLang.desktop?tr('Выйти в этом окне'):tr('В
 const updateHelp=()=>act('updateHelp','info',tr('Как обновить Veldisk'),'update-help')
 function clientBar(filtered){
  const clients=info.members.flatMap(m=>m.clients||[])
- const current=clients.filter(c=>c.version===info.currentVersion).length
+ const people=info.members.filter(m=>m.clients?.length).length
  const filter=(key,label,count)=>count?'<button type="button" class="update-filter" data-do="'+key+'" aria-pressed="'+(filtered===key)+'">'+label+' · '+count+'</button>':''
- const progress=clients.length&&info.currentVersion?' · '+current+' '+tr('из')+' '+clients.length+' '+tr('ПК'):''
- return '<div class="client-bar"><span title="'+tr('Установки за последние 30 дней')+'">'+icon('monitor')+'Veldisk '+esc(info.currentVersion)+progress+'</span>'+
+ const progress=tr('Установки')+' · '+clients.length+'   /   '+tr('Участники')+' · '+people
+ return '<div class="client-bar"><span title="'+tr('Установки за последние 30 дней')+'">'+icon('monitor')+progress+'</span>'+
   filter('updates',tr('Есть обновление'),clients.filter(needsUpdate).length)+
   filter('attention',tr('Требуют внимания'),clients.filter(needsHelp).length)+updateHelp()+'</div>'
 }
@@ -457,6 +461,7 @@ function invite(){
   present(location.origin+'/space/#join='+r.token,true)
   if(mode==='people')await render()
  })
+ AccessPreview.attach()
 }
 async function done(op,data){await api(op,data);dlg.close();await render()}
 function confirmAct(title,body,save,op,d){modal(title,notice(body),save,()=>done(op,d));$('dialog [type=submit]').classList.add('danger')}
@@ -521,7 +526,7 @@ async function action(command){
  }
  case 'updateHelp':{
   const steps=notice(tr('В меню Veldisk рядом с часами выберите «Проверить обновления». Дождитесь завершения передач и закройте файлы на диске. Для установки закройте окно приложения кнопкой ×, даже если оно свёрнуто.'))+
-   notice(tr('При сбое Veldisk повторит проверку через 30 минут. Причина ожидания видна для клиентов с версии 0.12.0, которые выходили на связь в последние 10 минут.'))
+   notice(tr('В разделе «Устройства» владелец видит причину ожидания и время следующей проверки, если клиент их сообщил. После 10 минут без связи статус считается устаревшим.'))
   modal(tr('Как обновить Veldisk'),SpaceLang.desktop?steps:steps+
    notice(tr('Для версий до 0.5.0 и клиентов без автообновления установите новую версию вручную.'))+
    '<ol class="update-steps"><li>'+tr('Закройте открытые файлы и дождитесь, пока Veldisk отправит все изменения.')+'</li><li>'+tr('Нажмите правой кнопкой на значок Veldisk рядом с часами и выберите «Отключить и выйти».')+'</li><li>'+tr('Скачайте и запустите новую версию Space.exe.')+'</li></ol>'+windows+
@@ -547,9 +552,10 @@ async function action(command){
    const g=choices(d)
    if(!Object.keys(g).length&&!joined.length&&!m.groups?.length)throw Error(tr('Выберите папку или отключите участника.'))
    return done('member',{username:m.username,grants:g,groupRev:m.groupRev||''})
-  });break
+  })
+  AccessPreview.attach(m);break
  }
- case 'remove':confirmAct(tr('Отключить участника?'),info.members[n].username+' '+tr('потеряет доступ ко всем папкам. Этот логин останется занят.'),tr('Отключить'),'member',{username:info.members[n].username,grants:{},disable:true});break
+ case 'remove':confirmAct(tr('Отключить участника?'),info.members[n].username+' '+tr('потеряет доступ ко всем папкам. Этот логин останется занят.')+' '+tr('Скачанные ранее копии останутся у участника.'),tr('Отключить'),'member',{username:info.members[n].username,grants:{},disable:true});break
  case 'revoke':confirmAct(tr('Закрыть приглашение?'),info.invites[n].label+' '+tr('· Уже подключённые участники сохранят доступ.'),tr('Закрыть приглашение'),'revoke',{id:info.invites[n].id});break
  case 'upload':$('#pick').click();break
  case 'mkdir':nameModal();break

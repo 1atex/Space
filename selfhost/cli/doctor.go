@@ -43,10 +43,18 @@ func (s state) dns() error {
 }
 
 func (s state) probe(method, path string, expected int) error {
-	req, err := http.NewRequest(method, "https://"+s.Domain+path, nil)
+	return s.requestProbe(method, path, expected, false)
+}
+func (s state) requestProbe(method, path string, expected int, local bool) error {
+	origin := "https://" + s.Domain
+	if local {
+		origin = fmt.Sprintf("http://127.0.0.1:%d", s.Port)
+	}
+	req, err := http.NewRequest(method, origin+path, nil)
 	if err != nil {
 		return err
 	}
+	req.Host = s.Domain
 	if method == "PROPFIND" {
 		req.Header.Set("Depth", "0")
 	}
@@ -59,7 +67,7 @@ func (s state) probe(method, path string, expected int) error {
 	if method == "GET" && res.TLS != nil && len(res.TLS.PeerCertificates) > 0 {
 		fmt.Printf("TLS certificate expires %s\n", res.TLS.PeerCertificates[0].NotAfter.UTC().Format(time.RFC3339))
 	}
-	fmt.Printf("HTTPS %s %s returned %d\n", method, path, res.StatusCode)
+	fmt.Printf("%s %s %s returned %d\n", req.URL.Scheme, method, path, res.StatusCode)
 	if res.StatusCode != expected {
 		return fmt.Errorf("%s %s expected %d, received %d", method, path, expected, res.StatusCode)
 	}

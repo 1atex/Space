@@ -1,0 +1,23 @@
+.access-preview{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
+.access-preview summary,.access-root{display:flex;align-items:center;gap:9px;font-weight:600}
+.access-preview summary{padding:11px 13px;cursor:pointer;list-style:none;color:var(--accent)}
+.access-preview summary::-webkit-details-marker{display:none}
+.access-preview summary:hover{background:var(--hover)}
+.access-preview summary .icon:last-child{margin-left:auto}
+.access-preview[open] summary .icon:last-child{transform:rotate(180deg)}
+.access-preview>div{border-top:1px solid var(--line);padding:12px 13px 15px;font-size:13px}
+.access-preview .access-many{max-height:min(46vh,420px);overflow:auto;scrollbar-width:thin}
+.access-preview ul{border-left:1px solid var(--line);list-style:none;margin:5px 0 0 9px;padding:0 0 0 12px}
+.access-preview li{display:flex;align-items:flex-start;gap:7px;padding:6px 0}
+.access-preview li .icon{color:var(--accent);flex:none;width:17px}
+.access-preview li>div{flex:1;min-width:0}
+.access-preview li small{display:block;color:var(--secondary);font-size:12px}
+.access-level{max-width:48%;text-align:right;color:var(--accent)}
+.access-from{color:var(--secondary)}
+.access-lost{margin:14px 0 5px}
+.access-lost,.access-removed .access-level,.access-removed li .icon{color:var(--error)}
+.access-preview .muted{margin:9px 0 0;font-size:12px;line-height:1.55}
+@media(max-width:470px){
+ .access-preview li{flex-wrap:wrap;row-gap:2px}
+ .access-preview .access-level{max-width:100%;width:100%;text-align:left;padding-left:24px}
+}

@@ -484,6 +484,20 @@ namespace SpaceDrive {
                 AddPassword(Lang.T("Мой пароль", "My password"),p.secret);
             }
             menu.Items.Add((Updater.ForServer(p.server)?Lang.T("Проверить обновления · ", "Check for updates · "):Lang.T("Обновления вручную · ", "Manual updates · "))+Installation.Version,null,delegate{StartCheck(true);});
+            if(Updater.ForServer(p.server)){
+                var pilot=new ToolStripMenuItem(Lang.T("Получать обновления в первой группе","Receive updates in the first group")) { Checked=Updater.Pilot };
+                pilot.Click+=delegate{
+                    try {
+                        if(Updater.Pilot)File.Delete(Updater.PilotFile);
+                        else File.WriteAllBytes(Updater.PilotFile,new byte[0]);
+                        StartCheck(false);
+                    } catch(Exception ex) {
+                        if(!(ex is IOException||ex is UnauthorizedAccessException))throw;
+                        Note("Veldisk",Lang.T("Не удалось сохранить выбор группы.","Could not save your update group."));
+                    }
+                };
+                menu.Items.Add(pilot);
+            }
             menu.Items.Add(Lang.T("Серверы и аккаунты", "Servers and accounts"),null,delegate{Profiles();});
             menu.Items.Add(Lang.T("Войти заново на этом ПК", "Sign in again on this PC"),null,delegate{Login();});
             menu.Items.Add(Lang.T("Отключить и выйти", "Disconnect and exit"),null,delegate{ExitDrive();});

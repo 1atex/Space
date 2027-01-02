@@ -3,7 +3,7 @@
 set -eu
 install_veldisk() (
     umask 077
-    version=0.20.0
+    version=0.21.0
     base=https://github.com/1atex/Space/releases/download/v$version
     [ "$(uname -s)" = Linux ] || { echo "A Linux Docker host is required." >&2; exit 1; }
     case "$(uname -m)" in
@@ -38,10 +38,14 @@ install_veldisk() (
     echo "Veldisk $version · linux/$arch"
     fetch SHA256SUMS.txt
     get_asset "$cli"
-    get_asset "$images"
+    plan=no
+    for option in "$@"; do
+        case "$option" in --plan|--plan=true) plan=yes ;; esac
+    done
+    if [ "$plan" = no ]; then get_asset "$images"; fi
     get_asset "$bundle"
     chmod 700 "$dir/$cli"
-    docker load -i "$dir/$images"
+    if [ "$plan" = no ]; then docker load -i "$dir/$images"; fi
     set -- "$action" "$@" --bundle "$dir/$bundle" --sha256 "$sum"
     case " $* " in
         *" --non-interactive "*|*" --domain "*|*" --domain="*|*' update '*) "$dir/$cli" "$@" </dev/null ;;

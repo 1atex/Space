@@ -26,7 +26,8 @@ namespace SpaceDrive
                 return (long)(elapsed * (1000.0 / Stopwatch.Frequency));
             }
         }
-        internal bool RecentAccess { get { return IdleMilliseconds < 60000; } }
+        internal const int IdleDelay = 45000;
+        internal bool RecentAccess { get { return IdleMilliseconds < IdleDelay; } }
 
         // Shell volume, attribute and security probes are not user activity.
         private void Accessed()

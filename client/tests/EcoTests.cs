@@ -17,13 +17,13 @@ namespace SpaceDrive
             int attempts = 0;
             Func<bool> release = () => ++attempts > 1;
             Check(eco.Enabled && !eco.Sleeping);
-            Check(!eco.TrySleep(unchecked(start + 59999), release) && attempts == 0);
-            Check(!eco.TrySleep(unchecked(start + 60000), release) && attempts == 1);
-            Check(eco.TrySleep(unchecked(start + 61200), release));
+            Check(!eco.TrySleep(unchecked(start + 44999), release) && attempts == 0);
+            Check(!eco.TrySleep(unchecked(start + 45000), release) && attempts == 1);
+            Check(eco.TrySleep(unchecked(start + 46200), release));
             Check(eco.Sleeping && !eco.TrySleep(0, release) && attempts == 2);
             int checks=0;
             Func<long> high=()=>{checks++;return 31000000L;};
-            int sleep=unchecked(start+61200);
+            int sleep=unchecked(start+46200);
             Check(!eco.Recheck(sleep+59999,high)&&checks==0);
             Check(!eco.Recheck(sleep+60000,high)&&checks==1);
             Check(!eco.Recheck(sleep+120000,()=>12000000));
@@ -32,8 +32,8 @@ namespace SpaceDrive
             Check(!eco.Recheck(sleep+300000,high)&&!eco.Recheck(sleep+360000,high));
             Check(eco.Recheck(sleep+840000,high));
             Check(eco.Wake(1000) && !eco.Sleeping);
-            Check(!eco.Wake(3000) && !eco.TrySleep(62000, release));
-            Check(eco.SetEnabled(false) && !eco.TrySleep(64000, release));
+            Check(!eco.Wake(3000) && !eco.TrySleep(47999, release));
+            Check(eco.SetEnabled(false) && !eco.TrySleep(48000, release));
             var restarted = new EcoMode(args[0], 0);
             Check(!restarted.Enabled && restarted.SetEnabled(true));
             Check(new EcoMode(args[0], 0).Enabled);

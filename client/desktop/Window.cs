@@ -40,7 +40,7 @@ namespace Veldisk
 #if DESKTOP_SMOKE
         const int SleepDelay = 900, RetryDelay = 400;
 #else
-        const int SleepDelay = 5 * 60 * 1000, RetryDelay = 30 * 1000;
+        const int SleepDelay = 90 * 1000, RetryDelay = 30 * 1000;
 #endif
 
         public static void Run(string url, string profile, string loader, bool english, Action<Action<string>> onReady)
@@ -215,6 +215,22 @@ namespace Veldisk
                 downloads == 0 && pendingDownloads == 0 && !navigation.HasValue;
         }
 
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetCurrentProcess();
+
+        [DllImport("psapi.dll")]
+        private static extern bool EmptyWorkingSet(IntPtr process);
+
+        async void ReclaimWindow(int generation)
+        {
+            // Let disposal and COM callbacks finish before releasing the dormant host.
+            await Task.Delay(1500);
+            if (IsDisposed || Disposing || !sleeping || !minimized || view != null ||
+                generation != visibilityGeneration || downloads != 0 || pendingDownloads != 0) return;
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized, false);
+            if (Environment.WorkingSet > 12 * 1024 * 1024) EmptyWorkingSet(GetCurrentProcess());
+        }
+
         async void PrepareSleep(object sender, EventArgs args)
         {
             sleep.Stop();
@@ -239,6 +255,7 @@ namespace Veldisk
                 sleeping = true;
                 view = null;
                 browser.Dispose();
+                ReclaimWindow(generation);
             }
             catch (InvalidOperationException) { }
             catch (OperationCanceledException) { }

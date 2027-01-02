@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
@@ -113,6 +114,7 @@ func (s *deviceStore) resolve(r *http.Request) (bool, error) {
 	}
 	if r.URL.Path == apiPrefix+"events" || r.URL.Path == apiPrefix+"profile" {
 		s.touchDevice(id, r.Header.Get("X-Space-Version"))
+		*r = *r.WithContext(context.WithValue(r.Context(), deviceContextKey{}, deviceReference(u, id)))
 	}
 	r.SetBasicAuth(u, string(plain))
 	return true, nil
@@ -205,6 +207,7 @@ func (s *deviceStore) run(op string, d map[string]any, c credentials) (any, erro
 		if _, e := s.db.Exec("DELETE FROM devices WHERE id=? AND login=?", id, c.u); e != nil {
 			return nil, e
 		}
+		installations.forget(c.u, id)
 		if s.requests[id].login == c.u {
 			delete(s.requests, id)
 		}

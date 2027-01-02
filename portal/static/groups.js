@@ -60,27 +60,94 @@ window.GroupsUI=(()=>{
  function remove(g){
   confirmAct(tr('Удалить группу «')+g.name+'»?',tr('Права, выданные через эту группу, будут сняты. Личные права, другие группы и файлы сохранятся. Если у человека не останется папок, он потеряет доступ к диску.'),tr('Удалить группу'),'group-delete',{id:g.id,rev:g.rev})
  }
- const stamp=t=>new Date(t).toLocaleString(SpaceLang.locale,{dateStyle:'short',timeStyle:'short'})
+ const stamp=t=>seenAt.format(new Date(t))
+ function category(v){
+  if(v.grantOnly)return 'grant'
+  if(staleClient(v))return 'stale'
+  if(needsHelp(v))return 'attention'
+  if(needsUpdate(v)||v.updateState&&!['manual','idle'].includes(v.updateState))return 'waiting'
+  if(compareVersion(clientTarget(v),v.version)===0)return 'current'
+  return 'unknown'
+ }
+ function guidance(v){
+  if(v.grantOnly)return tr('По этому разрешению нет отчёта об установке.')
+  if(staleClient(v))return tr('Откройте Veldisk на ПК и проверьте соединение.')
+  if(v.updateState==='failed')return tr('На ПК откройте меню Veldisk и выберите «Проверить обновления».')
+  if(pendingDrive(v))return tr('Проверьте установку WinFsp. Убедитесь, что буква диска свободна.')
+  const actions={files:tr('Закройте открытые файлы и окно приложения.'),transfer:tr('Дождитесь окончания передачи.'),manual:tr('Скачайте новую версию у своего издателя.'),wave:tr('Обновление появится после открытия следующей волны.')}
+  return Object.hasOwn(actions,v.updateState)?actions[v.updateState]:''
+ }
+ function machine(v,i,labels){
+  const kind=category(v),next=v.nextCheck>Date.now()&&!staleClient(v)
+  const channels={official:tr('Официальный'),custom:tr('Свой издатель'),manual:tr('Вручную')}
+  const channel=Object.hasOwn(channels,v.channel)?channels[v.channel]:tr('Неизвестно')
+  const target=clientTarget(v),code=v.id?v.id.slice(0,8):v.code
+  const mount=v.mountedAt?tr('Диск подключался')+' · '+stamp(v.mountedAt):pendingDrive(v)?tr('Подключение диска не подтверждено'):''
+  const state=v.grantOnly?'':updateLabel(v)||(pendingDrive(v)?mount:'')
+  const facts=[v.version?'Veldisk '+v.version:'',v.grantOnly?'':tr('Канал')+' · '+channel,
+   v.grantOnly||v.channel==='manual'?'':tr('Версия издателя')+' · '+(target||tr('Неизвестно'))]
+  const last=v.lastSeen?tr('Последнее подключение')+' · '+stamp(v.lastSeen):tr('Нет данных о последней связи')
+  const detail=[last,mount===state?'':mount,next?tr('Проверка обновлений')+' · '+stamp(v.nextCheck):'']
+  return '<article class="fleet-row" data-kind="'+kind+'">'+icon('monitor')+
+   '<div><div class="fleet-title"><strong>'+esc(v.username)+'</strong><code>'+esc(code)+'</code><span>'+esc(state||labels[kind])+'</span></div>'+
+   [facts,detail].map(row=>'<div class="fleet-facts">'+row.filter(Boolean).map(f=>'<span>'+esc(f)+'</span>').join('')+'</div>').join('')+
+   (guidance(v)?'<div class="fleet-hint">'+esc(guidance(v))+'</div>':'')+
+   (v.id?act('grp-revoke:'+i,'x',tr('Отключить устройство'),'fleet-revoke'):'')+'</div></article>'
+ }
  async function connected(){
   const owner=me,data=await api('group-devices')
-  if(me!==owner||!me?.owner)return
-  devices=data.items
-  const lines=devices.map((v,i)=>'<div class="grp-line">'+icon('monitor')+'<span>'+esc(v.username)+' · '+esc(v.id.slice(0,8))+
-   '<small>'+tr('Подключён')+' '+stamp(v.created)+'</small><small>'+(v.lastSeen?'Veldisk '+esc(v.version)+' · '+stamp(v.lastSeen):tr('Нет данных о последней связи'))+'</small></span>'+
-   act('grp-revoke:'+i,'x',tr('Отключить устройство'))+'</div>').join('')
-  modal(tr('Устройства ·')+' '+devices.length,notice(tr('Здесь показаны ПК, подключённые через браузер. Отзыв остановит новые обращения с выбранного устройства. Скачанные файлы останутся на ПК.'))+
-   (devices.length?'<input id="grp-filter" type="search" placeholder="'+tr('Логин или код устройства')+'" aria-label="'+tr('Фильтр устройств')+'"><div class="grp-machines">'+lines+'<p class="muted" hidden>'+tr('Ничего не найдено')+'</p></div>':notice(tr('Пока нет подключённых устройств.'))))
-  if(devices.length)$('#grp-filter').oninput=e=>{
-   const term=e.target.value.trim().toLowerCase()
-   const found=[...dlg.querySelectorAll('.grp-line')].map((line,i)=>{
-    const v=devices[i]
-    line.hidden=!v.username.includes(term)&&!v.id.startsWith(term)
-    return !line.hidden
+  if(me!==owner||!me?.owner||mode!=='people')return
+  const reports=data.reports||[],linked=new Set(reports.map(c=>c.id).filter(Boolean))
+  const grants=data.items.filter(g=>!linked.has(g.id)).map(g=>({...g,grantOnly:true}))
+  const labels={attention:tr('Требуют внимания'),waiting:tr('В ожидании'),stale:tr('Давно нет связи'),current:tr('Актуальная версия'),unknown:tr('Версия не определена'),grant:tr('Другие разрешения')}
+  const kinds=Object.keys(labels),rank=v=>kinds.indexOf(category(v))
+  devices=reports.concat(grants).sort((a,b)=>rank(a)-rank(b)||ord(a.username,b.username)||b.lastSeen-a.lastSeen)
+  const count=kind=>devices.filter(v=>category(v)===kind).length
+  const filter=(id,name,n)=>'<button type="button" data-kind="'+id+'" aria-pressed="'+(id==='all')+'">'+esc(name)+' <span>'+n+'</span></button>'
+  const filters=filter('all',tr('Все'),devices.length)+kinds.filter(count).map(k=>filter(k,labels[k],count(k))).join('')
+  const summary=tr('Установки за последние 30 дней')+' · '+reports.length+' / '+tr('Участники')+' · '+new Set(reports.map(v=>v.username)).size
+  modal(tr('Устройства'),'<div class="fleet"><div class="fleet-heading">'+esc(summary)+act('grp-devices','refresh-cw',tr('Обновить'))+'</div>'+
+   (devices.length?'<input id="grp-filter" type="search" placeholder="'+tr('Логин, версия или код устройства')+'" aria-label="'+tr('Фильтр устройств')+'">'+
+    '<div class="fleet-filters">'+filters+'</div><div class="grp-machines"></div>'+
+    notice(tr('Отдельно можно отключить только вход через браузер. Отзыв остановит новые обращения. Уже скачанные файлы останутся на ПК.')):
+    notice(tr('Пока нет подключённых устройств.')) )+'</div>')
+  if(!devices.length)return
+  const search=$('#grp-filter'),list=$('.grp-machines')
+  let chosen='all'
+  function show(){
+   const term=search.value.trim().toLowerCase()
+   const matches=[]
+   devices.forEach((v,i)=>{
+    if((chosen==='all'||category(v)===chosen)&&[v.username,v.id?.slice(0,8)||v.code,v.version].some(s=>s?.toLowerCase().includes(term)))matches.push(i)
    })
-   $('.grp-machines .muted').hidden=found.some(Boolean)
+   list.innerHTML=matches.length?'':notice(tr('Ничего не найдено'))
+   list.scrollTop=0
+   let offset=0
+   function more(){
+    const chunk=matches.slice(offset,offset+50)
+    offset+=chunk.length
+    list.insertAdjacentHTML('beforeend',chunk.map(i=>machine(devices[i],i,labels)).join(''))
+    if(offset<matches.length){
+     const next=document.createElement('button')
+     next.type='button';next.className='flat';next.textContent=tr('Показать ещё')
+     next.onclick=()=>{next.remove();more()}
+     list.append(next)
+    }
+   }
+   more()
   }
+  $('.fleet-filters').onclick=e=>{
+   const btn=e.target.closest('button')
+   if(!btn)return
+   chosen=btn.dataset.kind
+   for(const b of btn.parentElement.children)b.setAttribute('aria-pressed',String(b===btn))
+   show()
+  }
+  search.oninput=show
+  show()
  }
  function revoke(d){
+  if(!d?.id)return
   modal(tr('Отключить устройство?'),notice(d.username+' · '+d.id.slice(0,8)+' '+tr('· подключение')+' '+stamp(d.created))+notice(tr('Для повторного доступа потребуется заново подключить ПК. Другие устройства сохранят доступ.')),tr('Отключить'),async()=>{
    await api('group-revoke',{username:d.username,id:d.id})
    dlg.close()

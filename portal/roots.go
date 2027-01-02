@@ -149,6 +149,8 @@ func (s *memberStore) rootAction(r *http.Request, c credentials, op string, d ma
 		return nil, sharedDenied
 	}
 	switch op {
+	case "shared-preview-change":
+		return s.previewMemberChange(d)
 	case "shared-preview":
 		return s.previewAccess(field(d, "username"))
 	case "shared-template-delete":
@@ -238,21 +240,8 @@ func (s *memberStore) previewAccess(name string) (map[string]any, error) {
 	if e != nil {
 		return nil, e
 	}
-	items := []map[string]any{}
-	for _, f := range s.config.Spaces {
-		role := s.config.users[name][f.ID]
-		if role == "" {
-			continue
-		}
-		from := []string{}
-		for _, g := range groups {
-			if g.Grants[f.ID] != "" && slices.Contains(g.Members, name) {
-				from = append(from, g.Name)
-			}
-		}
-		items = append(items, map[string]any{"id": f.ID, "name": f.Name, "role": role, "direct": direct[f.ID], "groups": from})
-	}
-	return map[string]any{"items": items}, nil
+	plan := memberPlan{groups: groups, direct: direct, inherited: inherited, effective: s.config.users[name]}
+	return map[string]any{"items": plan.visible(s.config, name)}, nil
 }
 
 func activeWrites(root string) int {

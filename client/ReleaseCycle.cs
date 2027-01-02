@@ -14,6 +14,8 @@ namespace SpaceDrive {
         internal void Complete(DateTime now,bool success) {
             lastAttempt=now;
             failed=!success;
+            Installation.NextCheck=new DateTimeOffset(now,TimeSpan.Zero).AddMinutes(success ? 60 : 5)
+                .ToUnixTimeMilliseconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
             if(success)lastSuccess=now;
         }
         internal string IdleLabel(){
@@ -92,9 +94,11 @@ namespace SpaceDrive {
                 updates.Complete(now,true);
                 readyVersion=task.Result;
                 if(readyVersion==null){
-                    Installation.UpdateState="idle";
-                    updateStatus=updates.IdleLabel();
-                    if(requested)Note("Veldisk "+Installation.Version,Lang.T("Установлена актуальная версия.", "You're up to date."));
+                    bool waiting=Updater.WaitingForWave;
+                    Installation.UpdateState=waiting?"wave":"idle";
+                    updateStatus=waiting?Lang.T("Ждём своей очереди · Проверить","Waiting for rollout · Check"):updates.IdleLabel();
+                    if(requested&&waiting)Note("Veldisk "+Updater.LastVerifiedVersion,Lang.T("Издатель выпускает обновление поэтапно. Текущая версия продолжает работать.","The publisher is rolling out this update in stages. Your current version will keep working."));
+                    if(requested&&!waiting)Note("Veldisk "+Installation.Version,Lang.T("Установлена актуальная версия.", "You're up to date."));
                 }else{
                     Installation.UpdateState="ready";
                     readyAfter=now.AddSeconds(12);

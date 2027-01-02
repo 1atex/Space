@@ -295,14 +295,9 @@ func (s *memberStore) createFor(data map[string]any, creator string) (map[string
 		grants = memberGrants{w.ReadyID: "read"}
 	} else {
 		var err error
-		grants, err = s.config.parseGrants(data["grants"], false)
+		grants, err = s.config.personalGrants(data["grants"], false)
 		if err != nil {
 			return nil, err
-		}
-		for k := range grants {
-			if wid, _ := workspaceField(k); wid != "" {
-				return nil, memberBadGrants
-			}
 		}
 	}
 	encoded, err := json.Marshal(grants)
@@ -551,47 +546,6 @@ func (s *memberStore) join(token, name, password string) (map[string]any, error)
 	return s.admin.details(s.config, name)
 }
 
-func (s *memberStore) setMember(name string, input any, disable bool, revision string) error {
-	if !memberName.MatchString(name) {
-		return memberBadName
-	}
-	if name == s.config.Owner {
-		return memberOwnerProtected
-	}
-	if s.config.users[name] == nil {
-		return memberMissing
-	}
-	grants, err := s.config.parseGrants(input, true)
-	if err != nil {
-		return err
-	}
-	if err = s.authenticate(); err != nil {
-		return err
-	}
-	current, err := s.admin.user(name)
-	if err != nil {
-		return err
-	}
-	if !current.managed(name, "") || current.ID <= 0 {
-		return memberMissing
-	}
-	if disable && len(grants) > 0 {
-		return memberBadGrants
-	}
-	for key := range grants {
-		if id, _ := workspaceField(key); id != "" {
-			return memberBadGrants
-		}
-	}
-	if !disable {
-		for key, role := range s.config.users[name] {
-			if id, _ := workspaceField(key); id != "" {
-				grants[key] = role
-			}
-		}
-	}
-	return s.setIndividual(name, grants, current, disable, revision)
-}
 func (s *memberStore) storeMember(name string, grants memberGrants, current *memberUser) error {
 	return s.stageMember(name, grants, current, nil)
 }
