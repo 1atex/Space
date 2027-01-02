@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import http.client
+import json
 import secrets
 import time
 from urllib.parse import quote
@@ -74,3 +75,23 @@ def verify_delta(ip, port, host, user, password, folder):
     update = upload([1, 2, 3, 8, 5, 6, 7, 1], True)
     print(f'Delta payload bytes. File {length}, initial {initial}, update {update}. SHA-256 verified.')
     assert initial == 7 * block and update == block
+
+    def lan(action, **payload):
+        fields = {'Content-Type': 'application/json', 'X-Space': '1'}
+        _, _, data = request('POST', '/_space/api/lan-' + action, fields, json.dumps(payload).encode(), (200,))
+        return json.loads(data)
+
+    pairs = []
+    for pc in (1, 2):
+        address = f'192.168.10.{pc}:18720'
+        fingerprint = hashlib.sha256(address.encode()).hexdigest()
+        code = lan('open', address=address, fingerprint=fingerprint)['code']
+        pair = lan('join', code=code)['pair']
+        pairs.append(pair)
+        ticket = lan('ticket', pair=pair, path=path)
+        digests = lan('blocks', pair=pair, path=path, etag=ticket['etag'],
+                      offset=str((pc - 1) * block), block=str(block), count='1')
+        assert digests['hashes'] == [b64(hashlib.sha256(bytes([pc]) * block).digest())]
+    found = lan('locate', pairs=pairs)['peers']
+    assert len(found) == 2 and {p['pair'] for p in found} == set(pairs)
+    print('Swarm paired lookup and range digests verified')

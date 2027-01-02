@@ -4,6 +4,56 @@ using System.IO;
 using System.Windows.Forms;
 
 namespace SpaceDrive {
+    internal sealed partial class LanShare {
+        internal void TestSources(int count) {
+            peers.Clear();
+            for(int i=1;i<=count;i++) peers.Add(new Session{
+                Name="192.168.1."+(20+i)+":40961", Bytes=i*12L*1024*1024
+            });
+        }
+    }
+
+    internal sealed partial class OfflinePanel {
+        internal static void TestSwarm(string[] args) {
+            string root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+            using(var store=new OfflineStore(root,new Dav("example.invalid","test","test")))
+            using(var lan=new LanShare("example.invalid","test","test",store))
+            using(var f=new OfflinePanel("X",null,store,lan)){
+                f.Opacity=0;
+                f.Show();
+                f.timer.Stop();
+                f.local.Visible=false;
+                f.network.Visible=true;
+                f.networkTab.BackColor=primaryFill;
+                f.networkTab.ForeColor=onPrimary;
+                f.localTab.BackColor=secondary;
+                f.localTab.ForeColor=ink;
+                f.addresses.Items.Add("192.168.1.12");
+                f.addresses.SelectedIndex=0;
+                f.RefreshLan();
+                if(!f.noPeers.Visible||!f.host.Enabled||!f.join.Enabled)throw new Exception("initial Swarm state");
+                lan.TestSources(3);
+                f.RefreshLan();
+                if(!f.peers.Visible||f.peers.Items.Count!=3||!f.host.Visible||!f.join.Enabled||!f.stop.Enabled)
+                    throw new Exception("source list");
+                f.peers.SelectedIndex=1;
+                f.code.Text="1234";
+                f.RefreshLan();
+                if(f.peers.SelectedIndex!=1||f.code.Text!="1234")throw new Exception("refresh lost pairing state");
+                f.code.Clear();
+                Transfers.CaptureForm(f,args,Lang.English ? "swarm-en" : "swarm");
+                lan.TestSources(8);
+                f.RefreshLan();
+                if(f.join.Enabled||!f.forgetPeer.Enabled)throw new Exception("source limit");
+                lan.Forget((string)f.peers.SelectedItem);
+                f.RefreshLan();
+                if(!f.join.Enabled||f.peers.Items.Count!=7)throw new Exception("forget source");
+                lan.Stop();
+                f.RefreshLan();
+                if(!f.noPeers.Visible||f.stop.Enabled||f.peers.Visible)throw new Exception("stop Swarm");
+            }
+        }
+    }
     internal sealed partial class Transfers {
         static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
         static void TestPower(){
@@ -30,7 +80,7 @@ namespace SpaceDrive {
             for(int i=0;i<60;i++)Check(!p.Tick(true,0,1,0,time.AddSeconds(i)),"early");
             Check(p.Tick(true,0,1,0,time.AddSeconds(60))&&!p.Armed,"one-shot");
         }
-        static void CaptureForm(Form f,string[] args,string name){
+        internal static void CaptureForm(Form f,string[] args,string name){
             if(args.Length==0)return;
             f.Opacity=0;f.Show();f.PerformLayout();
             using(var bmp=new Bitmap(f.ClientSize.Width,f.ClientSize.Height))
@@ -46,6 +96,16 @@ namespace SpaceDrive {
                 TestPower();
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                OfflinePanel.TestSwarm(args);
+                string locale=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+                try{
+                    Check(Lang.Save(locale,true),"test language");
+                    OfflinePanel.TestSwarm(args);
+                } finally {
+                    Lang.Save(locale,false);
+                    File.Delete(Path.Combine(locale,"language.txt"));
+                    Directory.Delete(locale);
+                }
                 Check(Eta(90,1)=="1 мин 30 с"&&Eta(200,0)=="","ETA");
                 using(var f=new Transfers(null,null,null,null,null,null,null)){
                     const long m=1L<<20;

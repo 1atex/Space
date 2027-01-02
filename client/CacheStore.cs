@@ -285,7 +285,7 @@ namespace SpaceDrive
                 if (!HasGrant(n.Value.Path) || !MatchesMount(n.Value) || !Automatic(Parent(n.Value.Path))) Evict(n);
                 n = next;
             }
-            TrimPages(state.Limit * GiB - used - staging - inFlight);
+            TrimPages(state.Limit * GiB - used - staging - inFlight - partialBytes);
             if (DateTime.UtcNow >= nextSave) SavePages();
         }
 
@@ -479,7 +479,7 @@ namespace SpaceDrive
                 if (pages.ContainsKey(new PageKey(e.Path,offset))) return;
                 var b = new Block { Path=e.Path, Tag=e.ETag, Modified=e.Modified.Ticks, Offset=offset,
                     Size=e.Size, Length=length, Mount=MountKey(e.Path), Id=Guid.NewGuid() };
-                long room = state.Limit * GiB - used - staging - inFlight - length;
+                long room = state.Limit * GiB - used - staging - inFlight - partialBytes - length;
                 if (room < 0) return;
                 string file = PageFile(b);
                 bool created=false;
@@ -592,9 +592,14 @@ namespace SpaceDrive
                 cycle = epoch;
                 keys.AddRange(files.Values.Where(v=>!v.IsDir).Select(v=>"blob-"+v.Blob+".bin"));
                 keys.AddRange(lru.Select(v=>PageName(v.Id)));
+                foreach (string key in partials.Keys)
+                {
+                    keys.Add(key + ".part");
+                    keys.Add(key + ".map");
+                }
                 keys.Add("index.json");
                 if (File.Exists(Path.Combine(source,Catalog))) keys.Add(Catalog);
-                total = used + pageBytes;
+                total = used + pageBytes + partialBytes;
                 moving = true;
             }
             bool switched = false;

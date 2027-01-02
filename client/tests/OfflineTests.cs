@@ -53,6 +53,79 @@ namespace SpaceDrive
             return n < 0 ? null : System.Text.Encoding.ASCII.GetString(bytes, 0, n);
         }
 
+        private static bool InterruptedPeers(Entry e, string path, Action<long,long> report)
+        {
+            using (var blocks = PinBlocks.Open(e, path))
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                foreach (long index in new long[] { 2, 0 })
+                {
+                    byte value = index == 0 ? (byte)'x' : (byte)'z';
+                    byte[] data = Enumerable.Repeat(value, PinBlocks.Block).ToArray();
+                    using (var output = blocks.Begin(index)) output.Write(data, 0, data.Length);
+                    blocks.Commit(index, Convert.ToBase64String(sha.ComputeHash(data)));
+                    report(blocks.CompletedBytes, e.Size);
+                }
+            }
+            return false;
+        }
+
+        private static void ResumeTest(string root)
+        {
+            const int block = PinBlocks.Block;
+            using (var server = new Fixture { Media = true })
+            {
+                var dav = new Dav(server.Port);
+                foreach (string scenario in new [] { "resume", "corrupt", "version", "unpin", "revoke", "mount" })
+                {
+                    string account = Path.Combine(root, scenario);
+                    string folder = account + ".offline";
+                    server.Version = 1;
+                    server.GetCode = 503;
+                    using (var cache = new OfflineStore(account, dav))
+                    {
+                        cache.Authorize(Grants);
+                        cache.TryDownload = InterruptedPeers;
+                        cache.Pin(Pin);
+                        Wait(cache);
+                        Check(cache.UsedBytes == 3 * block && cache.Find(FilePath) == null, "partial exposed or unaccounted");
+                        Check(Directory.GetFiles(folder, "pin-*.map").Length == 1, "missing block index");
+                    }
+                    if (scenario == "corrupt")
+                        using (var part = File.OpenWrite(Directory.GetFiles(folder, "pin-*.part").Single()))
+                            part.WriteByte(0);
+                    if (scenario == "version") server.Version = 2;
+                    server.GetCode = 0;
+                    int before = server.Gets;
+                    using (var cache = new OfflineStore(account, dav))
+                    {
+                        Check(cache.UsedBytes == 3 * block && cache.Find(FilePath) == null, "restart exposed partial");
+                        if (scenario == "unpin") cache.Unpin(Pin);
+                        else if (scenario == "revoke") cache.Authorize(new [] { Grants[1] });
+                        else if (scenario == "mount")
+                            cache.Authorize(new [] { new FolderQuota { id="replacement", name="Shared", role="write" } });
+                        else cache.Authorize(Grants);
+                        Wait(cache);
+                        if (scenario == "unpin" || scenario == "revoke" || scenario == "mount")
+                            Check(cache.UsedBytes == 0 && cache.Find(FilePath) == null && server.Gets == before, "invalidated partial " + scenario);
+                        else
+                        {
+                            Check(cache.PinStatus(Pin) == "Готово", cache.Status);
+                            Check(server.Gets == before + 1, "unexpected requests for holes");
+                            Check(server.LastOffset == (scenario == "resume" ? block : 0), "resume offset");
+                            Check(server.LastLength == (scenario == "resume" ? block : scenario == "corrupt" ? 2 * block : 3 * block), "resume length");
+                            var bytes = new byte[1];
+                            Check(cache.Read(FilePath, 0, bytes, 1) == 1 && bytes[0] == (scenario == "resume" ? 'x' : 'a'), "first block");
+                            Check(cache.Read(FilePath, block, bytes, 1) == 1 && bytes[0] == (scenario == "resume" ? 'e' : 'a'), "gap");
+                            Check(cache.Read(FilePath, 2 * block, bytes, 1) == 1 && bytes[0] == (scenario == "version" ? 'a' : 'z'), "last block");
+                        }
+                        Check(Directory.GetFiles(folder, "pin-*").Length == 0, "orphan checkpoint " + scenario);
+                    }
+                }
+            }
+            Console.WriteLine("OK restart with out-of-order peer ranges, HTTPS gap fill, corruption, ETag, unpin, revoke and remount");
+        }
+
         static int Main(string[] args)
         {
             string root = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "cache");
@@ -188,6 +261,7 @@ namespace SpaceDrive
                 }
                 TestMount(root, dav, server);
             }
+            ResumeTest(root);
             return 0;
         }
     }

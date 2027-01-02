@@ -402,7 +402,7 @@ namespace SpaceDrive {
             if(storage==null){ShowPanel();return;}
             if(transfers==null||transfers.IsDisposed){
                 var window=transfers=new Transfers(storage,fs,ShareFile,ShowLimits,
-                    ()=>!MovingFiles&&readyJobs.Count==0&&checking==null&&!Updater.RollbackRequested&&!SendingBusy&&!editing&&!starting&&!exiting&&host!=null&&!storage.Offline&&(offline==null||!offline.Busy)&&(lan==null||!lan.Active),
+                    ()=>!MovingFiles&&readyJobs.Count==0&&checking==null&&!Updater.RollbackRequested&&!SendingBusy&&!editing&&!starting&&!exiting&&host!=null&&!storage.Offline&&(offline==null||!offline.Busy)&&(lan==null||!lan.Busy),
                     ()=>ShowSend(null),()=>SendQueue.Display);
                 window.NotifyReady=QueueReadyFolder;
                 window.OpenMigration=ShowMigration;
@@ -730,7 +730,7 @@ namespace SpaceDrive {
                 warning="";
                 string letter=Surface.Letter(p.drive);
                 var roots=disconnected?local.Folders:p.folders;
-                lan=new LanShare(p.server,p.username,password,local);
+                lan=new LanShare(p.server,p.username,password,local,cache);
                 storage=new Storage(dav,cache,local,disconnected,roots);
                 storage.OnConflict=NotifyConflict;
                 storage.ReadLan=lan.TryRead;

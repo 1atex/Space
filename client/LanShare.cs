@@ -9,24 +9,24 @@ using System.Threading;
 
 namespace SpaceDrive
 {
-    // Explicit, single-peer and scoped to one mount. Secrets and certificates
-    // are never saved in the Space profile. Nothing listens before Host().
     internal sealed partial class LanShare : IDisposable
     {
         private readonly object gate = new object();
         private readonly Func<string,object,Reply> post;
         private readonly Func<string,string,long,Stream> open;
-        private readonly Action<Entry,long,Stream,byte[],Action<long,long>> resume;
         private readonly Func<IPAddress,IPAddress,bool> direct = Direct;
         private readonly Func<string,IPEndPoint> parse = ParseAddress;
         private readonly OfflineStore offline;
-        private Session active;
+        private bool pending;
         private bool disposed;
         private int epoch;
 
         private sealed class Session : IDisposable
         {
-            internal string Code, Fingerprint, Pair;
+            internal string Code, Fingerprint, Pair, Name;
+            internal int Guests;
+            internal bool Searching, Offline;
+            internal DateTime Until;
             internal IPEndPoint Address;
             internal DateTime CodeUntil;
             internal TcpListener Listener;
@@ -44,7 +44,7 @@ namespace SpaceDrive
             {
                 lock (Clients)
                 {
-                    if (Closed || Clients.Count >= 4) return false;
+                    if (Closed || Clients.Count >= 8) return false;
                     Clients.Add(client);
                     return true;
                 }
@@ -76,24 +76,83 @@ namespace SpaceDrive
             }
         }
 
-        internal LanShare(string server, string username, string password, OfflineStore offline)
+        internal LanShare(string server, string username, string password, OfflineStore offline, string trustRoot = null)
         {
             AccountApi.Validate(server, username);
             this.offline = offline;
             open = offline.OpenPinned;
-            resume = offline.Source.ResumePin;
             post = (op, body) => Post(server, username, password, op, body);
+            RestorePeers(trustRoot,server,username);
             offline.TryDownload = TryDownload;
         }
 
-        internal bool Active { get { lock (gate) return active != null; } }
-        internal bool Hosting { get { lock (gate) return active != null && active.Listener != null; } }
+        private readonly List<Session> peers = new List<Session>();
+        private Session host;
+        private const int MaxPeers = 8;
+        private const int LeaseHours = 8;
+
+        internal bool Active { get { lock (gate) return host != null || peers.Count > 0; } }
+        internal bool Hosting { get { lock (gate) return host != null; } }
+        internal string HostAddress { get { lock (gate) return host == null ? "" : host.Address.Address.ToString(); } }
+        internal int HostGuests { get { lock (gate) return host == null ? 0 : host.Guests; } }
+        internal bool Sharing { get { return HostGuests > 0; } }
+        internal int PeerCount { get { lock (gate) return peers.Count; } }
+        internal bool CanJoin { get { return PeerCount < MaxPeers; } }
+        internal bool Busy
+        {
+            get
+            {
+                lock (gate)
+                {
+                    if (host != null || pending) return true;
+                    foreach (Session peer in peers)
+                        lock (peer.Clients) if (peer.Clients.Count > 0) return true;
+                    return false;
+                }
+            }
+        }
+
+        internal string[] PeerNames
+        {
+            get
+            {
+                lock (gate)
+                {
+                    var names = new string[peers.Count];
+                    for (int i = 0; i < names.Length; i++) names[i] = peers[i].Name;
+                    return names;
+                }
+            }
+        }
+
+        internal string PeerStatus(string name)
+        {
+            lock (gate)
+            {
+                foreach (var peer in peers)
+                {
+                    if (peer.Name != name) continue;
+                    if (peer.Searching) return Lang.T("Поиск", "Looking up");
+                    if (peer.Offline) return Lang.T("Нет связи", "Offline");
+                    if (peer.Retry > DateTime.UtcNow) return Lang.T("Пауза", "Retrying");
+                    long bytes = Interlocked.Read(ref peer.Bytes);
+                    return bytes == 0 ? Lang.T("Ожидание", "Ready") : Amount(bytes);
+                }
+                return "";
+            }
+        }
+
+        private static string Amount(long bytes)
+        {
+            return (bytes / 1048576.0).ToString("0.#") + Lang.T(" МиБ", " MiB");
+        }
+
         internal string Code
         {
             get
             {
                 lock (gate)
-                    return active == null || DateTime.UtcNow >= active.CodeUntil ? "" : active.Code ?? "";
+                    return host == null || DateTime.UtcNow >= host.CodeUntil ? "" : host.Code ?? "";
             }
         }
 
@@ -103,29 +162,81 @@ namespace SpaceDrive
             {
                 lock (gate)
                 {
-                    if (active == null) return Lang.T("Локальный обмен выключен", "Local sharing off");
-                    bool host = active.Listener != null;
-                    if (host && !String.IsNullOrEmpty(active.Code))
-                        return Code == "" ? Lang.T("Код истёк или уже использован", "Code expired or already used") : Lang.T("Ожидание подключения", "Waiting for connection");
-                    string state = host ? Lang.T("Раздача в локальной сети", "Sharing on the local network") : Lang.T("Получение в локальной сети", "Receiving on the local network");
-                    long bytes = Interlocked.Read(ref active.Bytes);
-                    return bytes == 0 ? state : state + " · " + (bytes / 1048576.0).ToString("0.#") + Lang.T(" МиБ", " MiB");
+                    if (host == null && peers.Count == 0) return Lang.T("Локальный обмен выключен", "Local sharing off");
+                    string state = "";
+                    if (host != null)
+                    {
+                        if (host.Guests > 0)
+                            state = Lang.T("Раздача ", "Sharing ") + Amount(Interlocked.Read(ref host.Bytes));
+                        else state = Lang.T("Ожидание подключения", "Waiting for connection");
+                    }
+                    if (peers.Count > 0)
+                    {
+                        long received = 0;
+                        foreach (var peer in peers) received += Interlocked.Read(ref peer.Bytes);
+                        if (state.Length > 0) state += "  ·  ";
+                        state += Lang.T("Источники ", "Sources ") + peers.Count + "  ·  " + Amount(received);
+                    }
+                    return state;
                 }
             }
         }
 
-        private int Reset(bool dispose)
+        private Session[] Receivers(Entry entry)
         {
-            Session old;
-            int current;
+            if (entry == null || entry.IsDir || entry.Size <= 0 || !StrongTag(entry.ETag))
+                return Array.Empty<Session>();
             lock (gate)
             {
-                if (dispose) disposed = true;
-                old = active; active = null;
-                current = ++epoch;
+                if (peers.Count == 0) return Array.Empty<Session>();
+                var now = DateTime.UtcNow;
+                Session[] result = null;
+                int count = 0;
+                foreach (var peer in peers)
+                {
+                    if (peer.Closed || peer.Until <= now || peer.Retry > now ||
+                        (peer.Miss == entry.Path && peer.MissUntil > now)) continue;
+                    if (result == null) result = new Session[peers.Count];
+                    result[count++] = peer;
+                }
+                if (result == null) return Array.Empty<Session>();
+                if (count != result.Length) Array.Resize(ref result, count);
+                return result;
             }
-            if (old != null) old.Dispose();
-            return current;
+        }
+
+        internal void Forget(string name)
+        {
+            Session old;
+            lock (gate)
+            {
+                old = peers.Find(p => p.Name == name);
+                if (old == null) return;
+                peers.Remove(old);
+                if (peers.Count == 0) StopDiscovery();
+                SavePeers();
+            }
+            old.Dispose();
+        }
+
+        private void Reset(bool dispose)
+        {
+            Session[] old;
+            Session sharing;
+            lock (gate)
+            {
+                if (disposed) return;
+                if (dispose) disposed = true;
+                sharing = host;
+                host = null;
+                old = peers.ToArray();
+                peers.Clear();
+                StopDiscovery();
+                ++epoch;
+                if (!dispose) SavePeers();
+            }
+            if (sharing != null) sharing.Dispose();
+            foreach (var peer in old) peer.Dispose();
         }
 
         internal void Stop() { Reset(false); }
@@ -136,21 +247,46 @@ namespace SpaceDrive
             Reset(true);
         }
 
-        private void Publish(Session session, int expected)
+        private void Expire(object value)
+        {
+            var session = (Session)value;
+            lock (gate)
+            {
+                if (host == session) host = null;
+                else if (peers.Remove(session))
+                {
+                    if (peers.Count == 0) StopDiscovery();
+                    SavePeers();
+                }
+                else return;
+            }
+            session.Dispose();
+        }
+
+        private void AddPeer(Session session, DateTime until)
+        {
+            session.Until = until;
+            session.Name = session.Address.ToString();
+            session.Expiry = new Timer(Expire, session, Math.Max(1L,(long)(until-DateTime.UtcNow).TotalMilliseconds), Timeout.Infinite);
+            peers.Add(session);
+            if (discovery == null) discovery = new Timer(Discover, null, 30000, 30000);
+        }
+
+        private bool AcceptCode(Session session, string code)
         {
             lock (gate)
             {
-                if (disposed || epoch != expected) throw new OperationCanceledException();
-                session.Expiry = new Timer(delegate {
-                    lock (gate)
-                    {
-                        if (active != session) return;
-                        active = null;
-                    }
-                    session.Dispose();
-                }, null, session.Listener != null ? 10 * 60 * 1000 : 8 * 60 * 60 * 1000, Timeout.Infinite);
-                active = session;
+                if (session != host || session.Code != code || DateTime.UtcNow >= session.CodeUntil) return false;
+                session.Code = null;
+                if (session.Guests++ == 0)
+                    session.Expiry.Change(LeaseHours * 3600000, Timeout.Infinite);
+                return true;
             }
+        }
+
+        private bool Serving(Session session)
+        {
+            lock (gate) return host == session && session.Guests > 0;
         }
 
         internal string Host(string ipv4)
@@ -188,35 +324,66 @@ namespace SpaceDrive
 
         private string StartHost(IPAddress ip)
         {
-            int current = Reset(false);
-            var session = new Session();
+            Session existing;
+            int current;
+            lock (gate)
+            {
+                if (disposed || pending) throw new InvalidOperationException();
+                existing = host;
+                if (existing != null && !existing.Address.Address.Equals(ip))
+                    throw new InvalidOperationException(Lang.T("Остановите обмен перед сменой адреса.", "Stop sharing before switching addresses."));
+                if (existing != null && Code.Length != 0) return Code;
+                current = epoch;
+                pending = true;
+            }
+            var session = existing ?? new Session();
             try
             {
-                session.Certificate = IssueCertificate();
-                session.Fingerprint = Fingerprint(session.Certificate);
-                session.Listener = new TcpListener(ip, 0) { ExclusiveAddressUse = true };
-                session.Listener.Start(4);
-                session.Address = (IPEndPoint)session.Listener.LocalEndpoint;
+                if (existing == null)
+                {
+                    session.Certificate = IssueCertificate();
+                    session.Fingerprint = Fingerprint(session.Certificate);
+                    session.Listener = new TcpListener(ip, 0) { ExclusiveAddressUse = true };
+                    session.Listener.Start(8);
+                    session.Address = (IPEndPoint)session.Listener.LocalEndpoint;
+                }
                 var result = post("open", new { fingerprint = session.Fingerprint, address = session.Address.ToString() });
                 if (!IsCode(result.code)) throw new InvalidDataException();
-                session.Code = result.code;
-                session.CodeUntil = DateTime.UtcNow.AddMinutes(10);
-                Publish(session, current);
-                new Thread(() => Accept(session)) { IsBackground = true, Name = "Space LAN" }.Start();
+                lock (gate)
+                {
+                    if (disposed || current != epoch || host != existing) throw new OperationCanceledException();
+                    session.Code = result.code;
+                    session.CodeUntil = DateTime.UtcNow.AddMinutes(10);
+                    if (existing == null)
+                    {
+                        session.Expiry = new Timer(Expire, session, 10 * 60 * 1000, Timeout.Infinite);
+                        new Thread(() => Accept(session)) { IsBackground = true, Name = "Space LAN" }.Start();
+                        host = session;
+                    }
+                    else if (session.Guests == 0) session.Expiry.Change(10 * 60 * 1000, Timeout.Infinite);
+                }
                 return result.code;
             }
             catch (Exception)
             {
-                session.Dispose();
+                if (existing == null) session.Dispose();
                 throw new InvalidOperationException(Lang.T("Не удалось начать раздачу. Проверьте сеть и версию сервера Veldisk.", "Could not start sharing. Check your network and Veldisk server version."));
             }
+            finally { lock (gate) pending = false; }
         }
 
         internal void Join(string code)
         {
             code = (code ?? "").Replace(" ", "").Replace("-", "");
             if (!IsCode(code)) throw new InvalidOperationException(Lang.T("Введите 10 цифр с другого компьютера.", "Enter the 10 digits from the other PC."));
-            int current = Reset(false);
+            int current;
+            lock (gate)
+            {
+                if (disposed || pending) throw new InvalidOperationException();
+                if (peers.Count >= MaxPeers) throw new InvalidOperationException(Lang.T("Уже добавлено 8 источников.", "All eight source slots are in use."));
+                pending = true;
+                current = epoch;
+            }
             var session = new Session();
             try
             {
@@ -235,7 +402,16 @@ namespace SpaceDrive
                     peer.Stream.Write(hello, 0, hello.Length);
                     if (peer.Stream.ReadByte() != 1) throw new InvalidDataException();
                 }
-                Publish(session, current);
+                Session replaced;
+                lock (gate)
+                {
+                    if (disposed || epoch != current) throw new OperationCanceledException();
+                    replaced = peers.Find(p => p.Fingerprint == session.Fingerprint || p.Address.Equals(session.Address));
+                    if (replaced != null) peers.Remove(replaced);
+                    AddPeer(session, DateTime.UtcNow.AddHours(LeaseHours));
+                    SavePeers();
+                }
+                if (replaced != null) replaced.Dispose();
             }
             catch (Exception)
             {
@@ -244,6 +420,7 @@ namespace SpaceDrive
                     ? Lang.T("Проверьте код и сервер Veldisk. Код действует 10 минут и используется один раз.", "Check the code and Veldisk server. Codes are single-use and expire in 10 minutes.")
                     : Lang.T("Второй ПК недоступен. Проверьте, что оба ПК в одной локальной сети, и создайте новый код.", "Can't reach the other PC. Make sure both PCs are on the same local network and get a new code."));
             }
+            finally { lock (gate) pending = false; }
         }
     }
 }

@@ -268,8 +268,34 @@ func (l *lanRegistry) blocks(r *http.Request, c credentials, d map[string]any) (
 	return map[string]any{"etag": tag, "size": size, "offset": offset, "block": block, "hashes": values}, nil
 }
 
+// A recipient can rediscover its own still-valid pairs only. A lookup never
+// extends a lease or grants access to a path.
+func (l *lanRegistry) locate(c credentials, raw any) (any, error) {
+	ids, ok := raw.([]any)
+	if !ok || len(ids) == 0 || len(ids) > 8 {
+		return nil, bad
+	}
+	peers := make([]map[string]string, 0, len(ids))
+	seen := make(map[string]bool, len(ids))
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	for _, value := range ids {
+		id, ok := value.(string)
+		if !ok || !lanHex.MatchString(id) || seen[id] {
+			return nil, bad
+		}
+		seen[id] = true
+		pair, ok := l.pairs[id]
+		if ok && pair.guest == c.u && now.Before(pair.until) {
+			peers = append(peers, map[string]string{"pair": id, "address": pair.addr, "fingerprint": pair.fingerprint})
+		}
+	}
+	return map[string]any{"peers": peers}, nil
+}
+
 func (l *lanRegistry) api(w http.ResponseWriter, r *http.Request, op string, d map[string]any) error {
-	if r.Method != "POST" || (op != "lan-open" && op != "lan-join" && op != "lan-ticket" && op != "lan-redeem" && op != "lan-blocks") {
+	if r.Method != "POST" || (op != "lan-open" && op != "lan-join" && op != "lan-ticket" && op != "lan-redeem" && op != "lan-blocks" && op != "lan-locate") {
 		return bad
 	}
 	user, pw, ok := r.BasicAuth()
@@ -289,6 +315,8 @@ func (l *lanRegistry) api(w http.ResponseWriter, r *http.Request, op string, d m
 	var out any
 	var e error
 	switch op {
+	case "lan-locate":
+		out, e = l.locate(c, d["pairs"])
 	case "lan-open":
 		out, e = l.open(c, field(d, "address"), field(d, "fingerprint"))
 	case "lan-join":

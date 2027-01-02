@@ -81,6 +81,7 @@ namespace SpaceDrive {
                     "Veldisk",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
                 try{
                     int n=rows.SelectedIndex;
+                    LanShare.ForgetTrust(old.Cache());
                     ProfileList.Save(file,saved.Where(x=>x!=old).ToList(),saved[0]);
                     saved.Remove(old);rows.Items.RemoveAt(n);
                     rows.SelectedIndex=Math.Min(n,saved.Count-1);
@@ -93,7 +94,7 @@ namespace SpaceDrive {
         bool SwitchBusy(){
             return starting||exiting||MovingFiles||Updater.Trial||checking!=null||sharing||SendingBusy||
                 (transfers!=null&&!transfers.IsDisposed&&transfers.PowerArmed)||
-                (storage!=null&&storage.Busy)||(lan!=null&&lan.Active)||(offline!=null&&offline.Busy);
+                (storage!=null&&storage.Busy)||(lan!=null&&lan.Busy)||(offline!=null&&offline.Busy);
         }
         async void Profiles(){
             if(editing||exiting)return;

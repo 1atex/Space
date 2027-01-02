@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace SpaceDrive
 {
-    internal sealed class OfflinePanel : Surface
+    internal sealed partial class OfflinePanel : Surface
     {
         private readonly string drive;
         private readonly SpaceFs volume;
@@ -17,14 +17,16 @@ namespace SpaceDrive
         private readonly Button localTab, networkTab;
         private readonly Panel local, network;
         private readonly ListView pins;
-        private readonly Label empty, status, usage, syncTime, lanStatus, codeTitle, codeTip, hostTitle;
+        private readonly Label empty, status, usage, syncTime, lanStatus, codeTitle, hostTitle, peerCount, noPeers;
         private readonly NumericUpDown limit;
         private readonly Button apply, remove, host, join, stop, copy, showPins;
         private readonly LinkLabel clear, sync;
         private readonly UsageBar meter;
         private readonly ComboBox addresses;
-        private readonly TextBox code;
-        private bool working, showingCode;
+        private readonly TextBox code, offer;
+        private readonly ListBox peers;
+        private readonly LinkLabel forgetPeer;
+        private bool working;
 
         private Label Caption(Control parent, string text, int x, int y, int w, int h, float size, bool strong)
         {
@@ -131,42 +133,59 @@ namespace SpaceDrive
             });
             clear.TextAlign = ContentAlignment.MiddleRight;
 
-            Caption(network, Lang.T("Swarm · Передача между ПК", "Swarm · PC-to-PC transfers"), 0, 0, 396, 32, 14, true);
-            Caption(network, Lang.T("Соединяйте доверенные ПК в одной сети. Для проверки прав и SHA-256 блоков нужен интернет.", "Only pair trusted PCs on the same network. Permissions and SHA-256 block checks require internet access."), 0, 34, 396, 42, 9, false);
-            hostTitle = Caption(network, Lang.T("На ПК с закреплённой папкой", "On the PC with pinned files"), 0, 89, 396, 24, 10, true);
+            Caption(network, "Swarm", 0, 0, 124, 31, 15, true);
+            lanStatus = Caption(network, "", 122, 1, 274, 30, 9, false);
+            lanStatus.TextAlign = ContentAlignment.MiddleRight;
+            lanStatus.ForeColor = accent;
+            Caption(network, Lang.T("Добавьте доверенные ПК в вашей сети. До четырёх источников могут отдавать файл одновременно.", "Add trusted PCs on this network. Up to four sources can send parts of a file at the same time."), 0, 32, 396, 40, 9, false);
+            hostTitle = Caption(network, "", 0, 77, 396, 23, 10, true);
             addresses = new SpaceChoice {
-                AccessibleName = Lang.T("Локальный IP-адрес этого ПК", "Local IP address of this PC"), Bounds = new Rectangle(0, 122, 200, 30),
+                AccessibleName = Lang.T("Локальный IP-адрес этого ПК", "Local IP address of this PC"), Bounds = new Rectangle(0, 109, 199, 30),
                 DropDownStyle = ComboBoxStyle.DropDownList, Font = Type(11)
             };
             network.Controls.Add(addresses);
-            host = ActionButton(network, Lang.T("Получить код", "Get code"), 212, 117, 184, true);
+            host = ActionButton(network, Lang.T("Получить код", "Get code"), 211, 105, 185, false);
             host.Click += async delegate {
-                string ip = addresses.SelectedItem as string;
+                string ip = lan.Hosting ? lan.HostAddress : addresses.SelectedItem as string;
                 if (store.Pins.Length == 0) {
                     MessageBox.Show(this, Lang.T("Сначала закрепите папку на этом ПК и дождитесь статуса «Готово».", "Pin a folder on this PC first and wait for “Ready”."), "Veldisk");
                     SelectTab(false);
                     return;
                 }
-                if (ip != null) await Run(() => lan.Host(ip), Lang.T("Запрашиваем код…", "Requesting code…"));
+                if (!String.IsNullOrEmpty(ip)) await Run(() => lan.Host(ip), Lang.T("Запрашиваем код…", "Requesting code…"));
             };
-            showPins = ActionButton(network, Lang.T("Открыть офлайн-папки", "Open offline folders"), 0, 117, 396, true);
-            showPins.Click += delegate { SelectTab(false); };
-            codeTitle = Caption(network, "", 0, 171, 396, 24, 10, true);
+            offer = new TextBox {
+                AccessibleName = Lang.T("Одноразовый код этого ПК", "One-time code for this PC"), Bounds = new Rectangle(0, 109, 199, 31),
+                Font = Type(12, true), TextAlign = HorizontalAlignment.Center, ReadOnly = true, Visible = false
+            };
+            network.Controls.Add(offer);
+            copy = ActionButton(network, Lang.T("Копировать код", "Copy code"), 211, 105, 185, false);
+            copy.Click += delegate {
+                try {
+                    if (offer.Text.Length == 10 && lan.Code == offer.Text) {
+                        Clipboard.SetText(offer.Text);
+                        copy.Text = Lang.T("Скопировано", "Copied");
+                    }
+                } catch (System.Runtime.InteropServices.ExternalException) {
+                    offer.Focus(); offer.SelectAll();
+                }
+            };
+            codeTitle = Caption(network, "", 0, 151, 396, 24, 10, true);
             code = new TextBox {
-                AccessibleName = Lang.T("Код подключения", "Pairing code"), Bounds = new Rectangle(0, 204, 200, 31),
+                AccessibleName = Lang.T("Код с другого ПК", "Code from another PC"), Bounds = new Rectangle(0, 183, 199, 31),
                 Font = Type(12), MaxLength = 24, TextAlign = HorizontalAlignment.Center
             };
             network.Controls.Add(code);
-            join = ActionButton(network, Lang.T("Подключиться", "Connect"), 212, 200, 184, true);
+            join = ActionButton(network, Lang.T("Добавить ПК", "Add PC"), 211, 179, 185, true);
             code.KeyDown += delegate(object sender, KeyEventArgs e) {
-                if (e.KeyCode == Keys.Enter && join.Visible && join.Enabled) {
+                if (e.KeyCode == Keys.Enter && join.Enabled) {
                     e.SuppressKeyPress = true;
                     join.PerformClick();
                 }
             };
             join.Click += async delegate {
                 string value = PairingCode();
-                if (value.Length != 10 || value.Any(c => c < '0' || c > '9')) {
+                if (value.Length != 10 || value.Any(c => c < '0' || c > '9') || value == offer.Text) {
                     MessageBox.Show(this, Lang.T("Введите 10 цифр с другого ПК.", "Enter the 10 digits from the other PC."), "Veldisk");
                     code.Focus();
                     return;
@@ -176,23 +195,32 @@ namespace SpaceDrive
                     if (store.Pins.Length > 0) store.RequestSync();
                 }
             };
-            copy = ActionButton(network, Lang.T("Копировать код", "Copy code"), 212, 200, 184, false);
-            copy.Click += delegate {
-                try {
-                    if (!String.IsNullOrEmpty(lan.Code) && lan.Code == code.Text) {
-                        Clipboard.SetText(code.Text);
-                        copy.Text = Lang.T("Скопировано", "Copied");
-                    }
-                } catch (System.Runtime.InteropServices.ExternalException) {
-                    code.Focus(); code.SelectAll();
-                    MessageBox.Show(this, Lang.T("Нажмите Ctrl+C, чтобы скопировать код.", "Press Ctrl+C to copy the code."), "Veldisk");
-                }
+            peerCount = Caption(network, "", 0, 225, 233, 26, 10, true);
+            forgetPeer = Link(network, Lang.T("Забыть ПК", "Forget PC"), 235, 225, 159, async delegate {
+                string name = peers.SelectedItem as string;
+                if (name != null && Confirm(Lang.T("Забыть этот источник?", "Forget this source?"), name))
+                    await Run(() => lan.Forget(name), Lang.T("Отключаемся…", "Disconnecting…"));
+            });
+            forgetPeer.TextAlign = ContentAlignment.MiddleRight;
+            peers = new ListBox {
+                Bounds = new Rectangle(0, 254, 396, 90), IntegralHeight = false, BorderStyle = BorderStyle.None,
+                DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 30, Font = Type(9.5f),
+                AccessibleName = Lang.T("Доверенные источники", "Trusted sources"), TabStop = true
             };
-            codeTip = Caption(network, "", 0, 240, 396, 46, 9, false);
-            lanStatus = Caption(network, "", 0, 292, 396, 48, 10, true);
-            stop = ActionButton(network, Lang.T("Остановить обмен", "Stop sharing"), 0, 347, 396, false);
-            stop.Click += async delegate { await Run(lan.Stop, Lang.T("Отключаемся…", "Disconnecting…")); };
-            Caption(network, Lang.T("Одно соединение на 8 часов или до выхода из Veldisk.", "One connection for 8 hours or until you quit Veldisk."), 0, 389, 396, 29, 9, false);
+            peers.DrawItem += DrawPeer;
+            peers.SelectedIndexChanged += delegate { forgetPeer.Enabled = peers.SelectedIndex >= 0; };
+            network.Controls.Add(peers);
+            noPeers = Caption(network, Lang.T("Добавьте ПК, где уже закреплена папка,\nзатем закрепите её у себя.", "Add a PC that has a pinned copy of the folder,\nthen pin it on this PC."), 0, 254, 396, 90, 9.5f, false);
+            noPeers.BackColor = card;
+            noPeers.TextAlign = ContentAlignment.MiddleCenter;
+            Caption(network, Lang.T("Поиск добавленных ПК работает до 8 часов. Для проверки доступа и блоков нужен сервер.", "Trusted PCs can reconnect for up to 8 hours. Access and block checks require the server."), 0, 348, 396, 40, 9, false);
+            showPins = ActionButton(network, Lang.T("Офлайн-папки", "Offline folders"), 0, 394, 191, false);
+            showPins.Click += delegate { SelectTab(false); };
+            stop = ActionButton(network, Lang.T("Остановить всё", "Stop all"), 203, 394, 193, false);
+            stop.Click += async delegate {
+                if (Confirm(Lang.T("Остановить Swarm?", "Stop Swarm?"), Lang.T("Обмен остановится, а список доверенных ПК очистится. Чтобы подключить их снова, понадобятся новые коды.", "Sharing will stop and all trusted PCs will be forgotten. You will need new codes to reconnect.")))
+                    await Run(lan.Stop, Lang.T("Отключаемся…", "Disconnecting…"));
+            };
 
             timer.Tick += delegate { if (network.Visible) RefreshLan(); else RefreshOffline(); };
             Shown += async delegate {
@@ -338,40 +366,78 @@ namespace SpaceDrive
             syncTime.Text = last == DateTime.MinValue ? "" : Lang.T("Обновлено ", "Updated ") + last.ToLocalTime().ToString(Lang.T("dd.MM в HH:mm", "dd MMM, HH:mm"));
         }
 
+        private string[] peerStats = new string[0];
+
+        private void DrawPeer(object sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= peers.Items.Count || e.Index >= peerStats.Length) return;
+            var bounds = e.Bounds;
+            bool focus = (e.State & DrawItemState.Selected) != 0;
+            using (var fill = new SolidBrush(focus ? selected : card))
+                e.Graphics.FillRectangle(fill, bounds);
+            int pad = Math.Max(6, bounds.Height / 3);
+            bounds.Inflate(-pad, 0);
+            var left = bounds;
+            left.Width = bounds.Width * 56 / 100;
+            var right = new Rectangle(left.Right, bounds.Top, bounds.Width-left.Width, bounds.Height);
+            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine;
+            TextRenderer.DrawText(e.Graphics, (string)peers.Items[e.Index], peers.Font, left, ink, flags);
+            TextRenderer.DrawText(e.Graphics, peerStats[e.Index], peers.Font, right, accent, flags | TextFormatFlags.Right);
+            e.DrawFocusRectangle();
+        }
+
+        private void RenderPeers(string[] names, string[] stats)
+        {
+            bool any = names.Length > 0;
+            if (!names.SequenceEqual(peers.Items.Cast<string>())) {
+                string keep = peers.SelectedItem as string;
+                peers.BeginUpdate();
+                try {
+                    peers.Items.Clear();
+                    peers.Items.AddRange(names);
+                    peers.SelectedIndex = any ? Math.Max(0, Array.IndexOf(names, keep)) : -1;
+                } finally { peers.EndUpdate(); }
+            }
+            if (!stats.SequenceEqual(peerStats)) {
+                peerStats = stats;
+                peers.Invalidate();
+            }
+            peerCount.Text = Lang.T("Источники", "Sources") + "   " + names.Length + " / 8";
+            noPeers.Visible = !any;
+            peers.Visible = any;
+            forgetPeer.Visible = any;
+            forgetPeer.Enabled = peers.SelectedIndex >= 0;
+        }
+
         private void RefreshLan()
         {
             bool active = lan != null && lan.Active;
-            string offered = active ? lan.Code : null;
+            string offered = active ? lan.Code : "";
             bool source = !String.IsNullOrEmpty(offered);
             bool sender = active && lan.Hosting;
-            hostTitle.Text = !active ? Lang.T("На ПК с закреплённой папкой", "On the PC with pinned files") :
-                sender ? Lang.T("Этот ПК передаёт закреплённые файлы", "This PC is sharing pinned files") : Lang.T("Этот ПК получает закреплённые файлы", "This PC is receiving pinned files");
-            host.Visible = addresses.Visible = !active;
-            showPins.Visible = active;
-            host.Enabled = !active && lan != null && addresses.Items.Count > 0;
-            host.BackColor = host.Enabled ? primaryFill : secondary;
-            addresses.Enabled = host.Enabled;
-            stop.Visible = active;
-            join.Visible = !active;
-            join.Enabled = lan != null;
-            copy.Visible = active && source;
-            code.Visible = !active || source;
-            code.ReadOnly = active;
-            code.Enabled = lan != null;
-            if (source && code.Text != offered) {
-                code.Text = offered;
+            hostTitle.Text = source ? Lang.T("Код этого ПК действует 10 минут", "This PC’s code expires in 10 minutes")
+                : sender ? Lang.T("Раздача с этого ПК", "Sharing from this PC") + "   ·   " + lan.HostGuests
+                : Lang.T("Раздавать закреплённые файлы", "Share pinned files");
+            addresses.Visible = host.Visible = !source;
+            if (sender && !source && !String.IsNullOrEmpty(lan.HostAddress) && addresses.Items.Contains(lan.HostAddress))
+                addresses.SelectedItem = lan.HostAddress;
+            addresses.Enabled = !sender && lan != null;
+            host.Enabled = lan != null && (sender || addresses.SelectedItem != null);
+            host.Text = sender ? Lang.T("Новый код", "New code") : Lang.T("Получить код", "Get code");
+            copy.Visible = offer.Visible = source;
+            if (offer.Text != (offered ?? "")) {
+                offer.Text = offered ?? "";
                 copy.Text = Lang.T("Копировать код", "Copy code");
-            } else if (!source && showingCode) code.Clear();
-            showingCode = source;
-            codeTitle.Text = source ? Lang.T("Код для второго ПК", "Code for the other PC") : active ? Lang.T("Как это работает", "How it works") : Lang.T("На принимающем ПК", "On the receiving PC");
-            codeTip.Text = source ? Lang.T("Код действует 10 минут. Введите его на втором ПК. Не передавайте код посторонним.", "Enter this code on the other PC within 10 minutes. Keep it private.")
-                : sender ? Lang.T("Отправляются только доступные второму ПК файлы. Чтобы получить новый код, остановите обмен.", "Only files the other PC can access are shared. Stop sharing to get a new code.")
-                : active ? Lang.T("Открывайте файлы в Проводнике как обычно. Если копии нет на другом ПК, Veldisk скачает её с сервера.", "Open files in Explorer as usual. If the other PC lacks a copy, Veldisk downloads it from the server.")
-                : Lang.T("Введите код с первого ПК. После подключения открывайте файлы прямо в Проводнике.", "Enter the code from the first PC. Once connected, open files in Explorer.");
-            codeTip.Top = active && !source ? codeTitle.Bottom + 3 : code.Bottom + 5;
-            lanStatus.Top = active && !source ? codeTip.Bottom + 10 : codeTip.Bottom + 3;
-            lanStatus.Text = lan == null ? Lang.T("Для подключения нужен доступ к серверу.", "You need access to the server to connect.")
-                : !active && addresses.Items.Count == 0 ? Lang.T("Нет локального адреса для раздачи. Проверьте сеть.", "No local address available for sharing. Check your network.") : lan.Status;
+            }
+            bool room = lan != null && lan.CanJoin;
+            codeTitle.Text = lan != null && !room ? Lang.T("Достигнут лимит источников", "Source limit reached")
+                : Lang.T("Код с другого ПК", "Code from another PC");
+            code.Enabled = join.Enabled = room;
+            stop.Enabled = active;
+            var names = lan == null ? Array.Empty<string>() : lan.PeerNames;
+            RenderPeers(names, names.Select(name => lan.PeerStatus(name)).ToArray());
+            lanStatus.Text = lan == null ? Lang.T("Сервер недоступен", "Server unavailable")
+                : !active && addresses.Items.Count == 0 ? Lang.T("Нет локального адреса", "No local address") : lan.Status;
         }
     }
 }

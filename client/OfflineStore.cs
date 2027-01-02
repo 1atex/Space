@@ -98,6 +98,7 @@ namespace SpaceDrive
                 }
             }
             owner = state.Owner;
+            LoadParts();
             if (!managed) return;
             // Only garbage-collect generated names in this account's private cache.
             var live = new HashSet<string>(files.Values.Where(f => !f.IsDir).Select(f => f.Blob), Names);
@@ -293,6 +294,7 @@ namespace SpaceDrive
             foreach (PinCopy old in previous.Copies)
             {
                 if (pins.Contains(old)) continue;
+                DropParts(old);
                 errors.Remove(old.Path);
                 foreach (var item in old.Items)
                 {
@@ -305,7 +307,7 @@ namespace SpaceDrive
 
         public string[] Pins { get { lock (gate) return state.Copies.Select(p => p.Path).ToArray(); } }
         public bool Busy { get { lock (gate) return busy || moving; } }
-        public long UsedBytes { get { lock (gate) return used + staging + received + pageBytes; } }
+        public long UsedBytes { get { lock (gate) return used + staging + received + pageBytes + partialBytes; } }
         public int LimitGiB { get { lock (gate) return state.Limit; } }
         public bool Owner { get { lock (gate) return state.Owner; } }
         public DateTime LastSyncUtc
@@ -356,10 +358,10 @@ namespace SpaceDrive
             lock (gate)
             {
                 if (disposed) return;
-                if (used + staging + inFlight > gib * GiB) throw new IOException(Lang.T("Сначала открепите часть папок.", "Unpin some folders first."));
+                if (used + staging + inFlight + partialBytes > gib * GiB) throw new IOException(Lang.T("Сначала открепите часть папок.", "Unpin some folders first."));
                 if (gib == state.Limit) return;
                 Commit(state.Copies, gib);
-                TrimPages(gib * GiB - used - staging - inFlight);
+                TrimPages(gib * GiB - used - staging - inFlight - partialBytes);
                 RequestSync();
             }
         }
@@ -421,6 +423,7 @@ namespace SpaceDrive
                     FolderQuota f;
                     if (!allowed.TryGetValue(Top(p.Path),out f)) return false;
                     if (p.Folder.id==null && f.id!=null) {
+                        DropParts(p);
                         p.Folder.id=f.id;
                         migrated=true;
                     }
@@ -542,11 +545,12 @@ namespace SpaceDrive
                 throw new OperationCanceledException();
         }
 
-        private void Space(long size)
+        private void Space(long size, long present = 0)
         {
-            if (size < 0 || size > state.Limit * GiB - used - staging)
+            if (size < 0 || size > state.Limit * GiB - used - staging - partialBytes)
                 throw new IOException(Lang.T("Не хватает лимита кеша для новой копии. Увеличьте лимит или открепите папку.", "Not enough cache space for this copy. Raise the limit or unpin a folder."));
-            TrimPages(Math.Min(state.Limit * GiB - used - staging - Math.Max(inFlight,size),
+            size = Math.Max(0, size - present);
+            TrimPages(Math.Min(state.Limit * GiB - used - staging - partialBytes - Math.Max(inFlight,size),
                 pageBytes + volume.AvailableFreeSpace - size - Reserve));
             if (volume.AvailableFreeSpace < size + Reserve)
                 throw new IOException(Lang.T("Недостаточно места. После скачивания на диске должно остаться 512 МиБ.", "Not enough space. At least 512 MiB must remain free after the download."));
@@ -569,11 +573,21 @@ namespace SpaceDrive
             long nextCheck = 0;
             int previous = -1;
             string label = Lang.T("Скачивание ", "Downloading ") + Path.GetFileName(e.Path);
+            string key = CanResume(e) ? PinPrefix(pin) + PinKey(e.Path) : null;
+            string target = key == null ? path : Path.Combine(root, key + ".ready");
             lock (gate)
             {
                 Check(pin, cycle);
-                Space(e.Size);
+                long present = 0;
+                if (key != null && partials.TryGetValue(key, out present))
+                    ForgetPart(key, false);
                 inFlight = e.Size;
+                try { Space(e.Size, present); }
+                catch
+                {
+                    if (present > 0) RememberPart(key);
+                    throw;
+                }
                 progress = label;
             }
             Action<long,long> report = delegate(long done, long total)
@@ -586,7 +600,15 @@ namespace SpaceDrive
                     received = done;
                     if (done >= nextCheck)
                     {
-                        Space(e.Size - done);
+                        // Out-of-order blocks may have extended the local file
+                        // past the verified byte count. Reserve only the rest.
+                        long present = done;
+                        if (key != null)
+                        {
+                            var partial = new FileInfo(Path.ChangeExtension(target, ".part"));
+                            if (partial.Exists) present = Math.Max(present, partial.Length);
+                        }
+                        Space(e.Size, present);
                         nextCheck = done + (16 << 20);
                     }
                     int percent = e.Size == 0 ? 100 : (int)(100.0 * done / e.Size);
@@ -598,18 +620,36 @@ namespace SpaceDrive
                 }
             };
             bool local = false;
-            var attempt = TryDownload;
-            if (attempt != null)
+            try
             {
-                try { local = attempt(e, path, report); }
-                catch (OperationCanceledException) { throw; }
-                catch (Exception) { local = false; }
-                if (!local) { Remove(path); nextCheck = 0; }
+                var attempt = TryDownload;
+                if (attempt != null)
+                {
+                    try { local = attempt(e, target, report); }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception) { local = false; }
+                    if (!local) { Remove(target); nextCheck = 0; }
+                }
+                if (!local)
+                {
+                    lock (gate) Check(pin, cycle);
+                    if (key == null) dav.Download(e.Path, target, report);
+                    else dav.DownloadPin(e, target, report);
+                }
+                if (key != null) File.Move(target, path);
             }
-            if (!local)
+            catch
             {
-                lock (gate) Check(pin, cycle);
-                dav.Download(e.Path, path, report);
+                if (key != null)
+                {
+                    Remove(target);
+                    lock (gate)
+                    {
+                        if (state.Copies.Contains(pin)) RememberPart(key);
+                        else ForgetPart(key, true);
+                    }
+                }
+                throw;
             }
             if (!Regular(path) || new FileInfo(path).Length != e.Size) throw Changed();
             lock (gate)
@@ -691,6 +731,7 @@ namespace SpaceDrive
                     Check(pin, cycle);
                     if (next.Items.Count + state.Copies.Where(p => p != pin).Sum(p => p.Items.Count) > MaxNodes)
                         throw new IOException(Lang.T("В кеше может быть до 50 000 файлов и папок.", "The cache can hold up to 50,000 files and folders."));
+                    DropParts(pin);
                     next.Time = DateTime.UtcNow.Ticks;
                     // A normal heartbeat should neither rewrite the entire index
                     // nor discard the lookup tables if no files have changed.

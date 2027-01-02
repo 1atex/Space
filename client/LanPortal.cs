@@ -25,6 +25,7 @@ namespace SpaceDrive
             public long offset { get; set; }
             public int block { get; set; }
             public string[] hashes { get; set; }
+            public Reply[] peers { get; set; }
         }
 
         private static bool Hex(string value)
@@ -47,7 +48,7 @@ namespace SpaceDrive
         // credentials nor file paths are included in peer-to-peer messages.
         private static Reply Post(string server, string username, string password, string op, object body)
         {
-            int limit = op == "blocks" ? 8192 : 32768;
+            int limit = op == "blocks" || op == "locate" ? 8192 : 32768;
             var json = new JavaScriptSerializer { MaxJsonLength = limit, RecursionLimit = 5 };
             byte[] data = Encoding.UTF8.GetBytes(json.Serialize(body));
             var uri = new Uri("https://" + server + "/_space/api/lan-" + op);
@@ -67,13 +68,10 @@ namespace SpaceDrive
             {
                 using (var output = request.GetRequestStream()) output.Write(data, 0, data.Length);
                 using (var response = (HttpWebResponse)request.GetResponse())
-                using (var stream = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
+                using (var stream = response.GetResponseStream())
                 {
-                    if (response.ResponseUri != uri || response.ContentLength > limit) throw new InvalidDataException();
-                    var chars = new char[limit + 1];
-                    int count = stream.ReadBlock(chars, 0, chars.Length);
-                    if (count > limit) throw new InvalidDataException();
-                    return json.Deserialize<Reply>(new string(chars, 0, count));
+                    if (response.ResponseUri != uri) throw new InvalidDataException();
+                    return ReadReply(json, stream, response.ContentLength, limit);
                 }
             }
             catch (WebException e)
@@ -81,6 +79,11 @@ namespace SpaceDrive
                 if (e.Response != null) e.Response.Close();
                 throw;
             }
+        }
+
+        private static Reply ReadReply(JavaScriptSerializer json, Stream stream, long length, int limit)
+        {
+            return json.Deserialize<Reply>(AccountApi.ReadUtf8(stream, length, limit, "LAN response too large"));
         }
 
         private static bool Private(IPAddress ip)

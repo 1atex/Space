@@ -48,6 +48,7 @@ namespace SpaceDrive {
             for(int i=0;i<count;i++)buffer[i]=check;
             return count;
         }
+        public void DownloadPin(Entry entry,string local,Action<long,long> cb) { throw new Exception(); }
         public void Download(string path,string local,Action<long,long> cb) { throw new Exception(); }
         public void Upload(string path,string local,Action<long,long> cb,bool overwrite,Func<string> alternate=null) {
             if(!Legacy)throw new Exception("legacy unexpectedly called");

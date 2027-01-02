@@ -14,6 +14,65 @@ import (
 	"time"
 )
 
+func TestLANLocate(t *testing.T) {
+	f := setupQuick(t)
+	prev := lan
+	lan = newLAN()
+	defer func() { lan = prev }()
+	lookup := func(user string, ids []string, status int) []any {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{"pairs": ids})
+		req := httptest.NewRequest("POST", "https://"+domain+"/_space/api/lan-locate", strings.NewReader(string(body)))
+		req.Header.Set("X-Space", "1")
+		req.Header.Set("Content-Type", "application/json")
+		if user != "" {
+			req.SetBasicAuth(user, "test")
+		}
+		w := httptest.NewRecorder()
+		f.ServeHTTP(w, req)
+		if w.Code != status {
+			t.Fatalf("locate got %d expected %d", w.Code, status)
+		}
+		if status != 200 {
+			return nil
+		}
+		var data map[string]any
+		if json.Unmarshal(w.Body.Bytes(), &data) != nil || w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal("invalid lookup reply")
+		}
+		return data["peers"].([]any)
+	}
+	ids := []string{token(), token(), token(), token()}
+	for i, id := range ids {
+		pair := lanPair{host: "writer", guest: "reader", addr: fmt.Sprintf("10.0.0.%d:2000", i+1), fingerprint: token(), until: time.Now().Add(time.Hour)}
+		if i == 2 {
+			pair.guest = "writer"
+		}
+		if i == 3 {
+			pair.until = time.Now().Add(-time.Hour)
+		}
+		lan.pairs[id] = pair
+	}
+	lookup("", ids, 401)
+	lookup("reader", []string{ids[0], ids[0]}, 400)
+	lookup("reader", append(ids, "invalid"), 400)
+	lookup("reader", make([]string, 9), 400)
+	if len(lookup("writer", ids[:2], 200)) != 0 {
+		t.Fatal("leaked guest addresses")
+	}
+	before := lan.pairs[ids[0]]
+	peers := lookup("reader", ids, 200)
+	if len(peers) != 2 || lan.pairs[ids[0]] != before {
+		t.Fatal("unexpected peer count or lease change")
+	}
+	for i, v := range peers {
+		item := v.(map[string]any)
+		if item["address"] != lan.pairs[ids[i]].addr || item["fingerprint"] != lan.pairs[ids[i]].fingerprint || item["pair"] != ids[i] {
+			t.Fatal("mismatched address")
+		}
+	}
+}
+
 func TestLANAccessAndVersion(t *testing.T) {
 	f := setupQuick(t)
 	prev := lan

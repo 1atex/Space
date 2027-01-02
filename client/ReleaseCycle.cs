@@ -117,9 +117,9 @@ namespace SpaceDrive {
                 updateStatus=Lang.T("Ждём подключения диска","Waiting for the drive to connect");
                 return;
             }
-            if(storage.Busy||(offline!=null&&offline.Busy)||(lan!=null&&lan.Active)){
+            if(storage.Busy||(offline!=null&&offline.Busy)||(lan!=null&&lan.Busy)){
                 Installation.UpdateState="transfer";
-                updateStatus=lan!=null&&lan.Active?Lang.T("Обновим после сеанса локальной сети", "Will update after local sharing"):Lang.T("Обновим после передачи файлов", "Will update after transfers");
+                updateStatus=lan!=null&&lan.Busy?Lang.T("Обновим после сеанса локальной сети", "Will update after local sharing"):Lang.T("Обновим после передачи файлов", "Will update after transfers");
                 readyAfter=now.AddSeconds(8);
                 return;
             }

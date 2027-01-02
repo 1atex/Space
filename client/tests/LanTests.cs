@@ -18,15 +18,6 @@ namespace SpaceDrive
         public Stream OpenPinned(string path, string tag, long size) { throw new Exception(); }
     }
 
-    internal sealed partial class Dav
-    {
-        internal Dav(int port)
-        {
-            origin = "http://127.0.0.1:" + port;
-            authorization = "Basic dGVzdDp0ZXN0";
-        }
-    }
-
     internal static class Installation
     {
         internal static void Identify(HttpWebRequest req, string username) { throw new Exception("external network"); }
@@ -72,14 +63,40 @@ namespace SpaceDrive
             }
         }
 
+        private sealed class RacingStream : MemoryStream
+        {
+            private readonly Hub hub;
+            private bool started;
+
+            internal RacingStream(Hub hub) : base(hub.Data, false) { this.hub = hub; }
+
+            public override int Read(byte[] data, int offset, int count)
+            {
+                if (!started)
+                {
+                    started = true;
+                    hub.FirstRead = Position;
+                    hub.Race.Signal();
+                    if (!hub.Race.Wait(3500)) throw new IOException("other source not reading");
+                }
+                if (hub.DropOut && Position > hub.FirstRead)
+                    throw new IOException("source lost during transfer");
+                return base.Read(data, offset, count);
+            }
+        }
+
         private sealed class Hub
         {
             public readonly byte[] Data = new byte[3 * 1048576 + 17];
             public readonly Entry File = new Entry { Path = "/Фото/x.bin", ETag = "\"file-v1\"" };
             public string Address, Hash, Ticket;
+            public string Pair = new string('b', 64), Code = "0001234567";
+            public CountdownEvent Race;
+            public long FirstRead;
+            public bool DropOut;
             public int Opens, Tickets;
             public bool WrongCert, NoAccess, NoFile, Stale, Corrupt, Cut, OldServer;
-            public long Restart, Fallback;
+            public long Restart;
             public int Batches;
             public Hub() { new Random(81).NextBytes(Data); File.Size = Data.Length; }
 
@@ -93,12 +110,12 @@ namespace SpaceDrive
                     {
                         case "open":
                             Address = args.address; Hash = args.fingerprint;
-                            return new Reply { code = "0001234567" };
+                            return new Reply { code = Code };
                         case "join":
-                            if (args.code != "0001234567") throw new InvalidDataException();
-                            return new Reply { address = Address, pair = new string('b', 64), fingerprint = WrongCert ? new string('a',64) : Hash };
+                            if (args.code != Code) throw new InvalidDataException();
+                            return new Reply { address = Address, pair = Pair, fingerprint = WrongCert ? new string('a',64) : Hash };
                         case "ticket":
-                            if (args.path != File.Path || args.pair != new string('b', 64)) throw new InvalidDataException();
+                            if (args.path != File.Path || args.pair != Pair) throw new InvalidDataException();
                             Tickets++;
                             Ticket = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
                             return new Reply { ticket = Ticket, size = File.Size, etag = Stale ? "\"file-v2\"" : File.ETag };
@@ -133,6 +150,7 @@ namespace SpaceDrive
                 Interlocked.Increment(ref Opens);
                 if (NoFile || name != File.Path || tag != File.ETag || size != File.Size) return null;
                 if (size == 5L << 30) return new LargeFile();
+                if (Race != null) return new RacingStream(this);
                 if (Cut || Restart < 0) return new Interrupted(this);
                 if (Corrupt)
                 {
@@ -144,14 +162,17 @@ namespace SpaceDrive
             }
         }
 
-        private LanShare(Hub hub)
+        private LanShare(Hub hub, Hub second = null)
         {
             open = hub.Read;
-            post = hub.Api;
-            resume = (entry,offset,stream,buf,progress) => {
-                hub.Fallback = offset;
-                stream.Write(hub.Data, (int)offset, hub.Data.Length - (int)offset);
-                if (progress != null) progress(entry.Size, entry.Size);
+            post = (op, body) => {
+                if (second != null)
+                {
+                    var json = new JavaScriptSerializer();
+                    var key = json.Deserialize<Reply>(json.Serialize(body));
+                    if (key.code == second.Code || key.pair == second.Pair) return second.Api(op,body);
+                }
+                return hub.Api(op,body);
             };
             parse = address => new IPEndPoint(IPAddress.Loopback, Int32.Parse(address.Split(':')[1]));
             direct = (local, remote) => IPAddress.IsLoopback(remote);
@@ -160,6 +181,65 @@ namespace SpaceDrive
         private static void Assert(bool value, string error)
         {
             if (!value) throw new Exception(error);
+        }
+
+        private static void RunSwarm(string path)
+        {
+            var a = new Hub();
+            var b = new Hub { Pair = new string('c', 64), Code = "0001234568" };
+            using (var left = new LanShare(a))
+            using (var right = new LanShare(b))
+            using (var guest = new LanShare(a, b))
+            using (var viewer = new LanShare(b))
+            {
+                guest.Join(left.StartHost(IPAddress.Loopback));
+                guest.Join(right.StartHost(IPAddress.Loopback));
+                Assert(guest.PeerCount == 2 && left.Hosting && right.Hosting, "lost first source on join");
+                var pin = b.Hash;
+                viewer.Join(right.StartHost(IPAddress.Loopback));
+                Assert(right.HostGuests == 2 && b.Hash == pin, "new guest reset listener");
+
+                using (var race = new CountdownEvent(2))
+                {
+                    a.Race = b.Race = race;
+                    long progress = 0;
+                    Assert(guest.TryDownload(a.File, path, (n, size) => {
+                        Assert(n > progress && n <= size, "non-monotonic progress");
+                        progress = n;
+                    }), "concurrent download failed");
+                    Assert(race.IsSet && a.FirstRead == 0 && b.FirstRead == RemoteBlock, "overlapping leases");
+                    Assert(progress == a.File.Size && guest.peers.All(p => p.Bytes > 0), "idle second source");
+                    Assert(a.Batches + b.Batches == 1, "duplicate manifest requests");
+                    Assert(File.ReadAllBytes(path).SequenceEqual(a.Data), "concurrent download corrupt");
+                    File.Delete(path);
+                }
+
+                using (var race = new CountdownEvent(2))
+                {
+                    a.Race = b.Race = race;
+                    a.DropOut = true;
+                    long before = guest.peers[1].Bytes;
+                    Assert(guest.TryDownload(a.File, path, null), "source loss aborted download");
+                    Assert(race.IsSet && guest.peers[1].Bytes - before == a.File.Size, "missing block not reassigned");
+                    Assert(File.ReadAllBytes(path).SequenceEqual(a.Data), "reassigned block corrupt");
+                    File.Delete(path);
+                }
+                a.Race = b.Race = null;
+                a.DropOut = false;
+                guest.peers[0].Miss = null;
+                guest.peers[0].Retry = DateTime.MinValue;
+                int firstOpens = a.Opens, secondOpens = b.Opens;
+                byte[] page = new byte[4096];
+                for (int i = 0; i < 2; i++)
+                {
+                    Assert(guest.TryRead(a.File, i * page.Length, page, page.Length), "page read from swarm");
+                    Assert(page.SequenceEqual(a.Data.Skip(i * page.Length).Take(page.Length)), "bad swarm page");
+                }
+                Assert(a.Opens > firstOpens && b.Opens > secondOpens, "pages used only one source");
+                guest.Forget(guest.PeerNames[0]);
+                Assert(guest.PeerCount == 1 && guest.TryRead(a.File, 0, page, page.Length), "removed unrelated peer");
+                Console.WriteLine("OK simultaneous TLS sources, parallel writes, failover, page balancing and selective removal");
+            }
         }
 
         private static void Run()
@@ -203,23 +283,21 @@ namespace SpaceDrive
                 hub.Restart = -1;
                 int before = hub.Tickets;
                 Assert(guest.TryDownload(hub.File, path, null), "block resume failed");
-                Assert(hub.Restart == RemoteBlock && hub.Tickets == before + 2 && hub.Fallback == 0, "verified prefix retransmitted");
+                Assert(hub.Restart == RemoteBlock && hub.Tickets == before + 2, "verified prefix retransmitted");
                 Assert(File.ReadAllBytes(path).SequenceEqual(hub.Data), "resume corrupt");
                 File.Delete(path);
                 hub.Corrupt = true;
-                Assert(guest.TryDownload(hub.File, path, null), "cloud fallback failed");
-                Assert(hub.Fallback == RemoteBlock && File.ReadAllBytes(path).SequenceEqual(hub.Data), "bad peer bytes committed");
-                File.Delete(path);
-                guest.active.Miss = null; guest.active.Retry = DateTime.MinValue;
-                if (guest.active.Current != null) guest.active.Current.Dispose();
-                guest.active.Current = null;
+                Assert(!guest.TryDownload(hub.File, path, null) && !File.Exists(path), "bad peer bytes published");
+                guest.peers[0].Miss = null; guest.peers[0].Retry = DateTime.MinValue;
+                if (guest.peers[0].Current != null) guest.peers[0].Current.Dispose();
+                guest.peers[0].Current = null;
                 Assert(!guest.TryRead(hub.File, RemoteBlock, data, data.Length), "corrupt Explorer page accepted");
                 hub.Corrupt = false;
-                guest.active.Miss = null; guest.active.Retry = DateTime.MinValue;
+                guest.peers[0].Miss = null; guest.peers[0].Retry = DateTime.MinValue;
                 hub.OldServer = true;
                 Assert(!guest.TryDownload(hub.File,path,null) && !File.Exists(path),"unverified bytes used on old portal");
                 hub.OldServer = false;
-                guest.active.Miss = null; guest.active.Retry = DateTime.MinValue;
+                guest.peers[0].Miss = null; guest.peers[0].Retry = DateTime.MinValue;
                 Console.WriteLine("OK interrupted block retry, SHA-256, corrupt peer fallback and old server");
                 hub.File.Size = 5L << 30;
                 long offset = (4L << 30) + 77;
@@ -239,32 +317,19 @@ namespace SpaceDrive
                 hub.Stale = true;
                 Assert(!guest.TryDownload(hub.File, path, null) && hub.Opens == opens, "stale accepted");
                 hub.Stale = false;
-                guest.active.Miss = null; // simulate expiry of the negative entry cache
+                guest.peers[0].Miss = null; // simulate expiry of the negative entry cache
                 hub.NoAccess = true;
                 Assert(!guest.TryDownload(hub.File, path, null) && hub.Opens == opens, "revoked access");
                 hub.NoAccess = false;
-                guest.active.Miss = null; guest.active.Retry = DateTime.MinValue;
+                guest.peers[0].Miss = null; guest.peers[0].Retry = DateTime.MinValue;
                 hub.NoFile = true;
                 Assert(!guest.TryDownload(hub.File, path, null) && !File.Exists(path), "missing file");
                 host.Stop(); guest.Stop();
                 Assert(!guest.Active && !host.Active && !guest.TryRead(hub.File, 0, data, 1), "failed stop");
                 Console.WriteLine("OK cancel cleanup, denied ticket, changed metadata, missing pin, immediate stop");
             }
-            using (var fixture = new Fixture { Media = true })
-            using (var output = new MemoryStream())
-            {
-                var dav = new Dav(fixture.Port);
-                var large = new Entry { Path = "/Shared/play.mp4", ETag = "\"1\"", Size = 6 << 20 };
-                long offset = large.Size - 2200;
-                output.Position = offset;
-                dav.ResumePin(large,offset,output,new byte[BufferSize],null);
-                Assert(output.Length == large.Size && fixture.LastOffset == offset && fixture.LastLength == 2200, "wrong cloud request");
-                fixture.Version++;
-                output.Position = offset;
-                try { dav.ResumePin(large,offset,output,new byte[BufferSize],null); throw new Exception("stale cloud range"); }
-                catch (InvalidDataException) {}
-                Console.WriteLine("OK exact DAV range continuation and ETag verification");
-            }
+            RunSwarm(path);
+            CheckRecovery();
         }
 
         static int Main()
