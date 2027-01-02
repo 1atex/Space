@@ -44,7 +44,10 @@ services:
     environment:
       SPACE_DOMAIN: "${SPACE_DOMAIN:?Missing domain}"
     volumes:
-      - ${SPACE_DATA:?Missing data path}:/volume
+      - type: bind
+        source: ${SPACE_DATA:?Missing data path}
+        target: /volume
+        bind: {create_host_path: false}
     networks: [drive]
     logging: *logs
 
@@ -53,9 +56,19 @@ services:
     profiles: [maintenance]
     networks: [drive]
     volumes:
-      - ${SPACE_DATA:?Missing data path}/state:/var/lib/sftpgo
-      - ${SPACE_DATA:?Missing data path}/storage:/srv/sftpgo
-      - ${SPACE_DATA:?Missing data path}/secrets/admin:/run/veldisk-admin:ro
+      - type: bind
+        source: ${SPACE_DATA:?Missing data path}/state
+        target: /var/lib/sftpgo
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${SPACE_DATA:?Missing data path}/storage
+        target: /srv/sftpgo
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${SPACE_DATA:?Missing data path}/secrets/admin
+        target: /run/veldisk-admin
+        read_only: true
+        bind: {create_host_path: false}
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
@@ -79,8 +92,14 @@ services:
     <<: *sftpgo
     restart: unless-stopped
     volumes:
-      - ${SPACE_DATA:?Missing data path}/state:/var/lib/sftpgo
-      - ${SPACE_DATA:?Missing data path}/storage:/srv/sftpgo
+      - type: bind
+        source: ${SPACE_DATA:?Missing data path}/state
+        target: /var/lib/sftpgo
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${SPACE_DATA:?Missing data path}/storage
+        target: /srv/sftpgo
+        bind: {create_host_path: false}
     healthcheck:
       test: ["CMD", "wget", "-q", "-T", "3", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 5s
@@ -115,11 +134,28 @@ services:
       SPACE_SPOOL_MAX_BYTES: "${SPACE_SPOOL_MAX_BYTES:-137438953472}"
       SPACE_SPOOL_USER_BYTES: "${SPACE_SPOOL_USER_BYTES:-103079215104}"
     volumes:
-      - ${SPACE_DATA:?Missing data path}/spool:/spool
-      - ./downloads:/downloads:ro
-      - ${SPACE_DATA:?Missing data path}/policy:/policy
-      - ${SPACE_DATA:?Missing data path}/secrets/admin:/policy/secrets/admin:ro
-      - ${SPACE_DATA:?Missing data path}/secrets/membership.lock:/policy/secrets/membership.lock
+      - type: bind
+        source: ${SPACE_DATA:?Missing data path}/spool
+        target: /spool
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./downloads
+        target: /downloads
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${SPACE_DATA:?Missing data path}/policy
+        target: /policy
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${SPACE_DATA:?Missing data path}/secrets/admin
+        target: /policy/secrets/admin
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${SPACE_DATA:?Missing data path}/secrets/membership.lock
+        target: /policy/secrets/membership.lock
+        bind: {create_host_path: false}
     networks:
       drive:
         ipv4_address: "${SPACE_PORTAL_IP:-172.30.248.4}"
@@ -145,9 +181,19 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ${SPACE_DATA:?Missing data path}/caddy_data:/data
-      - ${SPACE_DATA:?Missing data path}/caddy_config:/config
+      - type: bind
+        source: ./Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${SPACE_DATA:?Missing data path}/caddy_data
+        target: /data
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${SPACE_DATA:?Missing data path}/caddy_config
+        target: /config
+        bind: {create_host_path: false}
     networks:
       drive:
         ipv4_address: "${SPACE_CADDY_IP:-172.30.248.2}"
